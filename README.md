@@ -27,7 +27,7 @@
    ssh -T git@gitee.com
    ```
    如果连接成功，会看到：`Welcome to Gitee.com, @你的用户名! You've successfully authenticated, but Gitee does not provide shell access.`。
-4. 打开[https://gitee.com/NETUW/project-vibrant-motion/invite_link?invite=233cf469c680b155b2d81c5c06af56997734da8c21c39739e511b1509403e86e5165dca4544979485eff4acc9571c2252deb438a7165bb6e](这个链接)，这个链接是邀请码，点击“接受邀请”即可加入到项目中。不经过这一步是无法提交代码的。
+4. 打开*邀请码链接*，点击“接受邀请”即可加入到项目中。不经过这一步是无法提交代码的。
 5. 克隆项目到本地。找一个合适的文件夹，在此打开Git Bash，并在Git Bash中输入：
    ```bash
    git clone git@gitee.com:NETUW/project-vibrant-motion.git
