@@ -89,8 +89,6 @@ int main(void) {
       ;
   }
 	
-
-
   // 初始化Si24R1并进入接收模式
   SI24R1_Config();
   SI24R1_RX_Mode();
@@ -127,6 +125,7 @@ int main(void) {
       SI24R1_TX_Mode();
       // 发送数据包
       SI24R1_TxPacket((uint8_t*)(&mpu_data));
+			Delay_us(50);
 
       while (1) {
           status = SI24R1_Read_Reg(STATUS);
@@ -159,9 +158,11 @@ int main(void) {
     } else {
         printf("Sent [%u] (timeout) | STATUS: 0x%X\r\n", packet_count++, status);
     }
-
+			
+		  SI24R1_RX_Mode();
       last_tx_time = last_timestamp;
     }
+		
 
     // CPU空闲，降低功耗
     Delay_ms(10);
@@ -208,15 +209,16 @@ void EXTI0_IRQHandler(void) {
         if (status & RX_DR) {
             // 读取接收数据
             SI24R1_Read_Buf(R_RX_PAYLOAD, rx_buffer, PAYLOAD_SIZE);
-            SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
-            
-            // 将数据包添加到接收队列
+					  // 将数据包添加到接收队列
             if (rx_queue_put(&rx_queue, rx_buffer)) {
                 received_count++;
             } else {
                 // 队列已满，丢弃数据包
                 printf("RX queue full! Packet dropped.\r\n");
             }
+            SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
+            
+
         }
         
         // 清除中断标志位
