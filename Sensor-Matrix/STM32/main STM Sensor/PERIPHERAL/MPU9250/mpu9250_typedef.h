@@ -19,8 +19,8 @@ typedef struct {
     uint8_t  sensor_id;         // 传感器id
     
     // 2. 原始寄存器数据（12字节）：直接存储MPU9250寄存器读取值
-    int16_t  gyro_raw[3];      // 陀螺仪原始值：gyro_raw[0]=X轴，gyro_raw[1]=Y轴，gyro_raw[2]=Z轴（16位有符号）
-    int16_t  accel_raw[3];     // 加速度计原始值：accel_raw[0]=X轴，accel_raw[1]=Y轴，accel_raw[2]=Z轴（16位有符号）
+    int16_t  gyro[3];      // 陀螺仪原始值：gyro_raw[0]=X轴，gyro_raw[1]=Y轴，gyro_raw[2]=Z轴（16位有符号）
+    int16_t  accel[3];     // 加速度计原始值：accel_raw[0]=X轴，accel_raw[1]=Y轴，accel_raw[2]=Z轴（16位有符号）
     
     // 3. 解算后角度数据（12字节）：对接滤波算法输出（单位：度）
     float    angle_pitch;      // 俯仰角（Pitch）：向前为正

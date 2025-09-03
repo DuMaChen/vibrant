@@ -113,11 +113,11 @@
           <SimDllName>SARMCM3.DLL</SimDllName>
           <SimDllArguments> -REMAP</SimDllArguments>
           <SimDlgDll>DCM.DLL</SimDlgDll>
-          <SimDlgDllArguments>-pCM3</SimDlgDllArguments>
+          <SimDlgDllArguments>-pSTM32F103C8</SimDlgDllArguments>
           <TargetDllName>SARMCM3.DLL</TargetDllName>
           <TargetDllArguments></TargetDllArguments>
           <TargetDlgDll>TCM.DLL</TargetDlgDll>
-          <TargetDlgDllArguments>-pCM3</TargetDlgDllArguments>
+          <TargetDlgDllArguments>-pSTM32F103C8</TargetDlgDllArguments>
         </DllOption>
         <DebugOption>
           <OPTHX>
@@ -341,7 +341,7 @@
               <MiscControls></MiscControls>
               <Define>USE_STDPERIPH_DRIVER,STM32F10X_MD,EMPL,MPU9250,MPL_LOG_NDEBUG=1</Define>
               <Undefine></Undefine>
-              <IncludePath>.\USER;.\Algorithm;.\PERIPHERAL\MPU9250;.\PERIPHERAL\Si24R1;.\CMSIS\Include;.\CMSIS\StdPeriph_Driver\inc;.\CMSIS\StdPeriph_Driver\templates;.\PERIPHERAL\ICM45686</IncludePath>
+              <IncludePath>.\USER;.\Algorithm;.\PERIPHERAL\MPU9250;.\PERIPHERAL\Si24R1;.\CMSIS\Include;.\CMSIS\StdPeriph_Driver\inc;.\CMSIS\StdPeriph_Driver\templates;.\PERIPHERAL\ICM45686;.\PERIPHERAL\ICM45686\INV</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -706,16 +706,6 @@
           <GroupName>ALGORITHM</GroupName>
           <Files>
             <File>
-              <FileName>FirstOrderLowPassFilter.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>.\Algorithm\FirstOrderLowPassFilter.c</FilePath>
-            </File>
-            <File>
-              <FileName>FirstOrderLowPassFilter.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>.\Algorithm\FirstOrderLowPassFilter.h</FilePath>
-            </File>
-            <File>
               <FileName>KalmanFilter.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\Algorithm\KalmanFilter.c</FilePath>
@@ -725,41 +715,11 @@
               <FileType>5</FileType>
               <FilePath>.\Algorithm\KalmanFilter.h</FilePath>
             </File>
-            <File>
-              <FileName>MadgwickAHRS.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>.\Algorithm\MadgwickAHRS.c</FilePath>
-            </File>
-            <File>
-              <FileName>MadgwickAHRS.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>.\Algorithm\MadgwickAHRS.h</FilePath>
-            </File>
-            <File>
-              <FileName>MahonyAHRS.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>.\Algorithm\MahonyAHRS.c</FilePath>
-            </File>
-            <File>
-              <FileName>MahonyAHRS.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>.\Algorithm\MahonyAHRS.h</FilePath>
-            </File>
           </Files>
         </Group>
         <Group>
           <GroupName>PERIPHERAL</GroupName>
           <Files>
-            <File>
-              <FileName>mpu9250.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>.\PERIPHERAL\MPU9250\mpu9250.c</FilePath>
-            </File>
-            <File>
-              <FileName>mpu9250.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>.\PERIPHERAL\MPU9250\mpu9250.h</FilePath>
-            </File>
             <File>
               <FileName>mpu9250_typedef.h</FileName>
               <FileType>5</FileType>
@@ -784,6 +744,56 @@
               <FileName>ICM45686.h</FileName>
               <FileType>5</FileType>
               <FilePath>.\PERIPHERAL\ICM45686\ICM45686.h</FilePath>
+            </File>
+            <File>
+              <FileName>inv_imu.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\PERIPHERAL\ICM45686\INV\inv_imu.h</FilePath>
+            </File>
+            <File>
+              <FileName>inv_imu_defs.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\PERIPHERAL\ICM45686\INV\inv_imu_defs.h</FilePath>
+            </File>
+            <File>
+              <FileName>inv_imu_driver.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\PERIPHERAL\ICM45686\INV\inv_imu_driver.c</FilePath>
+            </File>
+            <File>
+              <FileName>inv_imu_driver.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\PERIPHERAL\ICM45686\INV\inv_imu_driver.h</FilePath>
+            </File>
+            <File>
+              <FileName>inv_imu_regmap_le.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\PERIPHERAL\ICM45686\INV\inv_imu_regmap_le.h</FilePath>
+            </File>
+            <File>
+              <FileName>inv_imu_transport.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\PERIPHERAL\ICM45686\INV\inv_imu_transport.c</FilePath>
+            </File>
+            <File>
+              <FileName>inv_imu_transport.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\PERIPHERAL\ICM45686\INV\inv_imu_transport.h</FilePath>
+            </File>
+            <File>
+              <FileName>inv_imu_version.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\PERIPHERAL\ICM45686\INV\inv_imu_version.h</FilePath>
+            </File>
+            <File>
+              <FileName>IMU.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\PERIPHERAL\ICM45686\IMU.c</FilePath>
+            </File>
+            <File>
+              <FileName>IMU.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\PERIPHERAL\ICM45686\IMU.h</FilePath>
             </File>
           </Files>
         </Group>

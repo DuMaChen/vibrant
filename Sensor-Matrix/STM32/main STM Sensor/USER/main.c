@@ -3,7 +3,7 @@
   STM32F103C8T6 Sensor Unit for Vibrant Motion Program
   with:
   Si24R1 2.4GHz Wireless Module
-  MPU9250 9-Axis IMU Sensor
+  ICM45686 9-Axis IMU Sensor
   STM32F103C8T6 ARM Cortex-M3 Microcontroller
 
   Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
@@ -14,10 +14,10 @@
 #include "spi.h"
 #include "usart.h"
 
-#include "mpu9250.h"
+#include "mpu9250_typedef.h"
 #include "ICM45686.h"
 #include "Si24R1.h"
-#include "KalmanFilter.h"
+#include "IMU.h"
 
 #include "stm32f10x.h"
 #include "stm32f10x_exti.h"
@@ -26,13 +26,21 @@
 #include <string.h>
 #include "stdio.h"
 
+#include "inv_imu.h"
+#include "inv_imu_driver.h"
+
+
 uint8_t rx_buffer[PAYLOAD_SIZE];
 uint32_t last_tx_time = 0;
 uint32_t packet_count = 0;
 uint32_t received_count = 0;
 uint8_t has_data = 0;
 
+inv_imu_device_t icm45686_dev;
+inv_imu_sensor_data_t imu_data;  // 传感器原始数据
 MPU9250_DataTypedef mpu_data;
+float ypr[3];                    // 姿态角数据
+// float motion6[6];                // 6轴运动数据(ax,ay,az,gx,gy,gz)
 
 uint32_t last_print_time = 0;
 uint32_t last_kalman_time = 0;
@@ -52,6 +60,7 @@ void rx_queue_init(rx_queue_t *q);
 uint8_t rx_queue_put(rx_queue_t *q, const uint8_t *data);
 uint8_t rx_queue_get(rx_queue_t *q, uint8_t *data);
 
+
 #define SENSOR_ID 0x01
 
 int main(void) {
@@ -61,27 +70,20 @@ int main(void) {
   // 初始化延时函数
   Delay_Init();
 	
-	RCC_APB2PeriphClockCmd(RCC_APB2Periph_AFIO, ENABLE); // 必须使能AFIO时钟
-GPIO_PinRemapConfig(GPIO_Remap_SWJ_NoJTRST, ENABLE); // 仅禁用TRST，SWD正常
+		// 初始化串口
+  USART1_Init(115200);
+	rx_queue_init(&rx_queue);
 
 	  // 初始化GPIO，用于Si24R1
   GPIO_Configuration();
 	
-	    if (ICM45686_SPI_Init() != ICM45686_OK)
+	    if (SPI2_Init() != ICM45686_OK)
 		{
 			printf("ICM45686 initialization failed. Check wiring!\r\n");
 		}
 	  // 初始化SPI1, 用于Si24R1
   SPI1_Init();
 	
-	// 初始化串口
-  USART1_Init(115200);
-	rx_queue_init(&rx_queue);
-	
-
-		
-
-
   // 检测Si24R1是否存在
   if (SI24R1_Check()) {
     printf("Si24R1 not detected! Check wiring.\r\n");
@@ -98,13 +100,34 @@ GPIO_PinRemapConfig(GPIO_Remap_SWJ_NoJTRST, ENABLE); // 仅禁用TRST，SWD正�
   while (1) {
     uint32_t last_timestamp = GetSystemTime();
 
-    // 读取MPU9250数据
-    mpu_data.timestamp = last_timestamp;
-		ICM45686_Kalman_UpdateAngles(last_kalman_time, &mpu_data);
+    // 读取ICM45686数据
+    inv_imu_get_register_data(&icm45686_dev, &imu_data);
+    
+    // 数据转换（原始数据转物理量）
+    motion6[0] = imu_data.accel_data[0] * ACCEL_SCALE;  // 加速度计X
+    motion6[1] = imu_data.accel_data[1] * ACCEL_SCALE;  // 加速度计Y
+    motion6[2] = imu_data.accel_data[2] * ACCEL_SCALE;  // 加速度计Z
+    motion6[3] = imu_data.gyro_data[0] * GYRO_SCALE;    // 陀螺仪X
+    motion6[4] = imu_data.gyro_data[1] * GYRO_SCALE;    // 陀螺仪Y
+    motion6[5] = imu_data.gyro_data[2] * GYRO_SCALE;    // 陀螺仪Z
+    
+		
+		// 解算姿态角（调用现有解算函数）
+    IMU_getYawPitchRoll(ypr, motion6);
 
-    last_kalman_time = mpu_data.timestamp;
+    // 填充发送数据结构体
+    mpu_data.timestamp = last_timestamp;
+    mpu_data.accel[0] = motion6[0];
+    mpu_data.accel[1] = motion6[1];
+    mpu_data.accel[2] = motion6[2];
+    mpu_data.gyro[0] = motion6[3];
+    mpu_data.gyro[1] = motion6[4];
+    mpu_data.gyro[2] = motion6[5];
+    mpu_data.yaw = ypr[0];
+    mpu_data.pitch = ypr[1];
+    mpu_data.roll = ypr[2];
     mpu_data.sensor_id = SENSOR_ID;
-    mpu_data.pkt_seq = packet_count; 
+    mpu_data.pkt_seq = packet_count;
 		
 		static uint8_t packet[PAYLOAD_SIZE];
     while (rx_queue_get(&rx_queue, packet)) {
@@ -225,3 +248,5 @@ void EXTI0_IRQHandler(void) {
         EXTI_ClearITPendingBit(EXTI_Line0);
     }
 }
+
+
