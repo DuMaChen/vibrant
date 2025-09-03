@@ -14,10 +14,17 @@
 #include "spi.h"
 #include "usart.h"
 
+<<<<<<< HEAD
 #include "ICM45686.h"
 #include "Si24R1.h"
 #include "icm45686_typedef.h"
 #include "ctrl_signal.h"
+=======
+#include "mpu9250_typedef.h"
+#include "ICM45686.h"
+#include "Si24R1.h"
+#include "IMU.h"
+>>>>>>> 05362d2 (feat:进一步改用)
 
 #include "stm32f10x.h"
 #include "stm32f10x_exti.h"
@@ -29,6 +36,10 @@
 #include "inv_imu.h"
 #include "inv_imu_driver.h"
 
+#include "inv_imu.h"
+#include "inv_imu_driver.h"
+
+
 uint8_t rx_buffer[PAYLOAD_SIZE];
 uint32_t last_tx_time = 0;
 uint32_t packet_count = 0;
@@ -37,9 +48,14 @@ uint8_t device_active = 0;  // 0=待机, 1=活跃
 uint8_t data_recording = 0; // 0=暂停, 1=记录
 
 inv_imu_device_t icm45686_dev;
+<<<<<<< HEAD
 IMU45686_DataTypedef imu_data;
 float ypr[3]; // 姿态角数据
 IMU45686_DataTypedef imu_data;
+=======
+inv_imu_sensor_data_t imu_data;  // 传感器原始数据
+MPU9250_DataTypedef mpu_data;
+>>>>>>> 05362d2 (feat:进一步改用)
 float ypr[3];                    // 姿态角数据
 // float motion6[6];                // 6轴运动数据(ax,ay,az,gx,gy,gz)
 
@@ -60,9 +76,12 @@ void rx_queue_init(rx_queue_t *q);
 uint8_t rx_queue_put(rx_queue_t *q, const uint8_t *data);
 uint8_t rx_queue_get(rx_queue_t *q, uint8_t *data);
 
+<<<<<<< HEAD
 void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data);
 
 void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data);
+=======
+>>>>>>> 05362d2 (feat:进一步改用)
 
 #define SENSOR_ID 0x01
 
@@ -73,22 +92,36 @@ int main(void) {
   // 初始化延时函数
   Initial_Timer3();
 	
+<<<<<<< HEAD
 	delay_init();
 	
 		// 初始化串口
   USART1_Init(115200);
   rx_queue_init(&rx_queue);
+=======
+		// 初始化串口
+  USART1_Init(115200);
+	rx_queue_init(&rx_queue);
+>>>>>>> 05362d2 (feat:进一步改用)
 
   // 初始化GPIO，用于Si24R1
   GPIO_Configuration();
 	
+<<<<<<< HEAD
 	    if (ICM45686_Init(1,1,1) != ICM45686_OK)
+=======
+	    if (SPI2_Init() != ICM45686_OK)
+>>>>>>> 05362d2 (feat:进一步改用)
 		{
 			printf("ICM45686 initialization failed. Check wiring!\r\n");
 		}
 	  // 初始化SPI1, 用于Si24R1
   SPI1_Init();
+<<<<<<< HEAD
 
+=======
+	
+>>>>>>> 05362d2 (feat:进一步改用)
   // 检测Si24R1是否存在
   if (SI24R1_Check()) {
     printf("Si24R1 not detected! Check wiring.\r\n");
@@ -105,7 +138,38 @@ int main(void) {
   while (1) {
 	 uint32_t last_timestamp = nowtime;
 
+<<<<<<< HEAD
 		IMU_DataPkt_Fill(&imu_data);
+=======
+    // 读取ICM45686数据
+    inv_imu_get_register_data(&icm45686_dev, &imu_data);
+    
+    // 数据转换（原始数据转物理量）
+    motion6[0] = imu_data.accel_data[0] * ACCEL_SCALE;  // 加速度计X
+    motion6[1] = imu_data.accel_data[1] * ACCEL_SCALE;  // 加速度计Y
+    motion6[2] = imu_data.accel_data[2] * ACCEL_SCALE;  // 加速度计Z
+    motion6[3] = imu_data.gyro_data[0] * GYRO_SCALE;    // 陀螺仪X
+    motion6[4] = imu_data.gyro_data[1] * GYRO_SCALE;    // 陀螺仪Y
+    motion6[5] = imu_data.gyro_data[2] * GYRO_SCALE;    // 陀螺仪Z
+    
+		
+		// 解算姿态角（调用现有解算函数）
+    IMU_getYawPitchRoll(ypr, motion6);
+
+    // 填充发送数据结构体
+    mpu_data.timestamp = last_timestamp;
+    mpu_data.accel[0] = motion6[0];
+    mpu_data.accel[1] = motion6[1];
+    mpu_data.accel[2] = motion6[2];
+    mpu_data.gyro[0] = motion6[3];
+    mpu_data.gyro[1] = motion6[4];
+    mpu_data.gyro[2] = motion6[5];
+    mpu_data.yaw = ypr[0];
+    mpu_data.pitch = ypr[1];
+    mpu_data.roll = ypr[2];
+    mpu_data.sensor_id = SENSOR_ID;
+    mpu_data.pkt_seq = packet_count;
+>>>>>>> 05362d2 (feat:进一步改用)
 		
 		static uint8_t packet[PAYLOAD_SIZE];
     while (rx_queue_get(&rx_queue, packet)) {
@@ -234,6 +298,7 @@ void EXTI0_IRQHandler(void) {
     }
 }
 
+<<<<<<< HEAD
 void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data)
 {
 				// 读取 ICM45686 数据（已转换为物理量）
@@ -258,3 +323,6 @@ void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data)
 			imu_data->sensor_id = SENSOR_ID;
 			imu_data->pkt_seq = packet_count;
 }
+=======
+
+>>>>>>> 05362d2 (feat:进一步改用)
