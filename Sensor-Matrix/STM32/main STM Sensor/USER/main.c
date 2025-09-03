@@ -15,6 +15,7 @@
 #include "usart.h"
 
 #include "mpu9250.h"
+#include "ICM45686.h"
 #include "Si24R1.h"
 #include "KalmanFilter.h"
 
@@ -59,28 +60,27 @@ int main(void) {
 
   // 初始化延时函数
   Delay_Init();
-
-  // 初始化串口
-  USART1_Init(115200);
-	rx_queue_init(&rx_queue);
-  printf("Project Vibrant Motion: STM32F103C8T6 Sensor Unit\r\n");
 	
+	RCC_APB2PeriphClockCmd(RCC_APB2Periph_AFIO, ENABLE); // 必须使能AFIO时钟
+GPIO_PinRemapConfig(GPIO_Remap_SWJ_NoJTRST, ENABLE); // 仅禁用TRST，SWD正常
+
 	  // 初始化GPIO，用于Si24R1
   GPIO_Configuration();
 	
-	 printf("Initializing MPU9250...\r\n");
-    uint8_t mpu_status = MPU9250_SPI_Init();
-    
-    if (mpu_status == 0) {
-        printf("MPU9250 initialized successfully. Connection OK.\r\n");
-    } else {
-        printf("MPU9250 initialization failed. Check wiring!\r\n");
-    }
-
-
-
-  // 初始化SPI1, 用于Si24R1
+	    if (ICM45686_SPI_Init() != ICM45686_OK)
+		{
+			printf("ICM45686 initialization failed. Check wiring!\r\n");
+		}
+	  // 初始化SPI1, 用于Si24R1
   SPI1_Init();
+	
+	// 初始化串口
+  USART1_Init(115200);
+	rx_queue_init(&rx_queue);
+	
+
+		
+
 
   // 检测Si24R1是否存在
   if (SI24R1_Check()) {
@@ -100,7 +100,7 @@ int main(void) {
 
     // 读取MPU9250数据
     mpu_data.timestamp = last_timestamp;
-		MPU9250_Kalman_UpdateAngles(last_kalman_time, &mpu_data);
+		ICM45686_Kalman_UpdateAngles(last_kalman_time, &mpu_data);
 
     last_kalman_time = mpu_data.timestamp;
     mpu_data.sensor_id = SENSOR_ID;

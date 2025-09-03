@@ -1,5 +1,5 @@
 #include "KalmanFilter.h"
-#include "mpu9250.h"
+#include "ICM45686.h"
 #include "math.h"
 
 #define RAD_TO_DEG 57.2957795 // 180/PI
@@ -49,20 +49,20 @@ double Kalman_getAngle(Kalman_t *Kalman, double newAngle, double newRate, double
 // 全局卡尔曼实例（已在KalmanFilter.c中定义）
 extern Kalman_t KalmanX, KalmanY;
 
-// 示例：用MPU9250数据更新卡尔曼滤波（以Roll角为例）
-void MPU9250_Kalman_UpdateAngles(uint32_t last_timestamp, MPU9250_DataTypedef *mpu9250_data)
+// 用ICM45686数据更新卡尔曼滤波
+void ICM45686_Kalman_UpdateAngles(uint32_t last_timestamp, MPU9250_DataTypedef *icm45686_data)
 {
     // 1. 读取原始传感器数据
     int16_t accel_raw[3], gyro_raw[3];
-    MPU9250_SPI_ReadRawData(gyro_raw, accel_raw);
+    ICM45686_SPI_ReadRawData(gyro_raw, accel_raw);
 
-    mpu9250_data->accel_raw[0] = accel_raw[0];
-    mpu9250_data->accel_raw[1] = accel_raw[1];
-    mpu9250_data->accel_raw[2] = accel_raw[2];
+    icm45686_data->accel_raw[0] = accel_raw[0];
+    icm45686_data->accel_raw[1] = accel_raw[1];
+    icm45686_data->accel_raw[2] = accel_raw[2];
 
-    mpu9250_data->gyro_raw[0] = gyro_raw[0];
-    mpu9250_data->gyro_raw[1] = gyro_raw[1];
-    mpu9250_data->gyro_raw[2] = gyro_raw[2];
+    icm45686_data->gyro_raw[0] = gyro_raw[0];
+    icm45686_data->gyro_raw[1] = gyro_raw[1];
+    icm45686_data->gyro_raw[2] = gyro_raw[2];
     
     // 2. 转换原始数据为物理单位
     // 加速度计：原始值→g
@@ -76,11 +76,11 @@ void MPU9250_Kalman_UpdateAngles(uint32_t last_timestamp, MPU9250_DataTypedef *m
     
     // 3. 计算时间间隔dt（单位：秒）
     float dt = 0.0f;
-    if (last_timestamp != 0 && mpu9250_data->timestamp > last_timestamp)
+    if (last_timestamp != 0 && icm45686_data->timestamp > last_timestamp)
     {
-        dt = (mpu9250_data->timestamp - last_timestamp) / 1000.0f;  // 毫秒→秒
+        dt = (icm45686_data->timestamp - last_timestamp) / 1000.0f;  // 毫秒→秒
     }
-    last_timestamp = mpu9250_data->timestamp;
+    last_timestamp = icm45686_data->timestamp;
     
     // 4. 从加速度计计算初始角度（静态参考）
     float pitch_acc = atan2(-accel_x, sqrt(accel_y * accel_y + accel_z * accel_z)) * RAD_TO_DEG;
@@ -90,20 +90,20 @@ void MPU9250_Kalman_UpdateAngles(uint32_t last_timestamp, MPU9250_DataTypedef *m
     if (dt > 0.0f)
     {
         // 俯仰角（Pitch）滤波：使用Y轴陀螺仪数据
-        mpu9250_data->angle_pitch = Kalman_getAngle(&KalmanY, pitch_acc, gyro_y, dt);
+        icm45686_data->angle_pitch = Kalman_getAngle(&KalmanY, pitch_acc, gyro_y, dt);
         
         // 横滚角（Roll）滤波：使用X轴陀螺仪数据
-        mpu9250_data->angle_roll = Kalman_getAngle(&KalmanX, roll_acc, gyro_x, dt);
+        icm45686_data->angle_roll = Kalman_getAngle(&KalmanX, roll_acc, gyro_x, dt);
     }
     else
     {
         // 初始化角度（首次运行）
-        mpu9250_data->angle_pitch = pitch_acc;
-        mpu9250_data->angle_roll = roll_acc;
+        icm45686_data->angle_pitch = pitch_acc;
+        icm45686_data->angle_roll = roll_acc;
     }
     
     // 6. 更新状态标志
-    mpu9250_data->data_flag |= 0x04;  // 设置bit2：Angle解算有效
+    icm45686_data->data_flag |= 0x04;  // 设置bit2：Angle解算有效
 }
 
 

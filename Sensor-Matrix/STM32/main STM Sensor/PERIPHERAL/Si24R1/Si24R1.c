@@ -187,45 +187,64 @@ void GPIO_Configuration(void) {
   EXTI_InitTypeDef EXTI_InitStructure;
   NVIC_InitTypeDef NVIC_InitStructure;
 
-  // 设置RCC时钟使能：GPIOA, GPIOB, AFIO
+  // 使能GPIO和AFIO时钟（所有涉及的外设GPIO均在此处使能）
   RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOB |
-                             RCC_APB2Periph_AFIO,
-                         ENABLE);
+                         RCC_APB2Periph_AFIO, ENABLE);
 
-  // 设置CE引脚
+  // 1. Si24R1控制引脚配置
+  // CE引脚（PA0）：输出，控制收发模式切换
   GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0;
   GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
   GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
   GPIO_Init(GPIOA, &GPIO_InitStructure);
 
-  // 设置CSN引脚
+  // CSN引脚（PA1）：SPI片选，输出
   GPIO_InitStructure.GPIO_Pin = GPIO_Pin_1;
   GPIO_Init(GPIOA, &GPIO_InitStructure);
 
-  // 设置IRQ引脚
+  // 2. Si24R1中断引脚配置（IRQ：PB0）
   GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0;
-  GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU; // GPIO_Mode_IPU
+  GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;  // 上拉输入，检测下降沿中断
   GPIO_Init(GPIOB, &GPIO_InitStructure);
+	
+	// 新增：ICM45686 SPI引脚（PB12~PB15）默认状态初始化（避免误操作）
+    // PB12（ICM_CS）：推挽输出，初始拉高（与SPI初始化一致）
+    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_12;
+    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
+    GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOB, &GPIO_InitStructure);
+    GPIO_SetBits(GPIOB, GPIO_Pin_12); // 初始拉高，未选中ICM
+    
+    // PB13（SCK）、PB15（MOSI）：默认推挽输出（后续SPI会改为复用推挽，暂不冲突）
+    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_13 | GPIO_Pin_15;
+    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
+    GPIO_Init(GPIOB, &GPIO_InitStructure);
+    GPIO_ResetBits(GPIOB, GPIO_Pin_13 | GPIO_Pin_15); // 初始低电平
+    
+    // PB14（MISO）：严格配置为无上下拉输入（符合AN-000478文档要求）
+    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_14;
+    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IN_FLOATING;
+    GPIO_Init(GPIOB, &GPIO_InitStructure);
 
-  // EXTI配置
+  // 3. 配置EXTI中断（IRQ引脚映射）
   GPIO_EXTILineConfig(GPIO_PortSourceGPIOB, GPIO_PinSource0);
   EXTI_InitStructure.EXTI_Line = EXTI_Line0;
   EXTI_InitStructure.EXTI_Mode = EXTI_Mode_Interrupt;
-  EXTI_InitStructure.EXTI_Trigger = EXTI_Trigger_Falling; // ?????
+  EXTI_InitStructure.EXTI_Trigger = EXTI_Trigger_Falling;  // 下降沿触发（Si24R1中断输出为低有效）
   EXTI_InitStructure.EXTI_LineCmd = ENABLE;
   EXTI_Init(&EXTI_InitStructure);
 
-  // NVIC配置
+  // 4. 配置NVIC中断优先级
+  NVIC_PriorityGroupConfig(NVIC_PriorityGroup_2);  // 分组2（2位抢占优先级，2位子优先级）
   NVIC_InitStructure.NVIC_IRQChannel = EXTI0_IRQn;
-  NVIC_PriorityGroupConfig(NVIC_PriorityGroup_2); // Highest Priority
-  NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 0x00; // 0,not 0x0F
-  NVIC_InitStructure.NVIC_IRQChannelSubPriority = 0x00;        // 0, not 0x0F
+  NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 0x01;  // 中等抢占优先级（高于普通任务）
+  NVIC_InitStructure.NVIC_IRQChannelSubPriority = 0x00;         // 子优先级0
   NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
   NVIC_Init(&NVIC_InitStructure);
 
-  // 初始化CE和CSN引脚
-  GPIO_ResetBits(GPIOA, GPIO_Pin_0); // CE
-  GPIO_SetBits(GPIOA, GPIO_Pin_1);   // CSN
+  // 初始化引脚状态
+  GPIO_ResetBits(GPIOA, GPIO_Pin_0);  // CE初始低电平（待机）
+  GPIO_SetBits(GPIOA, GPIO_Pin_1);    // CSN初始高电平（SPI未选中）
 }
 
 // SPIx读取写入一个字节

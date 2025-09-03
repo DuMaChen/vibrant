@@ -14,7 +14,7 @@ typedef struct {
 
 extern Kalman_t KalmanX,KalmanY;
 double Kalman_getAngle(Kalman_t *Kalman, double newAngle, double newRate, double dt);
-void MPU9250_Kalman_UpdateAngles(uint32_t last_timestamp, MPU9250_DataTypedef *mpu9250_data);
+void ICM45686_Kalman_UpdateAngles(uint32_t last_timestamp, MPU9250_DataTypedef *icm45686_data);
  
 #endif
 
