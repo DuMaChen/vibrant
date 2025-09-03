@@ -1,0 +1,10 @@
+Sensor-Matrix/STM32/main STM Sensor/Objects/
+Sensor-Matrix/ESP32/ESP32 Controller/.pio
+*.axf
+*.map
+*.elf
+*.o
+*.a
+!lib.a
+*.bin
+*.d

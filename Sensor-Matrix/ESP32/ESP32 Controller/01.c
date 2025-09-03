@@ -1,0 +1,174 @@
+
+/*
+  STM32F103C8T6 Sensor Unit for Vibrant Motion Program
+  with:
+  Si24R1 2.4GHz Wireless Module
+  MPU9250 9-Axis IMU Sensor
+  STM32F103C8T6 ARM Cortex-M3 Microcontroller
+
+  Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
+*/
+
+#include "main.h"
+#include "delay.h"
+#include "spi.h"
+#include "stdio.h"
+#include "stm32f10x.h"
+#include "usart.h"
+#include "mpu9250.h"
+#include "Si24R1.h"
+#include "KalmanFilter.h"
+#include <stdint.h>
+
+uint8_t rx_buffer[PAYLOAD_SIZE];
+uint32_t last_tx_time = 0;
+uint32_t packet_count = 0;
+uint32_t received_count = 0;
+uint8_t has_data = 0;
+
+MPU9250_DataTypedef mpu_data;
+
+#define PRINT_BUF_SIZE 128
+uint8_t print_buf[PRINT_BUF_SIZE];
+uint16_t print_idx = 0;
+uint32_t last_print_time = 0;
+
+#define SENSOR_ID 0x01
+
+int main(void) {
+  // 初始化系统时钟
+  SystemInit();
+
+  // 初始化延时函数
+  Delay_Init();
+
+  // 初始化串口
+  USART1_Init(115200);
+  printf("Project Vibrant Motion: STM32F103C8T6 Sensor Unit\r\n");
+	
+	  // 初始化GPIO，用于Si24R1
+  GPIO_Configuration();
+	
+	 printf("Initializing MPU9250...\r\n");
+    uint8_t mpu_status = MPU9250_SPI_Init();
+    
+    if (mpu_status == 0) {
+        printf("MPU9250 initialized successfully. Connection OK.\r\n");
+    } else {
+        printf("MPU9250 initialization failed. Check wiring!\r\n");
+    }
+
+
+
+  // 初始化SPI1, 用于Si24R1
+  SPI1_Init();
+
+  // 检测Si24R1是否存在
+  if (SI24R1_Check()) {
+    printf("Si24R1 not detected! Check wiring.\r\n");
+    while (1)
+      ;
+  }
+
+  // 初始化Si24R1并进入接收模式
+  SI24R1_Config();
+  SI24R1_RX_Mode();
+
+  printf("Si24R1 initialized. Waiting for data...\r\n");
+
+  while (1) {
+    uint32_t last_timestamp = GetSystemTime();
+
+    // 读取MPU9250数据
+    mpu_data.timestamp = last_timestamp;
+		MPU9250_Kalman_UpdateAngles(last_tx_time, &mpu_data);
+
+    mpu_data.sensor_id = SENSOR_ID;
+    mpu_data.pkt_seq = packet_count; 
+
+    if (has_data) {
+        // 缓冲接收数据到打印缓冲区
+        print_idx += sprintf((char*)&print_buf[print_idx], "Received [%u]: ", received_count);
+        for (int i = 0; i < PAYLOAD_SIZE; i++) {
+            print_idx += sprintf((char*)&print_buf[print_idx], i < 0x10 ? "0%X " : "%X ", rx_buffer[i]);
+        }
+        print_idx += sprintf((char*)&print_buf[print_idx], "\r\n");
+        has_data = 0;
+    }
+
+    if (GetSystemTime() - last_print_time > 50 && print_idx > 0) {
+      printf("%.*s", print_idx, print_buf);
+      print_idx = 0;
+      last_print_time = GetSystemTime();
+    }
+
+    
+    // TEMP: 每1秒发送一个数据包
+    if (last_timestamp - last_tx_time > 1000) {
+      uint8_t status;
+      uint32_t tx_timeout = 0;
+
+      // 切换到发送模式
+      SI24R1_TX_Mode();
+      // 发送数据包
+      SI24R1_TxPacket((uint8_t*)(&mpu_data));
+
+      while (1) {
+          status = SI24R1_Read_Reg(STATUS);
+          if ((status & TX_DS) || (status & MAX_RT)) break;
+          if (tx_timeout++ > 10000) { 
+              printf("TX timeout!\r\n"); 
+              // 超时后强制复位FIFO和状态
+              SI24R1_Write_Reg(FLUSH_TX, NOP);
+              SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
+              break; 
+          }
+          Delay_us(10);  // 延长单次等待，减少CPU占用
+      }
+
+      SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
+      Delay_us(20);  // 等待寄存器写入生效
+
+      // 验证FIFO是否清空
+      uint8_t fifo_status = SI24R1_Read_Reg(FIFO_STATUS);
+      if (!(fifo_status & TX_EMPTY)) {
+          SI24R1_Write_Reg(FLUSH_TX, NOP);  // 再次清理FIFO
+          Delay_us(10);
+      }
+
+      // 打印发送结果
+    if (status & TX_DS) {
+        printf("Sent [%u] (ACK) | STATUS: 0x%X\r\n", packet_count++, status);
+    } else if (status & MAX_RT) {
+        printf("Sent [%u] (MAX RT) | STATUS: 0x%X\r\n", packet_count++, status);
+    } else {
+        printf("Sent [%u] (timeout) | STATUS: 0x%X\r\n", packet_count++, status);
+    }
+
+      last_tx_time = last_timestamp;
+    }
+
+    // CPU空闲，降低功耗
+    Delay_ms(10);
+  }
+}
+
+// 外部中断处理函数
+void EXTI0_IRQHandler(void) {
+  if (EXTI_GetITStatus(EXTI_Line0) != RESET) {
+    // 读取Si24R1接收数据
+    uint8_t status = SI24R1_Read_Reg(STATUS);
+
+    if (status & RX_DR) {
+      // 读取接收数据
+      SI24R1_Read_Buf(R_RX_PAYLOAD, rx_buffer, PAYLOAD_SIZE);
+      SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
+      received_count++;
+      has_data = 1;
+    }
+    // 清除中断标志位
+
+    EXTI_ClearITPendingBit(EXTI_Line0);
+  }
+}
+
