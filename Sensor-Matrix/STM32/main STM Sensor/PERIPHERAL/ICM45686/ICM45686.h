@@ -37,6 +37,5 @@ int ICM45686_GetRawData(float accel_mg[3], float gyro_dps[3], float *temp_degc);
 void ICM45686_CalibrateGyro(void);
 void ICM45686_GetYawPitchRoll(float *ypr);
 void ICM45686_GetRawCache(float *cache);
-void ICM45686_EnterStandby(void);
 
 #endif

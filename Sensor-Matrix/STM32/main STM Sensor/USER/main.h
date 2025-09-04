@@ -14,6 +14,5 @@
 
 
 void EXTI0_IRQHandler(void);
-uint8_t analyze_control_signal(uint8_t *rx_buf, uint8_t len);
 
 #endif

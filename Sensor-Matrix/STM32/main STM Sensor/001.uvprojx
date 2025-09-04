@@ -775,11 +775,6 @@
               <FileType>5</FileType>
               <FilePath>.\PERIPHERAL\ICM45686\INV\inv_imu_version.h</FilePath>
             </File>
-            <File>
-              <FileName>icm45686_typedef.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>.\PERIPHERAL\ICM45686\icm45686_typedef.h</FilePath>
-            </File>
           </Files>
         </Group>
         <Group>
