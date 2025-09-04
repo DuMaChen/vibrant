@@ -75,23 +75,25 @@ void SPI2_Init(void)
 //SPIx 读写一个字节
 //TxData:要写入的字节
 //返回值:读取到的字节
-u8 SPI2_ReadWriteByte(u8 TxData)
-{		
-	u8 retry=0;				 	
-	while (SPI_I2S_GetFlagStatus(SPI2, SPI_I2S_FLAG_TXE) == RESET) //检查指定的SPI标志位设置与否:发送缓存空标志位
-	{
-		retry++;
-		if(retry>200)return 0;
-	}			  
-	SPI_I2S_SendData(SPI2, TxData); //通过外设SPIx发送一个数据
-	retry=0;
-
-	while (SPI_I2S_GetFlagStatus(SPI2, SPI_I2S_FLAG_RXNE) == RESET)//检查指定的SPI标志位设置与否:接受缓存非空标志位
-	{
-		retry++;
-		if(retry>200)return 0;
-	}	  						    
-	return SPI_I2S_ReceiveData(SPI2); //返回通过SPIx最近接收的数据					    
+uint8_t SPI2_ReadWriteByte(uint8_t data) {
+    uint32_t timeout = 0xFFFF; // 超时阈值（可调整）
+    
+    // 等待TXE标志，带超时
+    while (SPI_I2S_GetFlagStatus(SPI2, SPI_FLAG_TXE) == RESET) {
+        if (--timeout == 0) {
+            return 0xFF; // 超时返回错误值
+        }
+    }
+    SPI_I2S_SendData(SPI2, data);
+    
+    timeout = 0xFFFF;
+    // 等待RXNE标志，带超时
+    while (SPI_I2S_GetFlagStatus(SPI2, SPI_FLAG_RXNE) == RESET) {
+        if (--timeout == 0) {
+            return 0xFF; // 超时返回错误值
+        }
+    }
+    return SPI_I2S_ReceiveData(SPI2);
 }
 
 //SPI 速度设置函数
@@ -101,7 +103,7 @@ u8 SPI2_ReadWriteByte(u8 TxData)
 //SPI_BaudRatePrescaler_16  16分频  (SPI 4.5M@sys 72M)
 //SPI_BaudRatePrescaler_256 256分频 (SPI 281.25K@sys 72M)
   
-void SPI2_SetSpeed(u8 SpeedSet)
+void SPI2_SetSpeed(uint8_t SpeedSet)
 {
 	SPI_InitStructure2.SPI_BaudRatePrescaler = SpeedSet ;
   	SPI_Init(SPI2, &SPI_InitStructure2);

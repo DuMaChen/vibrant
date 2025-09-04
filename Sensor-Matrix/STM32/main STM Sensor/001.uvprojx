@@ -341,7 +341,7 @@
               <MiscControls></MiscControls>
               <Define>USE_STDPERIPH_DRIVER,STM32F10X_MD,EMPL,MPU9250,MPL_LOG_NDEBUG=1</Define>
               <Undefine></Undefine>
-              <IncludePath>.\USER;.\Algorithm;.\PERIPHERAL\MPU9250;.\PERIPHERAL\Si24R1;.\CMSIS\Include;.\CMSIS\StdPeriph_Driver\inc;.\CMSIS\StdPeriph_Driver\templates;.\PERIPHERAL\ICM45686;.\PERIPHERAL\ICM45686\INV</IncludePath>
+              <IncludePath>.\USER;.\PERIPHERAL\MPU9250;.\PERIPHERAL\Si24R1;.\CMSIS\Include;.\CMSIS\StdPeriph_Driver\inc;.\CMSIS\StdPeriph_Driver\templates;.\PERIPHERAL\ICM45686;.\PERIPHERAL\ICM45686\INV</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -703,21 +703,6 @@
           </Files>
         </Group>
         <Group>
-          <GroupName>ALGORITHM</GroupName>
-          <Files>
-            <File>
-              <FileName>KalmanFilter.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>.\Algorithm\KalmanFilter.c</FilePath>
-            </File>
-            <File>
-              <FileName>KalmanFilter.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>.\Algorithm\KalmanFilter.h</FilePath>
-            </File>
-          </Files>
-        </Group>
-        <Group>
           <GroupName>PERIPHERAL</GroupName>
           <Files>
             <File>
@@ -784,16 +769,6 @@
               <FileName>inv_imu_version.h</FileName>
               <FileType>5</FileType>
               <FilePath>.\PERIPHERAL\ICM45686\INV\inv_imu_version.h</FilePath>
-            </File>
-            <File>
-              <FileName>IMU.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>.\PERIPHERAL\ICM45686\IMU.c</FilePath>
-            </File>
-            <File>
-              <FileName>IMU.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>.\PERIPHERAL\ICM45686\IMU.h</FilePath>
             </File>
           </Files>
         </Group>
