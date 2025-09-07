@@ -7,9 +7,6 @@
 #include "stm32f10x_gpio.h"
 #include "stm32f10x_rcc.h"
 
-#define SPI_FLAG_RXNE  ((uint16_t)0x0001)  /* SPI_I2S Receive buffer not empty */
-#define SPI_FLAG_TXE   ((uint16_t)0x0002)  /* SPI_I2S Transmit buffer empty */
-
 void SPI1_Init(void);
 void SPI2_Init(void);
 

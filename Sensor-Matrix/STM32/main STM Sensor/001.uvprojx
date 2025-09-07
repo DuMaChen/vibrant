@@ -341,11 +341,7 @@
               <MiscControls></MiscControls>
               <Define>USE_STDPERIPH_DRIVER,STM32F10X_MD,EMPL,MPU9250,MPL_LOG_NDEBUG=1</Define>
               <Undefine></Undefine>
-<<<<<<< HEAD
-              <IncludePath>.\USER;.\PERIPHERAL\MPU9250;.\PERIPHERAL\Si24R1;.\CMSIS\Include;.\CMSIS\StdPeriph_Driver\inc;.\CMSIS\StdPeriph_Driver\templates;.\PERIPHERAL\ICM45686;.\PERIPHERAL\ICM45686\INV</IncludePath>
-=======
               <IncludePath>.\USER;.\Algorithm;.\PERIPHERAL\MPU9250;.\PERIPHERAL\Si24R1;.\CMSIS\Include;.\CMSIS\StdPeriph_Driver\inc;.\CMSIS\StdPeriph_Driver\templates;.\PERIPHERAL\ICM45686;.\PERIPHERAL\ICM45686\INV</IncludePath>
->>>>>>> 05362d2 (feat:进一步改用)
             </VariousControls>
           </Cads>
           <Aads>
@@ -717,11 +713,6 @@
           </Files>
         </Group>
         <Group>
-<<<<<<< HEAD
-          <GroupName>PERIPHERAL</GroupName>
-          <Files>
-            <File>
-=======
           <GroupName>ALGORITHM</GroupName>
           <Files>
             <File>
@@ -805,8 +796,6 @@
               <FileType>5</FileType>
               <FilePath>.\PERIPHERAL\ICM45686\INV\inv_imu_version.h</FilePath>
             </File>
-<<<<<<< HEAD
-=======
             <File>
               <FileName>IMU.c</FileName>
               <FileType>1</FileType>
@@ -817,7 +806,6 @@
               <FileType>5</FileType>
               <FilePath>.\PERIPHERAL\ICM45686\IMU.h</FilePath>
             </File>
->>>>>>> 05362d2 (feat:进一步改用)
           </Files>
         </Group>
         <Group>

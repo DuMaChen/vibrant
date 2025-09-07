@@ -152,59 +152,38 @@
         <Bp>
           <Number>0</Number>
           <Type>0</Type>
-<<<<<<< HEAD
-          <LineNumber>237</LineNumber>
-          <EnabledFlag>1</EnabledFlag>
-          <Address>134227642</Address>
-=======
           <LineNumber>151</LineNumber>
           <EnabledFlag>1</EnabledFlag>
           <Address>134222426</Address>
->>>>>>> 05362d2 (feat:进一步改用)
           <ByteObject>0</ByteObject>
           <HtxType>0</HtxType>
           <ManyObjects>0</ManyObjects>
           <SizeOfObject>0</SizeOfObject>
           <BreakByAccess>0</BreakByAccess>
           <BreakIfRCount>1</BreakIfRCount>
-          <Filename>.\PERIPHERAL\Si24R1\Si24R1.c</Filename>
+          <Filename>.\PERIPHERAL\ICM45686\ICM45686.c</Filename>
           <ExecCommand></ExecCommand>
-<<<<<<< HEAD
-          <Expression>\\001\PERIPHERAL/Si24R1/Si24R1.c\237</Expression>
-=======
           <Expression>\\001\PERIPHERAL/ICM45686/ICM45686.c\151</Expression>
->>>>>>> 05362d2 (feat:进一步改用)
         </Bp>
         <Bp>
           <Number>1</Number>
           <Type>0</Type>
-<<<<<<< HEAD
-          <LineNumber>246</LineNumber>
-          <EnabledFlag>1</EnabledFlag>
-          <Address>134227708</Address>
-=======
           <LineNumber>179</LineNumber>
           <EnabledFlag>1</EnabledFlag>
           <Address>134222764</Address>
->>>>>>> 05362d2 (feat:进一步改用)
           <ByteObject>0</ByteObject>
           <HtxType>0</HtxType>
           <ManyObjects>0</ManyObjects>
           <SizeOfObject>0</SizeOfObject>
           <BreakByAccess>0</BreakByAccess>
           <BreakIfRCount>1</BreakIfRCount>
-          <Filename>.\PERIPHERAL\Si24R1\Si24R1.c</Filename>
+          <Filename>.\PERIPHERAL\ICM45686\ICM45686.c</Filename>
           <ExecCommand></ExecCommand>
-<<<<<<< HEAD
-          <Expression>\\001\PERIPHERAL/Si24R1/Si24R1.c\246</Expression>
-=======
           <Expression>\\001\PERIPHERAL/ICM45686/ICM45686.c\179</Expression>
->>>>>>> 05362d2 (feat:进一步改用)
         </Bp>
         <Bp>
           <Number>2</Number>
           <Type>0</Type>
-<<<<<<< HEAD
           <LineNumber>93</LineNumber>
           <EnabledFlag>1</EnabledFlag>
           <Address>134227272</Address>
@@ -254,9 +233,6 @@
           <Number>5</Number>
           <Type>0</Type>
           <LineNumber>85</LineNumber>
-=======
-          <LineNumber>84</LineNumber>
->>>>>>> 05362d2 (feat:进一步改用)
           <EnabledFlag>1</EnabledFlag>
           <Address>0</Address>
           <ByteObject>0</ByteObject>
@@ -265,27 +241,7 @@
           <SizeOfObject>0</SizeOfObject>
           <BreakByAccess>0</BreakByAccess>
           <BreakIfRCount>0</BreakIfRCount>
-<<<<<<< HEAD
-          <Filename>.\USER\spi.c</Filename>
-          <ExecCommand></ExecCommand>
-          <Expression></Expression>
-        </Bp>
-        <Bp>
-          <Number>6</Number>
-          <Type>0</Type>
-          <LineNumber>94</LineNumber>
-          <EnabledFlag>1</EnabledFlag>
-          <Address>0</Address>
-          <ByteObject>0</ByteObject>
-          <HtxType>0</HtxType>
-          <ManyObjects>0</ManyObjects>
-          <SizeOfObject>0</SizeOfObject>
-          <BreakByAccess>0</BreakByAccess>
-          <BreakIfRCount>0</BreakIfRCount>
-          <Filename>.\USER\spi.c</Filename>
-=======
           <Filename>.\PERIPHERAL\ICM45686\ICM45686.c</Filename>
->>>>>>> 05362d2 (feat:进一步改用)
           <ExecCommand></ExecCommand>
           <Expression></Expression>
         </Bp>
@@ -1137,7 +1093,7 @@
   </Group>
 
   <Group>
-    <GroupName>PERIPHERAL</GroupName>
+    <GroupName>ALGORITHM</GroupName>
     <tvExp>1</tvExp>
     <tvExpOptDlg>0</tvExpOptDlg>
     <cbSel>0</cbSel>
@@ -1180,6 +1136,38 @@
       <GroupNumber>5</GroupNumber>
       <FileNumber>64</FileNumber>
 >>>>>>> 05362d2 (feat:进一步改用)
+      <FileType>1</FileType>
+      <tvExp>0</tvExp>
+      <tvExpOptDlg>0</tvExpOptDlg>
+      <bDave2>0</bDave2>
+      <PathWithFileName>.\Algorithm\KalmanFilter.c</PathWithFileName>
+      <FilenameWithoutPath>KalmanFilter.c</FilenameWithoutPath>
+      <RteFlg>0</RteFlg>
+      <bShared>0</bShared>
+    </File>
+    <File>
+      <GroupNumber>4</GroupNumber>
+      <FileNumber>63</FileNumber>
+      <FileType>5</FileType>
+      <tvExp>0</tvExp>
+      <tvExpOptDlg>0</tvExpOptDlg>
+      <bDave2>0</bDave2>
+      <PathWithFileName>.\Algorithm\KalmanFilter.h</PathWithFileName>
+      <FilenameWithoutPath>KalmanFilter.h</FilenameWithoutPath>
+      <RteFlg>0</RteFlg>
+      <bShared>0</bShared>
+    </File>
+  </Group>
+
+  <Group>
+    <GroupName>PERIPHERAL</GroupName>
+    <tvExp>1</tvExp>
+    <tvExpOptDlg>0</tvExpOptDlg>
+    <cbSel>0</cbSel>
+    <RteFlg>0</RteFlg>
+    <File>
+      <GroupNumber>5</GroupNumber>
+      <FileNumber>64</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1197,6 +1185,8 @@
       <GroupNumber>5</GroupNumber>
       <FileNumber>65</FileNumber>
 >>>>>>> 05362d2 (feat:进一步改用)
+      <GroupNumber>5</GroupNumber>
+      <FileNumber>65</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1214,6 +1204,8 @@
       <GroupNumber>5</GroupNumber>
       <FileNumber>66</FileNumber>
 >>>>>>> 05362d2 (feat:进一步改用)
+      <GroupNumber>5</GroupNumber>
+      <FileNumber>66</FileNumber>
       <FileType>1</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1231,6 +1223,8 @@
       <GroupNumber>5</GroupNumber>
       <FileNumber>67</FileNumber>
 >>>>>>> 05362d2 (feat:进一步改用)
+      <GroupNumber>5</GroupNumber>
+      <FileNumber>67</FileNumber>
       <FileType>1</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1248,6 +1242,8 @@
       <GroupNumber>5</GroupNumber>
       <FileNumber>68</FileNumber>
 >>>>>>> 05362d2 (feat:进一步改用)
+      <GroupNumber>5</GroupNumber>
+      <FileNumber>68</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1265,6 +1261,8 @@
       <GroupNumber>5</GroupNumber>
       <FileNumber>69</FileNumber>
 >>>>>>> 05362d2 (feat:进一步改用)
+      <GroupNumber>5</GroupNumber>
+      <FileNumber>69</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1282,6 +1280,8 @@
       <GroupNumber>5</GroupNumber>
       <FileNumber>70</FileNumber>
 >>>>>>> 05362d2 (feat:进一步改用)
+      <GroupNumber>5</GroupNumber>
+      <FileNumber>70</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1299,6 +1299,8 @@
       <GroupNumber>5</GroupNumber>
       <FileNumber>71</FileNumber>
 >>>>>>> 05362d2 (feat:进一步改用)
+      <GroupNumber>5</GroupNumber>
+      <FileNumber>71</FileNumber>
       <FileType>1</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1316,6 +1318,8 @@
       <GroupNumber>5</GroupNumber>
       <FileNumber>72</FileNumber>
 >>>>>>> 05362d2 (feat:进一步改用)
+      <GroupNumber>5</GroupNumber>
+      <FileNumber>72</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
