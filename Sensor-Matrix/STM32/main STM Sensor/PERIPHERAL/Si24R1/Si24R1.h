@@ -83,6 +83,7 @@ uint8_t SI24R1_Check(void);
 void SI24R1_TxPacket(uint8_t *txbuf);
 void SI24R1_RX_Mode(void);
 void SI24R1_TX_Mode(void);
+void SI24R1_EnterPowerDown(void);
 void SI24R1_Print_Status(uint8_t status);
 void SI24R1_Print_Registers(void);
 void Si24R1_Print_Packet(uint8_t *pBuf);

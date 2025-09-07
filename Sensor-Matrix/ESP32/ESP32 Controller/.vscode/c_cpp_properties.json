@@ -8,8 +8,8 @@
         {
             "name": "PlatformIO",
             "includePath": [
-                "D:/PlatformIO/BLE Test/include",
-                "D:/PlatformIO/BLE Test/src",
+                "D:/Project Vibrant Motion/project-vibrant-motion/Sensor-Matrix/ESP32/ESP32 Controller/include",
+                "D:/Project Vibrant Motion/project-vibrant-motion/Sensor-Matrix/ESP32/ESP32 Controller/src",
                 "C:/Users/BA6/.platformio/packages/framework-arduinoespressif32/libraries/SPI/src",
                 "C:/Users/BA6/.platformio/packages/framework-arduinoespressif32/libraries/BLE/src",
                 "C:/Users/BA6/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32s3/include/newlib/platform_include",
@@ -247,8 +247,8 @@
             "browse": {
                 "limitSymbolsToIncludedHeaders": true,
                 "path": [
-                    "D:/PlatformIO/BLE Test/include",
-                    "D:/PlatformIO/BLE Test/src",
+                    "D:/Project Vibrant Motion/project-vibrant-motion/Sensor-Matrix/ESP32/ESP32 Controller/include",
+                    "D:/Project Vibrant Motion/project-vibrant-motion/Sensor-Matrix/ESP32/ESP32 Controller/src",
                     "C:/Users/BA6/.platformio/packages/framework-arduinoespressif32/libraries/SPI/src",
                     "C:/Users/BA6/.platformio/packages/framework-arduinoespressif32/libraries/BLE/src",
                     "C:/Users/BA6/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32s3/include/newlib/platform_include",

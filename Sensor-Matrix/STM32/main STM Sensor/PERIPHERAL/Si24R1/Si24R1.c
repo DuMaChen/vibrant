@@ -182,6 +182,14 @@ void SI24R1_TX_Mode(void) {
   SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
 }
 
+// 进入掉电模式
+void SI24R1_EnterPowerDown(void) {
+    uint8_t config = SI24R1_Read_Reg(CONFIG);
+    config &= ~(1 << 1);  // PWR_UP=0
+    SI24R1_Write_Reg(W_REGISTER | CONFIG, config);
+    GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+}
+
 void GPIO_Configuration(void) {
   GPIO_InitTypeDef GPIO_InitStructure;
   EXTI_InitTypeDef EXTI_InitStructure;

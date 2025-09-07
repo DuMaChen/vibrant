@@ -450,6 +450,16 @@
               <FileType>5</FileType>
               <FilePath>.\USER\usart.h</FilePath>
             </File>
+            <File>
+              <FileName>ctrl_signal.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\USER\ctrl_signal.c</FilePath>
+            </File>
+            <File>
+              <FileName>ctrl_signal.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\USER\ctrl_signal.h</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -706,11 +716,6 @@
           <GroupName>PERIPHERAL</GroupName>
           <Files>
             <File>
-              <FileName>mpu9250_typedef.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>.\PERIPHERAL\MPU9250\mpu9250_typedef.h</FilePath>
-            </File>
-            <File>
               <FileName>Si24R1.h</FileName>
               <FileType>5</FileType>
               <FilePath>.\PERIPHERAL\Si24R1\Si24R1.h</FilePath>
@@ -769,6 +774,11 @@
               <FileName>inv_imu_version.h</FileName>
               <FileType>5</FileType>
               <FilePath>.\PERIPHERAL\ICM45686\INV\inv_imu_version.h</FilePath>
+            </File>
+            <File>
+              <FileName>icm45686_typedef.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\PERIPHERAL\ICM45686\icm45686_typedef.h</FilePath>
             </File>
           </Files>
         </Group>

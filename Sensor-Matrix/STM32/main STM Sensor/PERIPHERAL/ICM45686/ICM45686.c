@@ -31,6 +31,7 @@ static int icm45686_read_regs(uint8_t reg, uint8_t* buf, uint32_t len) {
     uint8_t cmd = reg | 0x80;  // 读命令（最高位为1）
     
     ICM45686_CS_LOW();
+	  delay_us(2); 
     if (SPI2_ReadWriteByte(cmd) == 0xFF) { // 检查发送命令是否超时
 				ICM45686_CS_HIGH();
         return -1;
@@ -84,7 +85,7 @@ static int icm45686_hw_init(void) {
     icm45686_dev.transport.sleep_us = delay_us;
     
     // 等待设备上电稳定
-    delay_ms(30);
+    delay_ms(300);
     return 0;
 }
 
@@ -254,7 +255,7 @@ void ICM45686_CalibrateGyro(void) {
         gyro_offset[2] = avgResult[2];
         exInt = eyInt = ezInt = 0;  // 重置误差积分
         CalCount = 0;
-        printf("陀螺仪校准完成\r\n");
+        //printf("陀螺仪校准完成\r\n");
     } else if (CalCount < 100) {
         CalCount++;
     }
@@ -357,4 +358,11 @@ void ICM45686_GetYawPitchRoll(float *ypr) {
 // 获取原始数据缓存
 void ICM45686_GetRawCache(float *cache) {
     memcpy(cache, TTangles_gyro, 7*sizeof(float));
+}
+
+// 进入待机模式
+void ICM45686_EnterStandby(void) {
+    // 关闭加速度计和陀螺仪
+    inv_imu_set_accel_mode(&icm45686_dev, PWR_MGMT0_ACCEL_MODE_OFF);
+    inv_imu_set_gyro_mode(&icm45686_dev, PWR_MGMT0_GYRO_MODE_OFF);
 }

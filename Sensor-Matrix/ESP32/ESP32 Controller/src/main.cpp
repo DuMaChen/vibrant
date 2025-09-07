@@ -1,10 +1,10 @@
 #include "Si24R1.h"
+#include "control.h"
 #include <Arduino.h>
 #include <BLE2902.h>
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
-
 
 // 全局变量
 uint8_t rx_buffer[PAYLOAD_SIZE];
@@ -17,14 +17,15 @@ uint32_t received_count = 0;
 #define SERVICE_UUID "91bad492-b950-4226-aa2b-4ede9fa42f59"
 #define RF_DATA_CHARACTERISTIC_UUID "cba1d466-344c-4be3-ab3f-189f80dd7518"
 
-#define CONTROLLER_ID 0xFF
+#define CONTROLLER_ID 0xFE
 
 bool deviceConnected = false;
-BLECharacteristic rfDataCharacteristic(RF_DATA_CHARACTERISTIC_UUID,
-                                        BLECharacteristic::PROPERTY_READ   |
-                    BLECharacteristic::PROPERTY_WRITE|
-                    BLECharacteristic::PROPERTY_NOTIFY|
-                  BLECharacteristic::PROPERTY_INDICATE);
+BLECharacteristic
+    rfDataCharacteristic(RF_DATA_CHARACTERISTIC_UUID,
+                         BLECharacteristic::PROPERTY_READ |
+                             BLECharacteristic::PROPERTY_WRITE |
+                             BLECharacteristic::PROPERTY_NOTIFY |
+                             BLECharacteristic::PROPERTY_INDICATE);
 
 // BLE服务器回调
 class MyServerCallbacks : public BLEServerCallbacks {
@@ -44,8 +45,6 @@ class MyServerCallbacks : public BLEServerCallbacks {
     pServer->getAdvertising()->start();
   }
 };
-
-
 
 // 打印Si24R1寄存器信息（调试用）
 void printAllRegisters() {
@@ -81,7 +80,18 @@ void setup() {
   }
   SI24R1_Config();
   SI24R1_RX_Mode();
-  USBSerial.println("Si24R1 initialized. Waiting for data...");
+  USBSerial.println("Si24R1 initialized.");
+
+  // 初始化：唤醒传感器
+  USBSerial.println("Awaking up Sensors...");
+  if(boot_sensors() == 0) {
+    USBSerial.println("Sensors awake.");
+  } else {
+    USBSerial.println("Failed to wake up sensors.");
+    while (1)
+      ;
+  }
+  delay(1000);
 
   // 初始化BLE
   BLEDevice::init(bleServerName);
@@ -93,9 +103,10 @@ void setup() {
   pService->addCharacteristic(&rfDataCharacteristic);
   // 添加BLE2902描述符（必须，用于客户端启用通知）
   BLEDescriptor rfDataDesc(BLEUUID((uint16_t)0x2901)); // 特征用户描述符UUID
-  rfDataDesc.setValue("RF Received Data"); // 自定义特征名称（手机端会显示这个字符串）
+  rfDataDesc.setValue(
+      "RF Received Data"); // 自定义特征名称（手机端会显示这个字符串）
   rfDataCharacteristic.addDescriptor(&rfDataDesc);
-  rfDataCharacteristic.addDescriptor(new BLE2902()); 
+  rfDataCharacteristic.addDescriptor(new BLE2902());
 
   pService->start();
   BLEAdvertising *pAdvertising = BLEDevice::getAdvertising();
@@ -104,6 +115,9 @@ void setup() {
   pAdvertising->setMinPreferred(0x06); // 广告间隔配置
   pServer->getAdvertising()->start();
   USBSerial.println("BLE initialized. Waiting for BLE connections...");
+
+
+
 }
 
 void loop() {
@@ -133,44 +147,43 @@ void loop() {
     SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR); // 清除接收标志
   }
 
-  // 定期发送测试射频数据包
-  if (millis() - last_tx_time > 2000) {
-    uint8_t tx_data[PAYLOAD_SIZE];
-    tx_data[0] = CONTROLLER_ID; // 控制器ID，表明包为主控发出
-    for (int i = 1; i < PAYLOAD_SIZE; i++) {
-      tx_data[i] = (packet_count + i) & 0xFF;
-    }
+  // //定期发送测试射频数据包
+  // if (millis() - last_tx_time > 2000) {
+  //   uint8_t tx_data[PAYLOAD_SIZE];
+  //   tx_data[0] = CONTROLLER_ID; // 控制器ID，表明包为主控发出
+  //   for (int i = 1; i < PAYLOAD_SIZE; i++) {
+  //     tx_data[i] = (packet_count + i) & 0xFF;
+  //   }
 
-    SI24R1_TX_Mode();
-    SI24R1_TxPacket(tx_data);
+  //   SI24R1_TX_Mode();
+  //   SI24R1_TxPacket(tx_data);
 
-    // 等待发送完成
-    uint32_t tx_start = millis();
-    while (1) {
-      uint8_t tx_status = SI24R1_Read_Reg(STATUS);
-      if (tx_status & (TX_DS | MAX_RT)) {
-        SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
-        break;
-      }
-      if (millis() - tx_start > 500) {
-        USBSerial.println("TX timeout!");
-        break;
-      }
-      delayMicroseconds(100);
-    }
+  //   // 等待发送完成
+  //   uint32_t tx_start = millis();
+  //   while (1) {
+  //     uint8_t tx_status = SI24R1_Read_Reg(STATUS);
+  //     if (tx_status & (TX_DS | MAX_RT)) {
+  //       SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
+  //       break;
+  //     }
+  //     if (millis() - tx_start > 500) {
+  //       USBSerial.println("TX timeout!");
+  //       break;
+  //     }
+  //     delayMicroseconds(100);
+  //   }
 
-    SI24R1_RX_Mode();
-    USBSerial.print("Sent packet [");
-    USBSerial.print(packet_count++);
-    USBSerial.println("]");
-    last_tx_time = millis();
-  }
+  //   SI24R1_RX_Mode();
+  //   USBSerial.print("Sent packet [");
+  //   USBSerial.print(packet_count++);
+  //   USBSerial.println("]");
+  //   last_tx_time = millis();
+  // }
 
   // 短延时平衡CPU负载和响应速度
   delay(10);
 }
 
-// SPI单字节读写
 uint8_t SPIx_ReadWriteByte(uint8_t data) { return hspi.transfer(data); }
 
 // 读取寄存器
@@ -230,8 +243,8 @@ void SI24R1_Config(void) {
   digitalWrite(CE_PIN, LOW);
 
   // 基本配置
-  SI24R1_Write_Reg(W_REGISTER | CONFIG, 0x0F);     // 开启CRC校验,开启接收模式 
-  SI24R1_Write_Reg(W_REGISTER | SETUP_RETR, 0x1A); // 500us +10次重试 
+  SI24R1_Write_Reg(W_REGISTER | CONFIG, 0x0F);     // 开启CRC校验,开启接收模式
+  SI24R1_Write_Reg(W_REGISTER | SETUP_RETR, 0x1A); // 500us +10次重试
   SI24R1_Write_Reg(W_REGISTER | FEATURE, 0x07);    // 启用所有功能
   SI24R1_Write_Reg(W_REGISTER | EN_AA, 0x01);      // 使能P0自动应答
   SI24R1_Write_Reg(W_REGISTER | EN_RXADDR, 0x01);  // 使能P0数据通道
@@ -346,4 +359,59 @@ void printStatus(uint8_t status) {
   USBSerial.print((status >> 1) & 0x07);
   USBSerial.print(" TX_FULL:");
   USBSerial.println((status & 0x01) ? "1" : "0");
+}
+
+// 校验和计算函数
+uint8_t calc_checksum(const uint8_t *data, uint16_t len) {
+  uint16_t sum = 0;
+  for (uint16_t i = 0; i < len; i++) {
+    sum += data[i];
+  }
+  return (uint8_t)(sum & 0xFF);
+}
+
+uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal, const char *extra_info) {
+  // 计算校验和
+  uint8_t checksum = calc_checksum((uint8_t *)ctrl_signal, sizeof(CtrlSignalTypedef) - 1);
+  ctrl_signal->checksum = checksum;
+
+  SI24R1_TX_Mode();
+  SI24R1_TxPacket((uint8_t *)ctrl_signal);
+
+  // 等待发送完成
+  uint32_t tx_start = millis();
+  while (1) {
+    uint8_t tx_status = SI24R1_Read_Reg(STATUS);
+    if (tx_status & (TX_DS | MAX_RT)) {
+      SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
+      break;
+    }
+    if (millis() - tx_start > 500) {
+      USBSerial.println("TX timeout!");
+      break;
+    }
+    delayMicroseconds(100);
+  }
+
+  SI24R1_RX_Mode();
+  USBSerial.print("Sent packet [");
+  USBSerial.print(packet_count++);
+  USBSerial.print("]:");
+  USBSerial.println(extra_info);
+}
+
+uint8_t boot_sensors()
+{
+  // 发送启动信号
+  CtrlSignalTypedef ctrl_signal;
+  ctrl_signal.main_id = CONTROLLER_ID;
+  ctrl_signal.start_stop = 1; // 启动
+  ctrl_signal.pause_resume = 0; // 不暂停
+  ctrl_signal.target_id = 0xff; // 广播
+
+  auto result = send_ctrl_signal(&ctrl_signal, "Boot Sensors");
+
+  // TODO: 收集ACK信号，确认传感器是否启动成功
+
+  return result;
 }

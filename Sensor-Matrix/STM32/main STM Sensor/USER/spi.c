@@ -42,7 +42,7 @@ void SPI2_Init(void)
 	
 	RCC_APB1PeriphClockCmd(	RCC_APB1Periph_SPI2, ENABLE );	
  
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_13 | GPIO_Pin_14 | GPIO_Pin_15;
+	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_13| GPIO_Pin_14 | GPIO_Pin_15;
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_AF_PP;  //复用推挽输出
 	GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
 	GPIO_Init(GPIOB, &GPIO_InitStructure);
@@ -59,6 +59,8 @@ void SPI2_Init(void)
 	SPI_InitStructure2.SPI_DataSize = SPI_DataSize_8b;		//设置SPI的数据大小:SPI发送接收8位帧结构
 	SPI_InitStructure2.SPI_CPOL = SPI_CPOL_High;		//选择了串行时钟的稳态:时钟悬空高
 	SPI_InitStructure2.SPI_CPHA = SPI_CPHA_2Edge;	//数据捕获于第二个时钟沿
+  // SPI_InitStructure2.SPI_CPOL = SPI_CPOL_Low;		//选择了串行时钟的稳态:时钟悬空高
+	//SPI_InitStructure2.SPI_CPHA = SPI_CPHA_1Edge;	//数据捕获于第二个时钟沿
 	SPI_InitStructure2.SPI_NSS = SPI_NSS_Soft;		//NSS信号由硬件（NSS管脚）还是软件（使用SSI位）管理:内部NSS信号有SSI位控制
 	SPI_InitStructure2.SPI_BaudRatePrescaler = SPI_BaudRatePrescaler_256;		//定义波特率预分频的值:波特率预分频值为256
 	SPI_InitStructure2.SPI_FirstBit = SPI_FirstBit_MSB;	//指定数据传输从MSB位还是LSB位开始:数据传输从MSB位开始
