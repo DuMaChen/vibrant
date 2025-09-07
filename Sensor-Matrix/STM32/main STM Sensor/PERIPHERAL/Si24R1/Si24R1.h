@@ -63,6 +63,12 @@
 #define TX_DS 0x20
 #define MAX_RT 0x10
 
+// Si24R1引脚定义
+#define SI24R1_CE_PIN GPIO_Pin_0
+#define SI24R1_CE_PORT GPIOA
+#define SI24R1_CSN_PIN GPIO_Pin_1
+#define SI24R1_CSN_PORT GPIOA
+
 
 void GPIO_Configuration(void);
 uint8_t SPIx_ReadWriteByte(uint8_t data);

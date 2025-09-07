@@ -103,7 +103,7 @@
         <bEvRecOn>1</bEvRecOn>
         <bSchkAxf>0</bSchkAxf>
         <bTchkAxf>0</bTchkAxf>
-        <nTsel>3</nTsel>
+        <nTsel>0</nTsel>
         <sDll></sDll>
         <sDllPa></sDllPa>
         <sDlgDll></sDlgDll>
@@ -114,34 +114,9 @@
         <tDlgDll></tDlgDll>
         <tDlgPa></tDlgPa>
         <tIfile></tIfile>
-        <pMon>BIN\CMSIS_AGDI.dll</pMon>
+        <pMon>BIN\UL2CM3.DLL</pMon>
       </DebugOpt>
       <TargetDriverDllRegistry>
-        <SetRegEntry>
-          <Number>0</Number>
-          <Key>ARMRTXEVENTFLAGS</Key>
-          <Name>-L70 -Z18 -C0 -M0 -T1</Name>
-        </SetRegEntry>
-        <SetRegEntry>
-          <Number>0</Number>
-          <Key>DLGTARM</Key>
-          <Name>(1010=-1,-1,-1,-1,0)(1007=-1,-1,-1,-1,0)(1008=-1,-1,-1,-1,0)(1009=-1,-1,-1,-1,0)</Name>
-        </SetRegEntry>
-        <SetRegEntry>
-          <Number>0</Number>
-          <Key>ARMDBGFLAGS</Key>
-          <Name></Name>
-        </SetRegEntry>
-        <SetRegEntry>
-          <Number>0</Number>
-          <Key>DLGUARM</Key>
-          <Name></Name>
-        </SetRegEntry>
-        <SetRegEntry>
-          <Number>0</Number>
-          <Key>CMSIS_AGDI</Key>
-          <Name>-X"#PW_WINUSB_CMSIS-DAP" -U4FC30D3229C4C1E03D0F63A2AA480D68 -O206 -S8 -C0 -P00000000 -N00("ARM CoreSight SW-DP") -D00(1BA01477) -L00(0) -TO65554 -TC10000000 -TT10000000 -TP20 -TDS8007 -TDT0 -TDC1F -TIEFFFFFFFF -TIP8 -FO23 -FD20000000 -FC1000 -FN1 -FF0STM32F10x_128.FLM -FS08000000 -FL020000 -FP0($$Device:STM32F103C8$Flash\STM32F10x_128.FLM)</Name>
-        </SetRegEntry>
         <SetRegEntry>
           <Number>0</Number>
           <Key>UL2CM3</Key>
@@ -152,87 +127,7 @@
         <Bp>
           <Number>0</Number>
           <Type>0</Type>
-          <LineNumber>151</LineNumber>
-          <EnabledFlag>1</EnabledFlag>
-          <Address>134222426</Address>
-          <ByteObject>0</ByteObject>
-          <HtxType>0</HtxType>
-          <ManyObjects>0</ManyObjects>
-          <SizeOfObject>0</SizeOfObject>
-          <BreakByAccess>0</BreakByAccess>
-          <BreakIfRCount>1</BreakIfRCount>
-          <Filename>.\PERIPHERAL\ICM45686\ICM45686.c</Filename>
-          <ExecCommand></ExecCommand>
-          <Expression>\\001\PERIPHERAL/ICM45686/ICM45686.c\151</Expression>
-        </Bp>
-        <Bp>
-          <Number>1</Number>
-          <Type>0</Type>
-          <LineNumber>179</LineNumber>
-          <EnabledFlag>1</EnabledFlag>
-          <Address>134222764</Address>
-          <ByteObject>0</ByteObject>
-          <HtxType>0</HtxType>
-          <ManyObjects>0</ManyObjects>
-          <SizeOfObject>0</SizeOfObject>
-          <BreakByAccess>0</BreakByAccess>
-          <BreakIfRCount>1</BreakIfRCount>
-          <Filename>.\PERIPHERAL\ICM45686\ICM45686.c</Filename>
-          <ExecCommand></ExecCommand>
-          <Expression>\\001\PERIPHERAL/ICM45686/ICM45686.c\179</Expression>
-        </Bp>
-        <Bp>
-          <Number>2</Number>
-          <Type>0</Type>
-          <LineNumber>93</LineNumber>
-          <EnabledFlag>1</EnabledFlag>
-          <Address>134227272</Address>
-          <ByteObject>0</ByteObject>
-          <HtxType>0</HtxType>
-          <ManyObjects>0</ManyObjects>
-          <SizeOfObject>0</SizeOfObject>
-          <BreakByAccess>0</BreakByAccess>
-          <BreakIfRCount>1</BreakIfRCount>
-          <Filename>.\USER\spi.c</Filename>
-          <ExecCommand></ExecCommand>
-          <Expression>\\001\USER/spi.c\93</Expression>
-        </Bp>
-        <Bp>
-          <Number>3</Number>
-          <Type>0</Type>
-          <LineNumber>84</LineNumber>
-          <EnabledFlag>1</EnabledFlag>
-          <Address>134227210</Address>
-          <ByteObject>0</ByteObject>
-          <HtxType>0</HtxType>
-          <ManyObjects>0</ManyObjects>
-          <SizeOfObject>0</SizeOfObject>
-          <BreakByAccess>0</BreakByAccess>
-          <BreakIfRCount>1</BreakIfRCount>
-          <Filename>.\USER\spi.c</Filename>
-          <ExecCommand></ExecCommand>
-          <Expression>\\001\USER/spi.c\84</Expression>
-        </Bp>
-        <Bp>
-          <Number>4</Number>
-          <Type>0</Type>
-          <LineNumber>36</LineNumber>
-          <EnabledFlag>1</EnabledFlag>
-          <Address>134232218</Address>
-          <ByteObject>0</ByteObject>
-          <HtxType>0</HtxType>
-          <ManyObjects>0</ManyObjects>
-          <SizeOfObject>0</SizeOfObject>
-          <BreakByAccess>0</BreakByAccess>
-          <BreakIfRCount>1</BreakIfRCount>
-          <Filename>.\PERIPHERAL\ICM45686\ICM45686.c</Filename>
-          <ExecCommand></ExecCommand>
-          <Expression>\\001\PERIPHERAL/ICM45686/ICM45686.c\36</Expression>
-        </Bp>
-        <Bp>
-          <Number>5</Number>
-          <Type>0</Type>
-          <LineNumber>85</LineNumber>
+          <LineNumber>103</LineNumber>
           <EnabledFlag>1</EnabledFlag>
           <Address>0</Address>
           <ByteObject>0</ByteObject>
@@ -251,13 +146,13 @@
       </Tracepoint>
       <DebugFlag>
         <trace>0</trace>
-        <periodic>1</periodic>
-        <aLwin>1</aLwin>
+        <periodic>0</periodic>
+        <aLwin>0</aLwin>
         <aCover>0</aCover>
         <aSer1>0</aSer1>
         <aSer2>0</aSer2>
         <aPa>0</aPa>
-        <viewmode>1</viewmode>
+        <viewmode>0</viewmode>
         <vrSel>0</vrSel>
         <aSym>0</aSym>
         <aTbox>0</aTbox>
@@ -288,20 +183,6 @@
       <pszMrulep></pszMrulep>
       <pSingCmdsp></pSingCmdsp>
       <pMultCmdsp></pMultCmdsp>
-      <SystemViewers>
-        <Entry>
-          <Name>System Viewer\GPIOB</Name>
-          <WinId>35903</WinId>
-        </Entry>
-        <Entry>
-          <Name>System Viewer\SPI1</Name>
-          <WinId>35905</WinId>
-        </Entry>
-        <Entry>
-          <Name>System Viewer\SPI2</Name>
-          <WinId>35904</WinId>
-        </Entry>
-      </SystemViewers>
       <DebugDescription>
         <Enable>1</Enable>
         <EnableFlashSeq>1</EnableFlashSeq>
@@ -1093,100 +974,14 @@
   </Group>
 
   <Group>
-    <GroupName>ALGORITHM</GroupName>
-    <tvExp>1</tvExp>
-    <tvExpOptDlg>0</tvExpOptDlg>
-    <cbSel>0</cbSel>
-    <RteFlg>0</RteFlg>
-    <File>
-      <GroupNumber>4</GroupNumber>
-      <FileNumber>62</FileNumber>
-<<<<<<< HEAD
-=======
-      <FileType>1</FileType>
-      <tvExp>0</tvExp>
-      <tvExpOptDlg>0</tvExpOptDlg>
-      <bDave2>0</bDave2>
-      <PathWithFileName>.\Algorithm\KalmanFilter.c</PathWithFileName>
-      <FilenameWithoutPath>KalmanFilter.c</FilenameWithoutPath>
-      <RteFlg>0</RteFlg>
-      <bShared>0</bShared>
-    </File>
-    <File>
-      <GroupNumber>4</GroupNumber>
-      <FileNumber>63</FileNumber>
-      <FileType>5</FileType>
-      <tvExp>0</tvExp>
-      <tvExpOptDlg>0</tvExpOptDlg>
-      <bDave2>0</bDave2>
-      <PathWithFileName>.\Algorithm\KalmanFilter.h</PathWithFileName>
-      <FilenameWithoutPath>KalmanFilter.h</FilenameWithoutPath>
-      <RteFlg>0</RteFlg>
-      <bShared>0</bShared>
-    </File>
-  </Group>
-
-  <Group>
     <GroupName>PERIPHERAL</GroupName>
     <tvExp>1</tvExp>
     <tvExpOptDlg>0</tvExpOptDlg>
     <cbSel>0</cbSel>
     <RteFlg>0</RteFlg>
     <File>
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>64</FileNumber>
->>>>>>> 05362d2 (feat:进一步改用)
-      <FileType>1</FileType>
-      <tvExp>0</tvExp>
-      <tvExpOptDlg>0</tvExpOptDlg>
-      <bDave2>0</bDave2>
-      <PathWithFileName>.\Algorithm\KalmanFilter.c</PathWithFileName>
-      <FilenameWithoutPath>KalmanFilter.c</FilenameWithoutPath>
-      <RteFlg>0</RteFlg>
-      <bShared>0</bShared>
-    </File>
-    <File>
       <GroupNumber>4</GroupNumber>
-      <FileNumber>63</FileNumber>
-      <FileType>5</FileType>
-      <tvExp>0</tvExp>
-      <tvExpOptDlg>0</tvExpOptDlg>
-      <bDave2>0</bDave2>
-      <PathWithFileName>.\Algorithm\KalmanFilter.h</PathWithFileName>
-      <FilenameWithoutPath>KalmanFilter.h</FilenameWithoutPath>
-      <RteFlg>0</RteFlg>
-      <bShared>0</bShared>
-    </File>
-  </Group>
-
-  <Group>
-    <GroupName>PERIPHERAL</GroupName>
-    <tvExp>1</tvExp>
-    <tvExpOptDlg>0</tvExpOptDlg>
-    <cbSel>0</cbSel>
-    <RteFlg>0</RteFlg>
-    <File>
-      <GroupNumber>5</GroupNumber>
       <FileNumber>64</FileNumber>
-      <FileType>5</FileType>
-      <tvExp>0</tvExp>
-      <tvExpOptDlg>0</tvExpOptDlg>
-      <bDave2>0</bDave2>
-      <PathWithFileName>.\PERIPHERAL\MPU9250\mpu9250_typedef.h</PathWithFileName>
-      <FilenameWithoutPath>mpu9250_typedef.h</FilenameWithoutPath>
-      <RteFlg>0</RteFlg>
-      <bShared>0</bShared>
-    </File>
-    <File>
-<<<<<<< HEAD
-      <GroupNumber>4</GroupNumber>
-      <FileNumber>63</FileNumber>
-=======
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>65</FileNumber>
->>>>>>> 05362d2 (feat:进一步改用)
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>65</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1197,15 +992,8 @@
       <bShared>0</bShared>
     </File>
     <File>
-<<<<<<< HEAD
       <GroupNumber>4</GroupNumber>
-      <FileNumber>64</FileNumber>
-=======
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>66</FileNumber>
->>>>>>> 05362d2 (feat:进一步改用)
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>66</FileNumber>
+      <FileNumber>65</FileNumber>
       <FileType>1</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1216,15 +1004,8 @@
       <bShared>0</bShared>
     </File>
     <File>
-<<<<<<< HEAD
       <GroupNumber>4</GroupNumber>
-      <FileNumber>65</FileNumber>
-=======
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>67</FileNumber>
->>>>>>> 05362d2 (feat:进一步改用)
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>67</FileNumber>
+      <FileNumber>66</FileNumber>
       <FileType>1</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1235,15 +1016,8 @@
       <bShared>0</bShared>
     </File>
     <File>
-<<<<<<< HEAD
       <GroupNumber>4</GroupNumber>
-      <FileNumber>66</FileNumber>
-=======
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>68</FileNumber>
->>>>>>> 05362d2 (feat:进一步改用)
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>68</FileNumber>
+      <FileNumber>67</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1254,15 +1028,8 @@
       <bShared>0</bShared>
     </File>
     <File>
-<<<<<<< HEAD
       <GroupNumber>4</GroupNumber>
-      <FileNumber>67</FileNumber>
-=======
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>69</FileNumber>
->>>>>>> 05362d2 (feat:进一步改用)
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>69</FileNumber>
+      <FileNumber>68</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1273,15 +1040,8 @@
       <bShared>0</bShared>
     </File>
     <File>
-<<<<<<< HEAD
       <GroupNumber>4</GroupNumber>
-      <FileNumber>68</FileNumber>
-=======
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>70</FileNumber>
->>>>>>> 05362d2 (feat:进一步改用)
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>70</FileNumber>
+      <FileNumber>69</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1292,15 +1052,8 @@
       <bShared>0</bShared>
     </File>
     <File>
-<<<<<<< HEAD
       <GroupNumber>4</GroupNumber>
-      <FileNumber>69</FileNumber>
-=======
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>71</FileNumber>
->>>>>>> 05362d2 (feat:进一步改用)
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>71</FileNumber>
+      <FileNumber>70</FileNumber>
       <FileType>1</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1311,15 +1064,8 @@
       <bShared>0</bShared>
     </File>
     <File>
-<<<<<<< HEAD
       <GroupNumber>4</GroupNumber>
-      <FileNumber>70</FileNumber>
-=======
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>72</FileNumber>
->>>>>>> 05362d2 (feat:进一步改用)
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>72</FileNumber>
+      <FileNumber>71</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1330,13 +1076,8 @@
       <bShared>0</bShared>
     </File>
     <File>
-<<<<<<< HEAD
       <GroupNumber>4</GroupNumber>
-      <FileNumber>71</FileNumber>
-=======
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>73</FileNumber>
->>>>>>> 05362d2 (feat:进一步改用)
+      <FileNumber>72</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1347,13 +1088,8 @@
       <bShared>0</bShared>
     </File>
     <File>
-<<<<<<< HEAD
       <GroupNumber>4</GroupNumber>
-      <FileNumber>72</FileNumber>
-=======
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>74</FileNumber>
->>>>>>> 05362d2 (feat:进一步改用)
+      <FileNumber>73</FileNumber>
       <FileType>1</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1364,13 +1100,8 @@
       <bShared>0</bShared>
     </File>
     <File>
-<<<<<<< HEAD
       <GroupNumber>4</GroupNumber>
-      <FileNumber>73</FileNumber>
-=======
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>75</FileNumber>
->>>>>>> 05362d2 (feat:进一步改用)
+      <FileNumber>74</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1381,13 +1112,8 @@
       <bShared>0</bShared>
     </File>
     <File>
-<<<<<<< HEAD
       <GroupNumber>4</GroupNumber>
-      <FileNumber>74</FileNumber>
-=======
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>76</FileNumber>
->>>>>>> 05362d2 (feat:进一步改用)
+      <FileNumber>75</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
@@ -1397,33 +1123,18 @@
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
     </File>
-<<<<<<< HEAD
-=======
     <File>
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>77</FileNumber>
-      <FileType>1</FileType>
-      <tvExp>0</tvExp>
-      <tvExpOptDlg>0</tvExpOptDlg>
-      <bDave2>0</bDave2>
-      <PathWithFileName>.\PERIPHERAL\ICM45686\IMU.c</PathWithFileName>
-      <FilenameWithoutPath>IMU.c</FilenameWithoutPath>
-      <RteFlg>0</RteFlg>
-      <bShared>0</bShared>
-    </File>
-    <File>
-      <GroupNumber>5</GroupNumber>
-      <FileNumber>78</FileNumber>
+      <GroupNumber>4</GroupNumber>
+      <FileNumber>76</FileNumber>
       <FileType>5</FileType>
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>.\PERIPHERAL\ICM45686\IMU.h</PathWithFileName>
-      <FilenameWithoutPath>IMU.h</FilenameWithoutPath>
+      <PathWithFileName>.\PERIPHERAL\ICM45686\icm45686_typedef.h</PathWithFileName>
+      <FilenameWithoutPath>icm45686_typedef.h</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
     </File>
->>>>>>> 05362d2 (feat:进一步改用)
   </Group>
 
   <Group>

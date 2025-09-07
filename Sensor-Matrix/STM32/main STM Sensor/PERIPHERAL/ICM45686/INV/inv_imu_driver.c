@@ -42,11 +42,8 @@ int inv_imu_soft_reset(inv_imu_device_t *s)
 	status |= inv_imu_write_reg(s, REG_MISC2, 1, (uint8_t *)&reg_misc2);
 
 	/* Wait 1 ms for soft reset to be effective */
-<<<<<<< HEAD
-	inv_imu_sleep_us(s, 10000);
-=======
 	inv_imu_sleep_us(s, 1000);
->>>>>>> 05362d2 (feat:进一步改用)
+
 
 	/* Restore DRIVE_CONFIG0 register */
 	status |= inv_imu_write_reg(s, DRIVE_CONFIG0, 1, (uint8_t *)&drive_config0);
