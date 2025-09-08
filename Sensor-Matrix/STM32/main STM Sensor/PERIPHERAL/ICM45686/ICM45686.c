@@ -1,19 +1,14 @@
 #include "ICM45686.h"
 #include "delay.h"
-#include "inv_imu.h"
-#include "inv_imu_defs.h"
-#include "inv_imu_driver.h"
+
 #include "math.h"
 #include "spi.h"
-#include "stm32f10x_gpio.h"
 #include "stm32f10x_rcc.h"
-#include "stm32f10x_spi.h"
 #include "usart.h"
 #include <stdio.h>
 #include <string.h>
 
-// 设备结构体（全局唯一）
-static inv_imu_device_t icm45686_dev;
+int setup_imu(int use_ln, int accel_en, int gyro_en);
 
 #define M_PI  (float)3.1415926535
 typedef struct
@@ -31,131 +26,186 @@ static float gyro_offset[3] = {0};                                // 陀螺仪�
 xyz_f_t north, west;                                              // 方向向量
 static float TTangles_gyro[7]; // 传感器原始数据缓存
 
-/************************** SPI读写函数 **************************/
-static int icm45686_read_regs(uint8_t reg, uint8_t *buf, uint32_t len) {
-  uint8_t cmd = reg | 0x80; // 读命令（最高位为1）
-
-  ICM45686_CS_LOW();
-  if (SPI2_ReadWriteByte(cmd) == 0xFF) { // 检查发送命令是否超时
-    ICM45686_CS_HIGH();
-    return -1;
-  } else {
-    for (uint32_t i = 0; i < len; i++) {
-      buf[i] = SPI2_ReadWriteByte(0xFF);
-      if (buf[i] == 0xFF && i == 0) {
-        ICM45686_CS_HIGH();
-        return -1; // 首字节超时即判定失败
-      }
+/*
+ * Error codes
+ */
+int si_print_error_if_any(int rc) {
+  if (rc != 0) {
+    switch (rc) {
+    case INV_IMU_ERROR:
+      printf("Unspecified error (%d)", rc);
+      break;
+    case INV_IMU_ERROR_TRANSPORT:
+      printf("Error occurred at transport level (%d)", rc);
+      break;
+    case INV_IMU_ERROR_TIMEOUT:
+      printf("Action did not complete in the expected time window (%d)", rc);
+      break;
+    case INV_IMU_ERROR_BAD_ARG:
+      printf("Invalid argument provided (%d)", rc);
+      break;
+    case INV_IMU_ERROR_EDMP_BUF_EMPTY:
+      printf("EDMP buffer is empty (%d)", rc);
+      break;
+    default:
+      printf("Unknown error (%d)", rc);
+      break;
     }
   }
-  ICM45686_CS_HIGH();
+
+  return rc;
+}
+
+/*******************************************************************************
+ * 名    称： icm42688_read_regs
+ * 功    能： 连续读取多个寄存器的值
+ * 入口参数： reg: 起始寄存器地址 *buf数据指针,uint16_t len长度
+ * 出口参数： 无
+ * 作　　者： Baxiange
+ * 创建日期： 2024-07-25
+ * 修    改：
+ * 修改日期：
+ * 备    注： 使用SPI读取寄存器时要注意:最高位为读写位，详见datasheet page50.
+ *******************************************************************************/
+static int icm45686_read_regs(uint8_t reg, uint8_t *buf, uint32_t len) {
+  reg |= 0x80;
+  SPI_IMU_CS = 0;
+  /* 写入要读的寄存器地址 */
+  SPI2_ReadWriteByte(reg);
+  /* 读取寄存器数据 */
+  while (len) {
+    *buf = SPI2_ReadWriteByte(0x00);
+    len--;
+    buf++;
+  }
+  SPI_IMU_CS = 1;
+  return 0;
+}
+
+static uint8_t io_write_reg(uint8_t reg, uint8_t value) {
+  SPI_IMU_CS = 0;
+  /* 写入要读的寄存器地址 */
+  /* 写入要读的寄存器地址 */
+  SPI2_ReadWriteByte(reg);
+  /* 读取寄存器数据 */
+  SPI2_ReadWriteByte(value);
+  SPI_IMU_CS = 1;
   return 0;
 }
 
 static int icm45686_write_regs(uint8_t reg, const uint8_t *buf, uint32_t len) {
-  uint8_t cmd = reg & 0x7F; // 写命令（最高位为0）
+  int rc;
 
-  ICM45686_CS_LOW();
-  SPI2_ReadWriteByte(cmd); // 发送寄存器地址
   for (uint32_t i = 0; i < len; i++) {
-    SPI2_ReadWriteByte(buf[i]); // 写入数据
+    rc = io_write_reg(reg + i, buf[i]);
+    if (rc)
+      return rc;
   }
-  ICM45686_CS_HIGH();
   return 0;
 }
 
-/************************** 设备初始化 **************************/
-// 基础初始化（硬件配置、通信层初始化）
-static int icm45686_hw_init(void) {
-  // 初始化SPI2
-  SPI2_Init();
-  SPI2_SetSpeed(SPI_BaudRatePrescaler_16); // 配置SPI速度
-
-  // 初始化片选引脚
-  GPIO_InitTypeDef GPIO_InitStructure;
-  RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA, ENABLE);
-  GPIO_InitStructure.GPIO_Pin = ICM45686_CS_PIN;
-  GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
-  GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
-  GPIO_Init(ICM45686_CS_PORT, &GPIO_InitStructure);
-  ICM45686_CS_HIGH(); // 初始拉高片选
-
-  // 初始化设备结构体
-  memset(&icm45686_dev, 0, sizeof(inv_imu_device_t));
-  icm45686_dev.transport.serif_type = UI_SPI4; // 4线SPI模式
-  icm45686_dev.transport.read_reg = icm45686_read_regs;
-  icm45686_dev.transport.write_reg = icm45686_write_regs;
-  icm45686_dev.transport.sleep_us = delay_us;
-
-  // 等待设备上电稳定
-  delay_ms(30);
-  return 0;
+uint8_t IMU_init(void) {
+  // while(!ICM_Init());	   //初始化ICM42688配置
+  if (0x00 == setup_imu(1, 1, 1)) {
+    Initial_Timer3();
+    // initialize quaternion
+    q0 = 1.0f; // 初始化四元数
+    q1 = 0.0f;
+    q2 = 0.0f;
+    q3 = 0.0f;
+    exInt = 0.0;
+    eyInt = 0.0;
+    ezInt = 0.0;
+    lastUpdate = nowtime; // 更新时间
+    now = nowtime;
+    return ICM45686_OK;
+  }
+  printf("IMU ERROR!!\r\n");
+  return ICM45686_ERROR;
 }
 
-// 传感器配置初始化（工作模式、采样率等）
-uint8_t ICM45686_Init(int use_ln, int accel_en, int gyro_en) {
+// Initializes IMU device and apply configuration
+int setup_imu(int use_ln, int accel_en, int gyro_en) {
   int rc = 0;
-  uint8_t whoami;
+  uint8_t whoami = 0;
   inv_imu_int_pin_config_t int_pin_config;
   inv_imu_int_state_t int_config;
 
-  // 硬件层初始化
-  rc = icm45686_hw_init();
-  if (rc != 0) {
-    printf("Hardware Initialize failed!\r\n");
-    return ICM45686_ERROR;
+  /* Init transport layer */
+  icm45686_dev.transport.read_reg = icm45686_read_regs;
+  icm45686_dev.transport.write_reg = icm45686_write_regs;
+  icm45686_dev.transport.serif_type = UI_SPI4;
+  icm45686_dev.transport.sleep_us = delay_us;
+
+  /* Wait 3 ms to ensure device is properly supplied  */
+  delay_us(3000);
+
+  /* In SPI, configure slew-rate to prevent bus corruption on
+   * DK-SMARTMOTION-REVG */
+  if (icm45686_dev.transport.serif_type == UI_SPI3 ||
+      icm45686_dev.transport.serif_type == UI_SPI4) {
+    drive_config0_t drive_config0;
+    drive_config0.pads_spi_slew = DRIVE_CONFIG0_PADS_SPI_SLEW_TYP_10NS;
+    rc |= inv_imu_write_reg(&icm45686_dev, DRIVE_CONFIG0, 1,
+                            (uint8_t *)&drive_config0);
+    SI_CHECK_RC(rc);
+    delay_us(2); /* Takes effect 1.5 us after the register is programmed */
   }
 
-  delay_ms(200);
-  // 检查WHOAMI
-  rc = inv_imu_get_who_am_i(&icm45686_dev, &whoami);
-  if (rc != 0 || whoami != ICM45686_WHO_AM_I) {
-    // printf("WHOAMI Error: Read: 0x%02x, Expected: 0x%02x\r\n", whoami,
-    // ICM45686_WHO_AM_I); return ICM45686_ERROR;
+  /* Check whoami */
+  rc |= inv_imu_get_who_am_i(&icm45686_dev, &whoami);
+  SI_CHECK_RC(rc);
+  if (whoami != INV_IMU_WHOAMI) {
+    INV_MSG(INV_MSG_LEVEL_ERROR, "Erroneous WHOAMI value.");
+    INV_MSG(INV_MSG_LEVEL_ERROR, "  - Read 0x%02x", whoami);
+    INV_MSG(INV_MSG_LEVEL_ERROR, "  - Expected 0x%02x", INV_IMU_WHOAMI);
+    // return -1;
   }
 
-  // 软复位
-  rc = inv_imu_soft_reset(&icm45686_dev);
-  delay_ms(200); // 等待复位完成
-  if (rc != 0)
-    return ICM45686_ERROR;
+  rc |= inv_imu_soft_reset(&icm45686_dev);
+  SI_CHECK_RC(rc);
 
-  // 配置中断引脚（高电平、脉冲模式、推挽输出）
+  /*
+   * Configure interrupts pins
+   * - Polarity High
+   * - Pulse mode
+   * - Push-Pull drive
+   */
   int_pin_config.int_polarity = INTX_CONFIG2_INTX_POLARITY_HIGH;
   int_pin_config.int_mode = INTX_CONFIG2_INTX_MODE_PULSE;
   int_pin_config.int_drive = INTX_CONFIG2_INTX_DRIVE_PP;
-  rc = inv_imu_set_pin_config_int(&icm45686_dev, INV_IMU_INT1, &int_pin_config);
-  if (rc != 0)
-    return ICM45686_ERROR;
+  rc |= inv_imu_set_pin_config_int(&icm45686_dev, INV_IMU_INT1, &int_pin_config);
+  SI_CHECK_RC(rc);
 
-  // 使能数据就绪中断
+  /* Interrupts configuration */
   memset(&int_config, INV_IMU_DISABLE, sizeof(int_config));
   int_config.INV_UI_DRDY = INV_IMU_ENABLE;
-  rc = inv_imu_set_config_int(&icm45686_dev, INV_IMU_INT1, &int_config);
-  if (rc != 0)
-    return ICM45686_ERROR;
+  rc |= inv_imu_set_config_int(&icm45686_dev, INV_IMU_INT1, &int_config);
+  SI_CHECK_RC(rc);
 
-  // 配置量程和采样率
-  rc |= inv_imu_set_accel_fsr(&icm45686_dev,
-                              ACCEL_CONFIG0_ACCEL_UI_FS_SEL_4_G); // ±4g
-  rc |= inv_imu_set_gyro_fsr(&icm45686_dev,
-                             GYRO_CONFIG0_GYRO_UI_FS_SEL_1000_DPS); // ±1000dps
-  rc |= inv_imu_set_accel_frequency(&icm45686_dev,
-                                    ACCEL_CONFIG0_ACCEL_ODR_200_HZ); // 200Hz
-  rc |= inv_imu_set_gyro_frequency(&icm45686_dev,
-                                   GYRO_CONFIG0_GYRO_ODR_200_HZ); // 200Hz
-  if (rc != 0)
-    return ICM45686_ERROR;
+  /* Set FSR */
+  rc |= inv_imu_set_accel_fsr(&icm45686_dev, ACCEL_CONFIG0_ACCEL_UI_FS_SEL_4_G);
+  rc |= inv_imu_set_gyro_fsr(&icm45686_dev, GYRO_CONFIG0_GYRO_UI_FS_SEL_1000_DPS);
+  SI_CHECK_RC(rc);
 
-  // 配置带宽和电源模式
+  /* Set ODR */
+  rc |= inv_imu_set_accel_frequency(&icm45686_dev, ACCEL_CONFIG0_ACCEL_ODR_200_HZ);
+  rc |= inv_imu_set_gyro_frequency(&icm45686_dev, GYRO_CONFIG0_GYRO_ODR_200_HZ);
+  SI_CHECK_RC(rc);
+
+  /* Set BW = ODR/4 */
   rc |= inv_imu_set_accel_ln_bw(&icm45686_dev,
                                 IPREG_SYS2_REG_131_ACCEL_UI_LPFBW_DIV_4);
-  rc |= inv_imu_set_gyro_ln_bw(&icm45686_dev,
-                               IPREG_SYS1_REG_172_GYRO_UI_LPFBW_DIV_4);
-  rc |= inv_imu_select_accel_lp_clk(&icm45686_dev,
-                                    SMC_CONTROL_0_ACCEL_LP_CLK_RCOSC);
+  rc |=
+      inv_imu_set_gyro_ln_bw(&icm45686_dev, IPREG_SYS1_REG_172_GYRO_UI_LPFBW_DIV_4);
+  SI_CHECK_RC(rc);
 
-  // 设置工作模式（低噪声/低功耗）
+  /* Sensor registers are not available in ULP, so select RCOSC clock to use LP
+   * mode. */
+  rc |= inv_imu_select_accel_lp_clk(&icm45686_dev, SMC_CONTROL_0_ACCEL_LP_CLK_RCOSC);
+  SI_CHECK_RC(rc);
+
+  /* Set power modes */
   if (use_ln) {
     if (accel_en)
       rc |= inv_imu_set_accel_mode(&icm45686_dev, PWR_MGMT0_ACCEL_MODE_LN);
@@ -167,25 +217,28 @@ uint8_t ICM45686_Init(int use_ln, int accel_en, int gyro_en) {
     if (gyro_en)
       rc |= inv_imu_set_gyro_mode(&icm45686_dev, PWR_MGMT0_GYRO_MODE_LP);
   }
-  if (rc != 0)
-    return ICM45686_ERROR;
 
-  // 初始化姿态解算变量
-  exInt = eyInt = ezInt = 0.0f;
-  delay_ms(150);
-  lastUpdate = nowtime;
+  /* Discard N samples at 50Hz to ignore samples at sensor enabling time */
+  //	if (accel_en)
+  //		discard_accel_samples = (ACC_STARTUP_TIME_US / 20000) + 1;
+  //	if (gyro_en)
+  //		discard_gyro_samples = (GYR_STARTUP_TIME_US / 20000) + 1;
 
-  return ICM45686_OK;
+  SI_CHECK_RC(rc);
+
+  return rc;
 }
+
 
 /************************** 数据读取与处理 **************************/
 // 读取原始传感器数据
 int ICM45686_GetRawData(float accel_mg[3], float gyro_dps[3],
                         float *temp_degc) {
+  int rc = 0;
   inv_imu_sensor_data_t d;
-  int rc = inv_imu_get_register_data(&icm45686_dev, &d);
-  if (rc != 0)
-    return rc;
+
+  rc |= inv_imu_get_register_data(&icm45686_dev, &d);
+  SI_CHECK_RC(rc);
 
   // 转换加速度（±4g -> mg）
   accel_mg[0] = (float)(d.accel_data[0] * 4.0f) / 32.768f;

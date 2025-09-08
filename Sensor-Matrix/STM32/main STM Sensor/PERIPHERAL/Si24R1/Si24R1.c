@@ -215,25 +215,6 @@ void GPIO_Configuration(void) {
   GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;  // 上拉输入，检测下降沿中断
   GPIO_Init(GPIOB, &GPIO_InitStructure);
 	
-	// 新增：ICM45686 SPI引脚（PB12~PB15）默认状态初始化（避免误操作）
-    // PB12（ICM_CS）：推挽输出，初始拉高（与SPI初始化一致）
-    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_12;
-    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
-    GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
-    GPIO_Init(GPIOB, &GPIO_InitStructure);
-    GPIO_SetBits(GPIOB, GPIO_Pin_12); // 初始拉高，未选中ICM
-    
-    // PB13（SCK）、PB15（MOSI）：默认推挽输出（后续SPI会改为复用推挽，暂不冲突）
-    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_13 | GPIO_Pin_15;
-    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
-    GPIO_Init(GPIOB, &GPIO_InitStructure);
-    GPIO_ResetBits(GPIOB, GPIO_Pin_13 | GPIO_Pin_15); // 初始低电平
-    
-    // PB14（MISO）：严格配置为无上下拉输入（符合AN-000478文档要求）
-    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_14;
-    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IN_FLOATING;
-    GPIO_Init(GPIOB, &GPIO_InitStructure);
-
   // 3. 配置EXTI中断（IRQ引脚映射）
   GPIO_EXTILineConfig(GPIO_PortSourceGPIOB, GPIO_PinSource0);
   EXTI_InitStructure.EXTI_Line = EXTI_Line0;

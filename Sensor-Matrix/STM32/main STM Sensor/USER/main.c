@@ -5,6 +5,8 @@
   Si24R1 2.4GHz Wireless Module
   ICM45686 9-Axis IMU Sensor
   STM32F103C8T6 ARM Cortex-M3 Microcontroller
+	
+	Main Program
 
   Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
 */
@@ -19,7 +21,6 @@
 #include "ctrl_signal.h"
 #include "icm45686_typedef.h"
 
-
 #include "stm32f10x.h"
 #include "stm32f10x_exti.h"
 
@@ -33,14 +34,13 @@
 #include "inv_imu.h"
 #include "inv_imu_driver.h"
 
-    uint8_t rx_buffer[PAYLOAD_SIZE];
+uint8_t rx_buffer[PAYLOAD_SIZE];
 uint32_t last_tx_time = 0;
 uint32_t packet_count = 0;
 uint32_t received_count = 0;
 uint8_t device_active = 0;  // 0=待机, 1=活跃
 uint8_t data_recording = 0; // 0=暂停, 1=记录
 
-inv_imu_device_t icm45686_dev;
 
 
 float ypr[3]; // 姿态角数据
@@ -66,7 +66,6 @@ uint8_t rx_queue_get(rx_queue_t *q, uint8_t *data);
 
 void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data);
 
-
 #define SENSOR_ID 0x01
 
 int main(void) {
@@ -76,20 +75,18 @@ int main(void) {
   // 初始化延时函数
   delay_init();
   Initial_Timer3();
-	
 
   // 初始化串口
   USART1_Init(115200);
   rx_queue_init(&rx_queue);
 
+  if (IMU_init() != ICM45686_OK) {
+    printf("ICM45686 initialization failed. Check wiring!\r\n");
+  }
+
   // 初始化GPIO，用于Si24R1
   GPIO_Configuration();
 
-
-    if (ICM45686_Init(1, 1, 1) != ICM45686_OK)
-    {
-      printf("ICM45686 initialization failed. Check wiring!\r\n");
-    }
   // 初始化SPI1, 用于Si24R1
   SPI1_Init();
 
@@ -114,13 +111,13 @@ int main(void) {
 
     static uint8_t packet[PAYLOAD_SIZE];
     while (rx_queue_get(&rx_queue, packet)) {
-      //analyze_control_signal(packet, PAYLOAD_SIZE);
-      // 格式化并打印接收到的数据
-      // printf("Received [%u]: ", received_count);
-      // for (int i = 0; i < PAYLOAD_SIZE; i++) {
-      //   printf("%02X ", packet[i]);
-      // }
-      // printf("\r\n");
+      // analyze_control_signal(packet, PAYLOAD_SIZE);
+      //  格式化并打印接收到的数据
+      //  printf("Received [%u]: ", received_count);
+      //  for (int i = 0; i < PAYLOAD_SIZE; i++) {
+      //    printf("%02X ", packet[i]);
+      //  }
+      //  printf("\r\n");
     }
 
     // TEMP: 每2秒发送一个数据包
@@ -167,7 +164,8 @@ int main(void) {
     //   if (status & TX_DS) {
     //     printf("Sent [%u] (ACK) | STATUS: 0x%X\r\n", packet_count++, status);
     //   } else if (status & MAX_RT) {
-    //     printf("Sent [%u] (MAX RT) | STATUS: 0x%X\r\n", packet_count++, status);
+    //     printf("Sent [%u] (MAX RT) | STATUS: 0x%X\r\n", packet_count++,
+    //     status);
     //   } else {
     //     printf("Sent [%u] (timeout) | STATUS: 0x%X\r\n", packet_count++,
     //            status);

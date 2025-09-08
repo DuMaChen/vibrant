@@ -460,6 +460,11 @@
               <FileType>5</FileType>
               <FilePath>.\USER\ctrl_signal.h</FilePath>
             </File>
+            <File>
+              <FileName>gpio.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\USER\gpio.h</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

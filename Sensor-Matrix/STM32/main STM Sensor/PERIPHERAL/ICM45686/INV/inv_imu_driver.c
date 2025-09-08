@@ -44,7 +44,6 @@ int inv_imu_soft_reset(inv_imu_device_t *s)
 	/* Wait 1 ms for soft reset to be effective */
 	inv_imu_sleep_us(s, 1000);
 
-
 	/* Restore DRIVE_CONFIG0 register */
 	status |= inv_imu_write_reg(s, DRIVE_CONFIG0, 1, (uint8_t *)&drive_config0);
 	/* Restore INTF_CONFIG1_OVRD register */
