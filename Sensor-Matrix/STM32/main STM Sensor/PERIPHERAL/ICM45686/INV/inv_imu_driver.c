@@ -42,7 +42,6 @@ int inv_imu_soft_reset(inv_imu_device_t *s)
 	status |= inv_imu_write_reg(s, REG_MISC2, 1, (uint8_t *)&reg_misc2);
 
 	/* Wait 1 ms for soft reset to be effective */
-
 	inv_imu_sleep_us(s, 1000);
 
 

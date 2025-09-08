@@ -1,14 +1,19 @@
 #ifndef __DELAY_H
 #define __DELAY_H
 
-
+#include "misc.h"
 #include "stm32f10x.h"
+#include "stm32f10x_gpio.h"
+#include "stm32f10x_rcc.h"
+#include "stm32f10x_tim.h"
 #include <stdint.h>
 
-void Delay_Init(void);
-void Delay_ms(uint32_t nms);
-void Delay_us(uint32_t nus);
+extern uint32_t nowtime; // 100us延时
+
+void delay_init(void);
+void delay_ms(uint32_t nms);
+void delay_us(uint32_t nus);
 uint32_t GetSystemTime(void);
-void SysTick_Handler(void);
+void Initial_Timer3(void);
 
 #endif /* __DELAY_H */

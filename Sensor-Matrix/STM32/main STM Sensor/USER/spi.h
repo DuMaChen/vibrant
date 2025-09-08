@@ -10,11 +10,7 @@
 void SPI1_Init(void);
 void SPI2_Init(void);
 
-<<<<<<< HEAD
 uint8_t SPI2_ReadWriteByte(uint8_t TxData);
-=======
-u8 SPI2_ReadWriteByte(u8 TxData);
->>>>>>> 05362d2 (feat:进一步改用)
-void SPI2_SetSpeed(u8 SpeedSet);
+void SPI2_SetSpeed(uint8_t SpeedSet);
 
 #endif

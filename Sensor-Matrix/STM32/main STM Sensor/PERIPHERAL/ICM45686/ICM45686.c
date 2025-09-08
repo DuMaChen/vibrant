@@ -1,26 +1,26 @@
-<<<<<<< HEAD
 #include "ICM45686.h"
 #include "delay.h"
-
+#include "inv_imu.h"
+#include "inv_imu_defs.h"
+#include "inv_imu_driver.h"
 #include "math.h"
 #include "spi.h"
-=======
-#include "icm45686.h"
-#include "spi.h"
-#include "inv_imu.h"
-#include "inv_imu_driver.h"
-#include "inv_imu_defs.h"
-#include "stm32f10x_spi.h"
->>>>>>> 05362d2 (feat:进一步改用)
 #include "stm32f10x_gpio.h"
 #include "stm32f10x_rcc.h"
+#include "stm32f10x_spi.h"
 #include "usart.h"
 #include <stdio.h>
 #include <string.h>
 
-<<<<<<< HEAD
 // 设备结构体（全局唯一）
 static inv_imu_device_t icm45686_dev;
+
+#define M_PI (float)3.1415926535
+typedef struct {
+  float x;
+  float y;
+  float z;
+} xyz_f_t;
 
 // 姿态解算相关全局变量
 static volatile float exInt, eyInt, ezInt;                        // 误差积分
@@ -30,115 +30,78 @@ static float gyro_offset[3] = {0};                                // 陀螺仪�
 xyz_f_t north, west;                                              // 方向向量
 static float TTangles_gyro[7]; // 传感器原始数据缓存
 
-/*
- * Error codes
- */
-int si_print_error_if_any(int rc) {
-  if (rc != 0) {
-    switch (rc) {
-    case INV_IMU_ERROR:
-      printf("Unspecified error (%d)", rc);
-      break;
-    case INV_IMU_ERROR_TRANSPORT:
-      printf("Error occurred at transport level (%d)", rc);
-      break;
-    case INV_IMU_ERROR_TIMEOUT:
-      printf("Action did not complete in the expected time window (%d)", rc);
-      break;
-    case INV_IMU_ERROR_BAD_ARG:
-      printf("Invalid argument provided (%d)", rc);
-      break;
-    case INV_IMU_ERROR_EDMP_BUF_EMPTY:
-      printf("EDMP buffer is empty (%d)", rc);
-      break;
-    default:
-      printf("Unknown error (%d)", rc);
-      break;
+/************************** SPI读写函数 **************************/
+static int icm45686_read_regs(uint8_t reg, uint8_t *buf, uint32_t len) {
+  uint8_t cmd = reg | 0x80; // 读命令（最高位为1）
+
+  ICM45686_CS_LOW();
+  if (SPI2_ReadWriteByte(cmd) == 0xFF) { // 检查发送命令是否超时
+    ICM45686_CS_HIGH();
+    return -1;
+  } else {
+    for (uint32_t i = 0; i < len; i++) {
+      buf[i] = SPI2_ReadWriteByte(0xFF);
+      if (buf[i] == 0xFF && i == 0) {
+        ICM45686_CS_HIGH();
+        return -1; // 首字节超时即判定失败
+      }
     }
   }
-
-  return rc;
-}
-
-/*******************************************************************************
- * 名    称： icm42688_read_regs
- * 功    能： 连续读取多个寄存器的值
- * 入口参数： reg: 起始寄存器地址 *buf数据指针,uint16_t len长度
- * 出口参数： 无
- * 作　　者： Baxiange
- * 创建日期： 2024-07-25
- * 修    改：
- * 修改日期：
- * 备    注： 使用SPI读取寄存器时要注意:最高位为读写位，详见datasheet page50.
- *******************************************************************************/
-static int icm45686_read_regs(uint8_t reg, uint8_t *buf, uint32_t len) {
-  reg |= 0x80;
-  SPI_IMU_CS = 0;
-  /* 写入要读的寄存器地址 */
-  SPI2_ReadWriteByte(reg);
-  /* 读取寄存器数据 */
-  while (len) {
-    *buf = SPI2_ReadWriteByte(0x00);
-    len--;
-    buf++;
-  }
-  SPI_IMU_CS = 1;
-  return 0;
-}
-
-static uint8_t io_write_reg(uint8_t reg, uint8_t value) {
-  SPI_IMU_CS = 0;
-  /* 写入要读的寄存器地址 */
-  /* 写入要读的寄存器地址 */
-  SPI2_ReadWriteByte(reg);
-  /* 读取寄存器数据 */
-  SPI2_ReadWriteByte(value);
-  SPI_IMU_CS = 1;
+  ICM45686_CS_HIGH();
   return 0;
 }
 
 static int icm45686_write_regs(uint8_t reg, const uint8_t *buf, uint32_t len) {
-  int rc;
+  uint8_t cmd = reg & 0x7F; // 写命令（最高位为0）
 
+  ICM45686_CS_LOW();
+  SPI2_ReadWriteByte(cmd); // 发送寄存器地址
   for (uint32_t i = 0; i < len; i++) {
-    rc = io_write_reg(reg + i, buf[i]);
-    if (rc)
-      return rc;
+    SPI2_ReadWriteByte(buf[i]); // 写入数据
   }
+  ICM45686_CS_HIGH();
   return 0;
 }
 
-uint8_t IMU_init(void) {
-  // while(!ICM_Init());	   //初始化ICM42688配置
-  if (0x00 == setup_imu(1, 1, 1)) {
-    Initial_Timer3();
-    // initialize quaternion
-    q0 = 1.0f; // 初始化四元数
-    q1 = 0.0f;
-    q2 = 0.0f;
-    q3 = 0.0f;
-    exInt = 0.0;
-    eyInt = 0.0;
-    ezInt = 0.0;
-    lastUpdate = nowtime; // 更新时间
-    now = nowtime;
-    return ICM45686_OK;
-  }
-  printf("IMU ERROR!!\r\n");
-  return ICM45686_ERROR;
+/************************** 设备初始化 **************************/
+// 基础初始化（硬件配置、通信层初始化）
+static int icm45686_hw_init(void) {
+  // 初始化SPI2
+  SPI2_Init();
+  SPI2_SetSpeed(SPI_BaudRatePrescaler_16); // 配置SPI速度
+
+  // 初始化片选引脚
+  GPIO_InitTypeDef GPIO_InitStructure;
+  RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA, ENABLE);
+  GPIO_InitStructure.GPIO_Pin = ICM45686_CS_PIN;
+  GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
+  GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
+  GPIO_Init(ICM45686_CS_PORT, &GPIO_InitStructure);
+  ICM45686_CS_HIGH(); // 初始拉高片选
+
+  // 初始化设备结构体
+  memset(&icm45686_dev, 0, sizeof(inv_imu_device_t));
+  icm45686_dev.transport.serif_type = UI_SPI4; // 4线SPI模式
+  icm45686_dev.transport.read_reg = icm45686_read_regs;
+  icm45686_dev.transport.write_reg = icm45686_write_regs;
+  icm45686_dev.transport.sleep_us = delay_us;
+
+  // 等待设备上电稳定
+  delay_ms(30);
+  return 0;
 }
 
-// Initializes IMU device and apply configuration
-int setup_imu(int use_ln, int accel_en, int gyro_en) {
+// 传感器配置初始化（工作模式、采样率等）
+uint8_t ICM45686_Init(int use_ln, int accel_en, int gyro_en) {
   int rc = 0;
-  uint8_t whoami = 0;
+  uint8_t whoami;
   inv_imu_int_pin_config_t int_pin_config;
   inv_imu_int_state_t int_config;
 
   // 硬件层初始化
   rc = icm45686_hw_init();
   if (rc != 0) {
-    printf("硬件初始化失败\r\n");
+    printf("Hardware Initialize failed!\r\n");
     return ICM45686_ERROR;
   }
 
@@ -146,54 +109,52 @@ int setup_imu(int use_ln, int accel_en, int gyro_en) {
   // 检查WHOAMI
   rc = inv_imu_get_who_am_i(&icm45686_dev, &whoami);
   if (rc != 0 || whoami != ICM45686_WHO_AM_I) {
-    // printf("WHOAMI错误: 读到0x%02x, 预期0x%02x\r\n", whoami,
-    // ICM45686_WHO_AM_I); return ICM45686_ERROR;
+    printf("WHOAMI Error: Read: 0x%02x, Expected: 0x%02x\r\n", whoami,
+    ICM45686_WHO_AM_I); return ICM45686_ERROR;
   }
 
-  rc |= inv_imu_soft_reset(&icm45686_dev);
-  SI_CHECK_RC(rc);
+  // 软复位
+  rc = inv_imu_soft_reset(&icm45686_dev);
+  delay_ms(200); // 等待复位完成
+  if (rc != 0)
+    return ICM45686_ERROR;
 
-  /*
-   * Configure interrupts pins
-   * - Polarity High
-   * - Pulse mode
-   * - Push-Pull drive
-   */
+  // 配置中断引脚（高电平、脉冲模式、推挽输出）
   int_pin_config.int_polarity = INTX_CONFIG2_INTX_POLARITY_HIGH;
   int_pin_config.int_mode = INTX_CONFIG2_INTX_MODE_PULSE;
   int_pin_config.int_drive = INTX_CONFIG2_INTX_DRIVE_PP;
-  rc |= inv_imu_set_pin_config_int(&icm45686_dev, INV_IMU_INT1, &int_pin_config);
-  SI_CHECK_RC(rc);
+  rc = inv_imu_set_pin_config_int(&icm45686_dev, INV_IMU_INT1, &int_pin_config);
+  if (rc != 0)
+    return ICM45686_ERROR;
 
-  /* Interrupts configuration */
+  // 使能数据就绪中断
   memset(&int_config, INV_IMU_DISABLE, sizeof(int_config));
   int_config.INV_UI_DRDY = INV_IMU_ENABLE;
-  rc |= inv_imu_set_config_int(&icm45686_dev, INV_IMU_INT1, &int_config);
-  SI_CHECK_RC(rc);
+  rc = inv_imu_set_config_int(&icm45686_dev, INV_IMU_INT1, &int_config);
+  if (rc != 0)
+    return ICM45686_ERROR;
 
-  /* Set FSR */
-  rc |= inv_imu_set_accel_fsr(&icm45686_dev, ACCEL_CONFIG0_ACCEL_UI_FS_SEL_4_G);
-  rc |= inv_imu_set_gyro_fsr(&icm45686_dev, GYRO_CONFIG0_GYRO_UI_FS_SEL_1000_DPS);
-  SI_CHECK_RC(rc);
+  // 配置量程和采样率
+  rc |= inv_imu_set_accel_fsr(&icm45686_dev,
+                              ACCEL_CONFIG0_ACCEL_UI_FS_SEL_4_G); // ±4g
+  rc |= inv_imu_set_gyro_fsr(&icm45686_dev,
+                             GYRO_CONFIG0_GYRO_UI_FS_SEL_1000_DPS); // ±1000dps
+  rc |= inv_imu_set_accel_frequency(&icm45686_dev,
+                                    ACCEL_CONFIG0_ACCEL_ODR_200_HZ); // 200Hz
+  rc |= inv_imu_set_gyro_frequency(&icm45686_dev,
+                                   GYRO_CONFIG0_GYRO_ODR_200_HZ); // 200Hz
+  if (rc != 0)
+    return ICM45686_ERROR;
 
-  /* Set ODR */
-  rc |= inv_imu_set_accel_frequency(&icm45686_dev, ACCEL_CONFIG0_ACCEL_ODR_200_HZ);
-  rc |= inv_imu_set_gyro_frequency(&icm45686_dev, GYRO_CONFIG0_GYRO_ODR_200_HZ);
-  SI_CHECK_RC(rc);
-
-  /* Set BW = ODR/4 */
+  // 配置带宽和电源模式
   rc |= inv_imu_set_accel_ln_bw(&icm45686_dev,
                                 IPREG_SYS2_REG_131_ACCEL_UI_LPFBW_DIV_4);
-  rc |=
-      inv_imu_set_gyro_ln_bw(&icm45686_dev, IPREG_SYS1_REG_172_GYRO_UI_LPFBW_DIV_4);
-  SI_CHECK_RC(rc);
+  rc |= inv_imu_set_gyro_ln_bw(&icm45686_dev,
+                               IPREG_SYS1_REG_172_GYRO_UI_LPFBW_DIV_4);
+  rc |= inv_imu_select_accel_lp_clk(&icm45686_dev,
+                                    SMC_CONTROL_0_ACCEL_LP_CLK_RCOSC);
 
-  /* Sensor registers are not available in ULP, so select RCOSC clock to use LP
-   * mode. */
-  rc |= inv_imu_select_accel_lp_clk(&icm45686_dev, SMC_CONTROL_0_ACCEL_LP_CLK_RCOSC);
-  SI_CHECK_RC(rc);
-
-  /* Set power modes */
+  // 设置工作模式（低噪声/低功耗）
   if (use_ln) {
     if (accel_en)
       rc |= inv_imu_set_accel_mode(&icm45686_dev, PWR_MGMT0_ACCEL_MODE_LN);
@@ -205,28 +166,25 @@ int setup_imu(int use_ln, int accel_en, int gyro_en) {
     if (gyro_en)
       rc |= inv_imu_set_gyro_mode(&icm45686_dev, PWR_MGMT0_GYRO_MODE_LP);
   }
+  if (rc != 0)
+    return ICM45686_ERROR;
 
-  /* Discard N samples at 50Hz to ignore samples at sensor enabling time */
-  //	if (accel_en)
-  //		discard_accel_samples = (ACC_STARTUP_TIME_US / 20000) + 1;
-  //	if (gyro_en)
-  //		discard_gyro_samples = (GYR_STARTUP_TIME_US / 20000) + 1;
+  // 初始化姿态解算变量
+  exInt = eyInt = ezInt = 0.0f;
+  delay_ms(350);
+  lastUpdate = nowtime;
 
-  SI_CHECK_RC(rc);
-
-  return rc;
+  return ICM45686_OK;
 }
-
 
 /************************** 数据读取与处理 **************************/
 // 读取原始传感器数据
 int ICM45686_GetRawData(float accel_mg[3], float gyro_dps[3],
                         float *temp_degc) {
-  int rc = 0;
   inv_imu_sensor_data_t d;
-
-  rc |= inv_imu_get_register_data(&icm45686_dev, &d);
-  SI_CHECK_RC(rc);
+  int rc = inv_imu_get_register_data(&icm45686_dev, &d);
+  if (rc != 0)
+    return rc;
 
   // 转换加速度（±4g -> mg）
   accel_mg[0] = (float)(d.accel_data[0] * 4.0f) / 32.768f;
@@ -320,7 +278,7 @@ void ICM45686_CalibrateGyro(void) {
     gyro_offset[2] = avgResult[2];
     exInt = eyInt = ezInt = 0; // 重置误差积分
     CalCount = 0;
-    printf("陀螺仪校准完成\r\n");
+    // printf("陀螺仪校准完成\r\n");
   } else if (CalCount < 100) {
     CalCount++;
   }
@@ -435,78 +393,4 @@ void ICM45686_GetYawPitchRoll(float *ypr) {
 // 获取原始数据缓存
 void ICM45686_GetRawCache(float *cache) {
   memcpy(cache, TTangles_gyro, 7 * sizeof(float));
-=======
-// SPI读寄存器函数（适配ICM45686）
-static int spi_read_reg(uint8_t reg, uint8_t *buf, uint32_t len) {
-    uint8_t cmd = reg | 0x80;  // 读命令（最高位为1）
-    
-    ICM45686_CS_LOW();  // 拉低ICM45686片选
-    SPI2_ReadWriteByte(cmd);  // 发送读命令和寄存器地址
-    
-    for (uint32_t i = 0; i < len; i++) {
-        buf[i] = SPI2_ReadWriteByte(0xFF);  // 读取数据
-    }
-    
-    ICM45686_CS_HIGH();  // 拉高片选
-    return 0;
-}
-
-// SPI写寄存器函数（适配ICM45686）
-static int spi_write_reg(uint8_t reg, const uint8_t *buf, uint32_t len) {
-    uint8_t cmd = reg & 0x7F;  // 写命令（最高位为0）
-    
-    ICM45686_CS_LOW();  // 拉低片选
-    SPI2_ReadWriteByte(cmd);  // 发送写命令和寄存器地址
-    
-    for (uint32_t i = 0; i < len; i++) {
-        SPI2_ReadWriteByte(buf[i]);  // 写入数据
-    }
-    
-    ICM45686_CS_HIGH();  // 拉高片选
-    return 0;
-}
-
-inv_imu_error_t ICM45686_SPI_Init(void) {
-    uint8_t who_am_i;
-    int ret;
-
-    // 初始化SPI2（与Si24R1共用SPI2，通过片选区分）
-    SPI2_Init();
-    SPI2_SetSpeed(SPI_BaudRatePrescaler_16);  // 设置合适的SPI速度
-
-    // 初始化传感器设备结构体
-    memset(&icm45686_dev, 0, sizeof(inv_imu_device_t));
-    icm45686_dev.transport.serif_type = UI_SPI;  // 设置为SPI通信
-    icm45686_dev.transport.read_reg = spi_read_reg;  // 绑定SPI读函数
-    icm45686_dev.transport.write_reg = spi_write_reg;  // 绑定SPI写函数
-    icm45686_dev.transport.sleep_us = delay_us;  // 绑定延时函数
-
-    // 检查设备ID
-    ret = inv_imu_get_who_am_i(&icm45686_dev, &who_am_i);
-    if (ret != INV_IMU_OK || who_am_i != ICM45686_WHO_AM_I) {
-        return ICM45686_ERROR;
-    }
-
-    // 传感器软复位
-    inv_imu_soft_reset(&icm45686_dev);
-    delay_ms(100);
-
-    // 配置传感器工作模式
-    inv_imu_set_accel_mode(&icm45686_dev, ACCEL_MODE_NORMAL);  // 加速度计正常模式
-    inv_imu_set_gyro_mode(&icm45686_dev, GYRO_MODE_NORMAL);    // 陀螺仪正常模式
-    inv_imu_set_accel_frequency(&icm45686_dev, ACCEL_ODR_1000HZ);  // 加速度计采样率
-    inv_imu_set_gyro_frequency(&icm45686_dev, GYRO_ODR_1000HZ);    // 陀螺仪采样率
-
-    // 配置FIFO（如果需要）
-    inv_imu_fifo_config_t fifo_cfg = {
-        .fifo_mode = FIFO_CONFIG0_FIFO_MODE_STREAM,
-        .fifo_depth = FIFO_CONFIG0_FIFO_DEPTH_MAX,
-        .fifo_wm_th = 100,
-        .accel_en = 1,
-        .gyro_en = 1
-    };
-    inv_imu_set_fifo_config(&icm45686_dev, &fifo_cfg);
-
-    return ICM45686_OK;
->>>>>>> 05362d2 (feat:进一步改用)
 }

@@ -718,21 +718,6 @@
           </Files>
         </Group>
         <Group>
-          <GroupName>ALGORITHM</GroupName>
-          <Files>
-            <File>
-              <FileName>KalmanFilter.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>.\Algorithm\KalmanFilter.c</FilePath>
-            </File>
-            <File>
-              <FileName>KalmanFilter.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>.\Algorithm\KalmanFilter.h</FilePath>
-            </File>
-          </Files>
-        </Group>
-        <Group>
           <GroupName>PERIPHERAL</GroupName>
           <Files>
             <File>
@@ -741,7 +726,6 @@
               <FilePath>.\PERIPHERAL\MPU9250\mpu9250_typedef.h</FilePath>
             </File>
             <File>
->>>>>>> 05362d2 (feat:进一步改用)
               <FileName>Si24R1.h</FileName>
               <FileType>5</FileType>
               <FilePath>.\PERIPHERAL\Si24R1\Si24R1.h</FilePath>
@@ -800,16 +784,6 @@
               <FileName>inv_imu_version.h</FileName>
               <FileType>5</FileType>
               <FilePath>.\PERIPHERAL\ICM45686\INV\inv_imu_version.h</FilePath>
-            </File>
-            <File>
-              <FileName>IMU.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>.\PERIPHERAL\ICM45686\IMU.c</FilePath>
-            </File>
-            <File>
-              <FileName>IMU.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>.\PERIPHERAL\ICM45686\IMU.h</FilePath>
             </File>
           </Files>
         </Group>

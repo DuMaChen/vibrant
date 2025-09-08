@@ -1,7 +1,8 @@
 /*
     Si24R1.h - Header file for Si24R1 library.
-    This library provides functions to interface with the Si24R1 wireless transceiver module.
-    It includes register definitions, SPI communication methods, and configuration functions.
+    This library provides functions to interface with the Si24R1 wireless
+   transceiver module. It includes register definitions, SPI communication
+   methods, and configuration functions.
 
     Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
 */
@@ -9,9 +10,8 @@
 #ifndef SI24R1_H
 #define SI24R1_H
 
-#include <stdint.h>
 #include "main.h"
-
+#include <stdint.h>
 
 // Si24R1 寄存器定义(等价于nRF24l01)
 #define CONFIG 0x00
@@ -41,10 +41,12 @@
 #define DYNPD 0x1C
 #define FEATURE 0x1D
 
-#define TX_EMPTY       ((uint8_t)0x10)  // 发送FIFO空标志（bit4）：1=发送FIFO为空，0=非空
-#define TX_FULL        ((uint8_t)0x20)  // 发送FIFO满标志（bit5）：1=发送FIFO满，0=未满
-#define RX_EMPTY       ((uint8_t)0x01)  // 接收FIFO空标志（bit0）：1=接收FIFO为空，0=非空
-#define RX_FULL        ((uint8_t)0x02)  // 接收FIFO满标志（bit1）：1=接收FIFO满，0=未满
+#define TX_EMPTY                                                               \
+  ((uint8_t)0x10) // 发送FIFO空标志（bit4）：1=发送FIFO为空，0=非空
+#define TX_FULL ((uint8_t)0x20) // 发送FIFO满标志（bit5）：1=发送FIFO满，0=未满
+#define RX_EMPTY                                                               \
+  ((uint8_t)0x01) // 接收FIFO空标志（bit0）：1=接收FIFO为空，0=非空
+#define RX_FULL ((uint8_t)0x02) // 接收FIFO满标志（bit1）：1=接收FIFO满，0=未满
 
 #define R_REGISTER 0x00
 #define W_REGISTER 0x20
@@ -63,6 +65,11 @@
 #define TX_DS 0x20
 #define MAX_RT 0x10
 
+// Si24R1引脚定义
+#define SI24R1_CE_PIN GPIO_Pin_0
+#define SI24R1_CE_PORT GPIOA
+#define SI24R1_CSN_PIN GPIO_Pin_1
+#define SI24R1_CSN_PORT GPIOA
 
 void GPIO_Configuration(void);
 uint8_t SPIx_ReadWriteByte(uint8_t data);
