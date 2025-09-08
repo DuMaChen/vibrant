@@ -3,18 +3,12 @@
 
 
 #include "stm32f10x.h"
-#include "stm32f10x_tim.h"
-#include "stm32f10x_gpio.h"
-#include "stm32f10x_rcc.h"
-#include "misc.h"
 #include <stdint.h>
 
-extern uint32_t nowtime;//100us延时
-
-void delay_init(void);
-void delay_ms(uint32_t nms);
-void delay_us(uint32_t nus);
+void Delay_Init(void);
+void Delay_ms(uint32_t nms);
+void Delay_us(uint32_t nus);
 uint32_t GetSystemTime(void);
-void Initial_Timer3(void);
+void SysTick_Handler(void);
 
 #endif /* __DELAY_H */

@@ -1,8 +1,6 @@
 #ifndef _ICM45686_DRIVER_H
 #define _ICM45686_DRIVER_H
 #include "stm32f10x.h"
-#include "stm32f10x_gpio.h"
-#include "stm32f10x_spi.h"
 
 #include "inv_imu.h"
 #include "inv_imu_defs.h"
@@ -14,7 +12,7 @@
 
 // ICM45686片选引脚定义
 #define ICM45686_CS_PORT GPIOA
-#define ICM45686_CS_PIN GPIO_Pin_2
+#define ICM45686_CS_PIN GPIO_Pin_3
 #define ICM45686_CS_LOW() GPIO_ResetBits(ICM45686_CS_PORT, ICM45686_CS_PIN)
 #define ICM45686_CS_HIGH() GPIO_SetBits(ICM45686_CS_PORT, ICM45686_CS_PIN)
 

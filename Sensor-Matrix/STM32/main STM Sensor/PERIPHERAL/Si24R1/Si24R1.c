@@ -22,10 +22,10 @@ const uint8_t TX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x01}; // ????
 uint8_t SI24R1_Read_Reg(uint8_t reg) {
   uint8_t value;
 
-  GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_ResetBits(CSN_PORT, CSN_PIN);
   SPIx_ReadWriteByte(reg & 0x1F); // ???5?
   value = SPIx_ReadWriteByte(NOP);
-  GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_SetBits(CSN_PORT, CSN_PIN);
 
   return value;
 }
@@ -34,10 +34,10 @@ uint8_t SI24R1_Read_Reg(uint8_t reg) {
 uint8_t SI24R1_Write_Reg(uint8_t reg, uint8_t value) {
   uint8_t status;
 
-  GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_ResetBits(CSN_PORT, CSN_PIN);
   status = SPIx_ReadWriteByte(W_REGISTER | (reg & 0x1F));
   SPIx_ReadWriteByte(value);
-  GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_SetBits(CSN_PORT, CSN_PIN);
 
   return status;
 }
@@ -46,12 +46,12 @@ uint8_t SI24R1_Write_Reg(uint8_t reg, uint8_t value) {
 uint8_t SI24R1_Read_Buf(uint8_t reg, uint8_t *pBuf, uint8_t len) {
   uint8_t status;
 
-  GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_ResetBits(CSN_PORT, CSN_PIN);
   status = SPIx_ReadWriteByte(reg);
   while (len--) {
     *pBuf++ = SPIx_ReadWriteByte(NOP);
   }
-  GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_SetBits(CSN_PORT, CSN_PIN);
 
   return status;
 }
@@ -60,19 +60,19 @@ uint8_t SI24R1_Read_Buf(uint8_t reg, uint8_t *pBuf, uint8_t len) {
 uint8_t SI24R1_Write_Buf(uint8_t reg, uint8_t *pBuf, uint8_t len) {
   uint8_t status;
 
-  GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_ResetBits(CSN_PORT, CSN_PIN);
   status = SPIx_ReadWriteByte(reg);
   while (len--) {
     SPIx_ReadWriteByte(*pBuf++);
   }
-  GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_SetBits(CSN_PORT, CSN_PIN);
 
   return status;
 }
 
 // 配置Si24R1
 void SI24R1_Config(void) {
-  GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+  GPIO_ResetBits(CE_PORT, CE_PIN);
 
   // 配置寄存器:
   SI24R1_Write_Reg(W_REGISTER | SETUP_RETR, 0x1A); // 500us, 10次重发
@@ -96,17 +96,17 @@ void SI24R1_Config(void) {
   SI24R1_Write_Reg(W_REGISTER | CONFIG, 0x0F); // 0x0F = 0b00001111, PWR_UP=1, PRIM_RX=1, CRC=2 bytes
 
   // 初始化FIFO
-  GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_ResetBits(CSN_PORT, CSN_PIN);
   SPIx_ReadWriteByte(FLUSH_TX);
-  GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_SetBits(CSN_PORT, CSN_PIN);
 
-  GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_ResetBits(CSN_PORT, CSN_PIN);
   SPIx_ReadWriteByte(FLUSH_RX);
-  GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_SetBits(CSN_PORT, CSN_PIN);
 
-  delay_ms(2); // Waiting for stable CE
+  Delay_ms(2); // Waiting for stable CE
 
-  GPIO_SetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+  GPIO_SetBits(CE_PORT, CE_PIN);
 }
 
 // 检查Si24R1是否存在
@@ -130,20 +130,20 @@ uint8_t SI24R1_Check(void) {
 
 // 发送数据包
 void SI24R1_TxPacket(uint8_t *txbuf) {
-  GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+  GPIO_ResetBits(CE_PORT, CE_PIN);
 
   // 写TX_PAYLOAD 
   SI24R1_Write_Buf(W_TX_PAYLOAD, txbuf, PAYLOAD_SIZE);
 
   // 启动发送
-  GPIO_SetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
-  delay_us(300); // 延时300us以确保数据包发送完成
-  GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+  GPIO_SetBits(CE_PORT, CE_PIN);
+  Delay_us(300); // 延时300us以确保数据包发送完成
+  GPIO_ResetBits(CE_PORT, CE_PIN);
 }
 
 // 接收模式
 void SI24R1_RX_Mode(void) {
-  GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+  GPIO_ResetBits(CE_PORT, CE_PIN);
 
   // 设置为接收模式
   uint8_t config = SI24R1_Read_Reg(CONFIG);
@@ -151,22 +151,22 @@ void SI24R1_RX_Mode(void) {
   SI24R1_Write_Reg(W_REGISTER | CONFIG, config);
 
   // 清除RX FIFO
-  GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_ResetBits(CSN_PORT, CSN_PIN);
   SPIx_ReadWriteByte(FLUSH_RX);
-  GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_SetBits(CSN_PORT, CSN_PIN);
 
   // 清除所有中断标志位
   SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR | TX_DS | MAX_RT);
 
   // 延时250us以确保进入接收模式
-  delay_us(250);
+  Delay_us(250);
 
-  GPIO_SetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+  GPIO_SetBits(CE_PORT, CE_PIN);
 }
 
 // 发送模式
 void SI24R1_TX_Mode(void) {
-  GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+  GPIO_ResetBits(CE_PORT, CE_PIN);
 
   // 设置为发送模式
   uint8_t config = SI24R1_Read_Reg(CONFIG);
@@ -174,9 +174,9 @@ void SI24R1_TX_Mode(void) {
   SI24R1_Write_Reg(W_REGISTER | CONFIG, config);
 
   // ???????
-  GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_ResetBits(CSN_PORT, CSN_PIN);
   SPIx_ReadWriteByte(FLUSH_TX);
-  GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  GPIO_SetBits(CSN_PORT, CSN_PIN);
 
   // ??????
   SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
@@ -293,11 +293,11 @@ void SI24R1_Print_Registers(void) {
 }
 
 void SI24R1_TxPacketNonBlock(uint8_t *txbuf) {
-    GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+    GPIO_ResetBits(CE_PORT, CE_PIN);
     SI24R1_Write_Buf(W_TX_PAYLOAD, txbuf, PAYLOAD_SIZE);
-    GPIO_SetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
-    delay_us(20);  // 触发发送
-    GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+    GPIO_SetBits(CE_PORT, CE_PIN);
+    Delay_us(20);  // 触发发送
+    GPIO_ResetBits(CE_PORT, CE_PIN);
     // 不等待ACK，直接切回接收模式（后续由中断处理可能的重发）
     SI24R1_RX_Mode();
 }
