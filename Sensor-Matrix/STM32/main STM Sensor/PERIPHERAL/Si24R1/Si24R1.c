@@ -141,6 +141,8 @@ void SI24R1_TxPacket(uint8_t *txbuf) {
   GPIO_SetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
   delay_us(300); // 延时300us以确保数据包发送完成
   GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+	
+	delay_us(250); // 新增：等待模式切换稳定
 }
 
 // 接收模式
@@ -216,25 +218,6 @@ void GPIO_Configuration(void) {
   // 2. Si24R1中断引脚配置（IRQ：PB0）
   GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0;
   GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU; // 上拉输入，检测下降沿中断
-  GPIO_Init(GPIOB, &GPIO_InitStructure);
-
-  // 新增：ICM45686 SPI引脚（PB12~PB15）默认状态初始化（避免误操作）
-  // PB12（ICM_CS）：推挽输出，初始拉高（与SPI初始化一致）
-  GPIO_InitStructure.GPIO_Pin = GPIO_Pin_12;
-  GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
-  GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
-  GPIO_Init(GPIOB, &GPIO_InitStructure);
-  GPIO_SetBits(GPIOB, GPIO_Pin_12); // 初始拉高，未选中ICM
-
-  // PB13（SCK）、PB15（MOSI）：默认推挽输出（后续SPI会改为复用推挽，暂不冲突）
-  GPIO_InitStructure.GPIO_Pin = GPIO_Pin_13 | GPIO_Pin_15;
-  GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
-  GPIO_Init(GPIOB, &GPIO_InitStructure);
-  GPIO_ResetBits(GPIOB, GPIO_Pin_13 | GPIO_Pin_15); // 初始低电平
-
-  // PB14（MISO）：严格配置为无上下拉输入（符合AN-000478文档要求）
-  GPIO_InitStructure.GPIO_Pin = GPIO_Pin_14;
-  GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IN_FLOATING;
   GPIO_Init(GPIOB, &GPIO_InitStructure);
 
   // 3. 配置EXTI中断（IRQ引脚映射）

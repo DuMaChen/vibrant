@@ -3,18 +3,69 @@
 
 #include <stdint.h>
 
-// 控制信号数据结构（64字节）
-typedef struct {
-    uint8_t main_id;           // 上位机ID (0-255)
-    uint8_t target_id;         // 目标ID (0-255)
-    uint8_t start_stop;         // 启停信号: 0=待机, 1=活跃
-    uint8_t pause_resume;       // 暂停信号: 0=恢复, 1=暂停
-    uint8_t checksum;           // 校验和: 前63字节累加和低8位
-    uint8_t reserved[59];       // 预留字段，填充0
+#define CONTROLLER_ID 0xFE
+
+#define VERSION_TYPE 0x0100 // 版本号: 主控版本号为1.0.0，低8位为信号类型
+
+#define CTRL_SIGNAL_LEN 64
+
+#define TARGET_BROADCAST 0xff  // 广播地址
+
+#define COMM_FLAG_SYN     0x01  // 同步
+#define COMM_FLAG_ACK     0x02  // 确认
+#define COMM_FLAG_URG     0x04  // 紧急数据
+#define COMM_FLAG_RST     0x08  // 重置连接
+#define COMM_FLAG_FIN     0x10  // 结束连接
+#define COMM_FLAG_PSH     0x20  // 推送
+#define COMM_FLAG_TIMEOUT 0x40  // 超时
+#define COMM_FLAG_RESERVED 0x80 // 保留
+
+#define CTRL_SIGNAL_START     0x01  // 开始
+#define CTRL_SIGNAL_STOP      0x02  // 停止
+#define CTRL_SIGNAL_PAUSE     0x04  // 暂停 
+#define CTRL_SIGNAL_RESUME    0x08  // 继续
+#define CTRL_SIGNAL_RESET     0x10  // 复位
+#define CTRL_SIGNAL_EMERGENCY 0x20  // 紧急停止
+
+#define RESERVED_SIZE 16
+
+// 控制信号数据结构（32字节）
+typedef struct  __attribute__((packed)){
+  // 上位机ID (0-255)
+  // 注: 上位机ID中0xfe唯一确定发送者为主控
+  uint8_t main_id;
+  uint8_t target_id; // 目标ID (0-255)
+  // 版本号(高8位)+信号类型(低8位)（2字节）→ 累计4字节
+  // 版本号: 主控版本号，本机的主控版本号见之前定义
+  uint16_t version_type;         
+  uint32_t sequence_num; // 序列号 (0-4294967295)
+  uint32_t timestamp; // 时间戳 (单位: 微秒)
+  // 控制信号:
+  // 0x01: Start开始
+  // 0x02: Stop停止
+  // 0x04: Pause暂停
+  // 0x08: Resume继续
+  // 0x10: Reset复位
+  // 0x20: Emergency紧急停止
+  // 0x40: Reserved保留
+  // 0x80: Reserved保留
+  uint8_t control_signal = 0x00;
+  // 通信标志，仿照TCP:
+  // 0x01: SYN同步
+  // 0x02: ACK确认
+  // 0x04: URG紧急数据
+  // 0x08: RST重置连接
+  // 0x10: FIN结束连接
+  // 0x20: PSH推送
+  // 0x40: TIMEOUT超时
+  // 0x80: Reserved保留
+  uint8_t comm_flag = 0x00;
+  uint8_t checksum = 0x00; // 校验和: 前31字节累加和低8位
+  uint8_t hdr_len = 32;               // 新增：首部长度（固定为4字节，兼容扩展）（1字节）→ 累计16字节
+  uint8_t reserved[RESERVED_SIZE];    // 预留字段，填充0
 } CtrlSignalTypedef;
 
-// -------------------------- 六轴数据结构（总大小：64字节）--------------------------
-// 修改后的数据结构（64字节）
+// -------------------------- 六轴数据结构（总大小：32字节）--------------------------
 typedef struct {
     // 1. 辅助字段（4字节）
     uint16_t pkt_seq;          // 数据包序号
@@ -33,14 +84,11 @@ typedef struct {
     // 4. 时间戳（4字节）
     uint32_t timestamp;        // 系统时间
     
-    // 5. 扩充字段（32字节，填充至64字节）
-    float    temp;             // 温度数据（新增）
-    uint8_t  reserved[28];     // 预留字段
 } IMU45686_DataTypedef;
 
 uint8_t calc_checksum(const uint8_t *data, uint16_t len);
 
-uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal);
+uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal, const char *extra_info);
 
 uint8_t boot_sensors(void);
 uint8_t reset_sensors(void);

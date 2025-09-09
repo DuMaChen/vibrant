@@ -43,7 +43,7 @@
 #define R_RX_PL_WID     0x60
 #define W_ACK_PAYLOAD   0xA8
 #define W_TX_PAYLOAD_NOACK 0xB0
-#define NOP             0xFF
+#define SI24R1_NOP            0xFF
 
 // 状态标志
 #define RX_DR           0x40
@@ -55,7 +55,7 @@
 #define CSN_PIN         9    // 任意可用GPIO
 
 // 通信参数 (必须与STM32设置一致)
-#define PAYLOAD_SIZE    64   // 最大数据包长度
+#define PAYLOAD_SIZE    32   // 最大数据包长度
 #define CHANNEL         40
 const uint8_t RX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x01}; // 接收地址
 const uint8_t TX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x01}; // 发送地址

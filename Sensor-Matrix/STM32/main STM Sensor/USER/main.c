@@ -64,8 +64,6 @@ uint8_t rx_queue_get(rx_queue_t *q, uint8_t *data);
 
 void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data);
 
-#define SENSOR_ID 0x01
-
 int main(void) {
   // 初始化系统时钟
   SystemInit();
@@ -108,7 +106,7 @@ int main(void) {
 
     static uint8_t packet[PAYLOAD_SIZE];
     while (rx_queue_get(&rx_queue, packet)) {
-      // analyze_control_signal(packet, PAYLOAD_SIZE);
+      analyze_control_signal(packet, PAYLOAD_SIZE);
       //  格式化并打印接收到的数据
       //  printf("Received [%u]: ", received_count);
       //  for (int i = 0; i < PAYLOAD_SIZE; i++) {
@@ -118,59 +116,56 @@ int main(void) {
     }
 
     // TEMP: 每2秒发送一个数据包
-    // if (nowtime - last_tx_time > 2000) {
-    //   uint8_t status;
-    //   uint32_t tx_timeout = 0;
+    if (last_timestamp - last_tx_time > 10000) {
 
-    // TEMP: 每1秒发送一个数据包
-    // if (last_timestamp - last_tx_time > 2000) {
-    //   uint8_t status;
-    //   uint32_t tx_timeout = 0;
+      uint32_t a = 0x01;
+      send_ack(&a);
+      // uint8_t status;
+      // uint32_t tx_timeout = 0;
 
-    //   // 切换到发送模式
-    //   SI24R1_TX_Mode();
-    //   // 发送数据包
-    //   SI24R1_TxPacket((uint8_t *)(&mpu_data));
-    //   Delay_us(50);
+      // // 切换到发送模式
+      // SI24R1_TX_Mode();
+      // // 发送数据包
+      // SI24R1_TxPacket((uint8_t *)(&imu_data));
+      // delay_us(50);
 
-    //   while (1) {
-    //     status = SI24R1_Read_Reg(STATUS);
-    //     if ((status & TX_DS) || (status & MAX_RT))
-    //       break;
-    //     if (tx_timeout++ > 10000) {
-    //       printf("TX timeout!\r\n");
-    //       // 超时后强制复位FIFO和状态
-    //       SI24R1_Write_Reg(FLUSH_TX, NOP);
-    //       SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
-    //       break;
-    //     }
-    //     Delay_us(10); // 延长单次等待，减少CPU占用
-    //   }
+      // while (1) {
+      //   status = SI24R1_Read_Reg(STATUS);
+      //   if ((status & TX_DS) || (status & MAX_RT))
+      //     break;
+      //   if (tx_timeout++ > 10000) {
+      //     printf("TX timeout!\r\n");
+      //     // 超时后强制复位FIFO和状态
+      //     SI24R1_Write_Reg(FLUSH_TX, NOP);
+      //     SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
+      //     break;
+      //   }
+      //   delay_us(10); // 延长单次等待，减少CPU占用
+      // }
 
-    //   SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
-    //   Delay_us(20); // 等待寄存器写入生效
+      // SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
+      // delay_us(20); // 等待寄存器写入生效
 
-    //   // 验证FIFO是否清空
-    //   uint8_t fifo_status = SI24R1_Read_Reg(FIFO_STATUS);
-    //   if (!(fifo_status & TX_EMPTY)) {
-    //     SI24R1_Write_Reg(FLUSH_TX, NOP); // 再次清理FIFO
-    //     Delay_us(10);
-    //   }
+      // // 验证FIFO是否清空
+      // uint8_t fifo_status = SI24R1_Read_Reg(FIFO_STATUS);
+      // if (!(fifo_status & TX_EMPTY)) {
+      //   SI24R1_Write_Reg(FLUSH_TX, NOP); // 再次清理FIFO
+      //   delay_us(10);
+      // }
 
-    //   // 打印发送结果
-    //   if (status & TX_DS) {
-    //     printf("Sent [%u] (ACK) | STATUS: 0x%X\r\n", packet_count++, status);
-    //   } else if (status & MAX_RT) {
-    //     printf("Sent [%u] (MAX RT) | STATUS: 0x%X\r\n", packet_count++,
-    //     status);
-    //   } else {
-    //     printf("Sent [%u] (timeout) | STATUS: 0x%X\r\n", packet_count++,
-    //            status);
-    //   }
+      // // 打印发送结果
+      // if (status & TX_DS) {
+      //   printf("Sent [%u] (ACK) | STATUS: 0x%X\r\n", packet_count++, status);
+      // } else if (status & MAX_RT) {
+      //   printf("Sent [%u] (MAX RT) | STATUS: 0x%X\r\n", packet_count++, status);
+      // } else {
+      //   printf("Sent [%u] (timeout) | STATUS: 0x%X\r\n", packet_count++,
+      //          status);
+      // }
 
-    //   SI24R1_RX_Mode();
-    //   last_tx_time = last_timestamp;
-    // }
+      // SI24R1_RX_Mode();
+      last_tx_time = last_timestamp;
+    }
 
     // CPU空闲，降低功耗
     delay_ms(10);
@@ -221,7 +216,11 @@ void EXTI0_IRQHandler(void) {
         // 队列已满，丢弃数据包
         printf("RX queue full! Packet dropped.\r\n");
       }
+      // 清除RX_DR标志并清理接收FIFO
       SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
+      GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+      SPIx_ReadWriteByte(FLUSH_RX);
+      GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
     }
 
     // 清除中断标志位
