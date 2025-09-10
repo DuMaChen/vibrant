@@ -20,12 +20,15 @@
 #define COMM_FLAG_TIMEOUT 0x40  // 超时
 #define COMM_FLAG_RESERVED 0x80 // 保留
 
-#define CTRL_SIGNAL_START     0x01  // 开始
-#define CTRL_SIGNAL_STOP      0x02  // 停止
-#define CTRL_SIGNAL_PAUSE     0x04  // 暂停 
-#define CTRL_SIGNAL_RESUME    0x08  // 继续
-#define CTRL_SIGNAL_RESET     0x10  // 复位
-#define CTRL_SIGNAL_EMERGENCY 0x20  // 紧急停止
+// 控制信号类型，按小端序优先级从高到低
+#define CTRL_SIGNAL_EMERGENCY_STOP 0x80 // 紧急停止
+#define CTRL_SIGNAL_RESET 0x40          // 复位
+#define CTRL_SIGNAL_STOP 0x20           // 停止录制
+#define CTRL_SIGNAL_PAUSE 0x10          // 暂停录制
+#define CTRL_SIGNAL_RESUME 0x08         // 恢复录制
+#define CTRL_SIGNAL_START 0x04          // 开始
+#define CTRL_SIGNAL_CALIBRATE 0x02 // 校准ICM陀螺仪，仅在PAUSE、STOP状态下有效
+#define CTRL_SIGNAL_SYNC 0x01      // 时间戳同步
 
 #define RESERVED_SIZE 16
 
