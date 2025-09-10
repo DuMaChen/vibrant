@@ -63,7 +63,7 @@ typedef struct  __attribute__((packed)){
 } CtrlSignalTypedef;
 static uint32_t last_sequence_num = 0; // 上次发送的序列号
 
-uint8_t calc_checksum(const uint8_t *data, uint16_t len);
+uint8_t calc_checksum(const CtrlSignalTypedef *signal);
 uint8_t validate_checksum(const uint8_t *data, uint16_t len);
 uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal,
                          const char *extra_info);

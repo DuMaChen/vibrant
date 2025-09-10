@@ -30,14 +30,14 @@
 #define RESERVED_SIZE 16
 
 // 控制信号数据结构（32字节）
-typedef struct  __attribute__((packed)){
+typedef struct {
   // 上位机ID (0-255)
   // 注: 上位机ID中0xfe唯一确定发送者为主控
   uint8_t main_id;
   uint8_t target_id; // 目标ID (0-255)
   // 版本号(高8位)+信号类型(低8位)（2字节）→ 累计4字节
   // 版本号: 主控版本号，本机的主控版本号见之前定义
-  uint16_t version_type;         
+  uint16_t version_type = VERSION_TYPE;         
   uint32_t sequence_num; // 序列号 (0-4294967295)
   uint32_t timestamp; // 时间戳 (单位: 微秒)
   // 控制信号:
@@ -61,7 +61,7 @@ typedef struct  __attribute__((packed)){
   // 0x80: Reserved保留
   uint8_t comm_flag = 0x00;
   uint8_t checksum = 0x00; // 校验和: 前31字节累加和低8位
-  uint8_t hdr_len = 32;               // 新增：首部长度（固定为4字节，兼容扩展）（1字节）→ 累计16字节
+  uint8_t hdr_len = 0x10;               // 新增：首部长度（固定为4字节，兼容扩展）（1字节）→ 累计16字节
   uint8_t reserved[RESERVED_SIZE];    // 预留字段，填充0
 } CtrlSignalTypedef;
 
@@ -86,7 +86,7 @@ typedef struct {
     
 } IMU45686_DataTypedef;
 
-uint8_t calc_checksum(const uint8_t *data, uint16_t len);
+uint8_t calc_checksum(const CtrlSignalTypedef *signal);
 
 uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal, const char *extra_info);
 

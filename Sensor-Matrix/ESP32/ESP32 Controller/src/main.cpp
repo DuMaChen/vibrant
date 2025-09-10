@@ -1,3 +1,4 @@
+#include "HWCDC.h"
 #include "Si24R1.h"
 #include "common.h"
 #include "control.h"
@@ -9,6 +10,7 @@
 
 #include <assert.h>
 #include <cstdint>
+#include <stddef.h> // 需包含此头文件以使用offsetof
 #include <string.h>
 
 static_assert(PAYLOAD_SIZE == sizeof(CtrlSignalTypedef),
@@ -37,7 +39,7 @@ BLECharacteristic
 class MyServerCallbacks : public BLEServerCallbacks {
   void onConnect(BLEServer *pServer) {
     deviceConnected = true;
-    Serial.println("BLE client connected");
+    USBSerial.println("BLE client connected");
     // 连接后禁用广告，减少资源占用
     delay(200);
     pServer->getAdvertising()->stop();
@@ -45,7 +47,7 @@ class MyServerCallbacks : public BLEServerCallbacks {
 
   void onDisconnect(BLEServer *pServer) {
     deviceConnected = false;
-    Serial.println("BLE client disconnected");
+    USBSerial.println("BLE client disconnected");
     // 断开后重新开始广告
     delay(200);
     pServer->getAdvertising()->start();
@@ -54,19 +56,19 @@ class MyServerCallbacks : public BLEServerCallbacks {
 
 // 打印Si24R1寄存器信息（调试用）
 void printAllRegisters() {
-  Serial.println("\n===== Si24R1 Registers =====");
-  Serial.printf("CONFIG: 0x%02X\n", SI24R1_Read_Reg(CONFIG));
-  Serial.printf("EN_AA: 0x%02X\n", SI24R1_Read_Reg(EN_AA));
-  Serial.printf("EN_RXADDR: 0x%02X\n", SI24R1_Read_Reg(EN_RXADDR));
-  Serial.printf("STATUS: 0x%02X\n", SI24R1_Read_Reg(STATUS));
-  Serial.println("===========================\n");
+  USBSerial.println("\n===== Si24R1 Registers =====");
+  USBSerial.printf("CONFIG: 0x%02X\n", SI24R1_Read_Reg(CONFIG));
+  USBSerial.printf("EN_AA: 0x%02X\n", SI24R1_Read_Reg(EN_AA));
+  USBSerial.printf("EN_RXADDR: 0x%02X\n", SI24R1_Read_Reg(EN_RXADDR));
+  USBSerial.printf("STATUS: 0x%02X\n", SI24R1_Read_Reg(STATUS));
+  USBSerial.println("===========================\n");
 }
 
 void setup() {
-  Serial.begin(115200);
-  while (!Serial)
+  USBSerial.begin(115200);
+  while (!USBSerial)
     ;
-  Serial.println("ESP32-S3 Si24R1 + BLE Combined Test");
+  USBSerial.println("ESP32-S3 Si24R1 + BLE Combined Test");
 
   // 初始化Si24R1
   pinMode(CE_PIN, OUTPUT);
@@ -80,20 +82,44 @@ void setup() {
   hspi.setFrequency(1000000); // 降低到1MHz，提高稳定性
 
   if (SI24R1_Check()) {
-    Serial.println("Si24R1 not detected! Check wiring.");
+    USBSerial.println("Si24R1 not detected! Check wiring.");
     while (1)
       ;
   }
   SI24R1_Config();
   SI24R1_RX_Mode();
-  Serial.println("Si24R1 initialized.");
+  USBSerial.println("Si24R1 initialized.");
+
+  USBSerial.printf("Sizeof CtrlSignal: %d\n",
+                   sizeof(CtrlSignalTypedef)); // 应输出32
+  // 输出CtrlSignalTypedef各成员偏移量
+  USBSerial.printf("ctrl_id offset: %d\n",
+                   offsetof(CtrlSignalTypedef, main_id));
+  USBSerial.printf("target_id offset: %d\n",
+                   offsetof(CtrlSignalTypedef, target_id));
+  USBSerial.printf("version_type offset: %d\n",
+                   offsetof(CtrlSignalTypedef, version_type));
+  USBSerial.printf("sequence_num offset: %d\n",
+                   offsetof(CtrlSignalTypedef, sequence_num));
+  USBSerial.printf("timestamp offset: %d\n",
+                   offsetof(CtrlSignalTypedef, timestamp));
+  USBSerial.printf("ctrl_signal offset: %d\n",
+                   offsetof(CtrlSignalTypedef, control_signal));
+  USBSerial.printf("comm_flags offset: %d\n",
+                   offsetof(CtrlSignalTypedef, comm_flag));
+  USBSerial.printf("checksum offset: %d\n",
+                   offsetof(CtrlSignalTypedef, checksum));
+  USBSerial.printf("header_len offset: %d\n",
+                   offsetof(CtrlSignalTypedef, hdr_len));
+  USBSerial.printf("reserved offset: %d\n",
+                   offsetof(CtrlSignalTypedef, reserved));
 
   // 初始化：唤醒传感器
-  Serial.println("Awaking up Sensors...");
+  USBSerial.println("Awaking up Sensors...");
   if (boot_sensors() == 0) {
-    Serial.println("Sensors awake.");
+    USBSerial.println("Sensors awake.");
   } else {
-    Serial.println("Failed to wake up sensors.");
+    USBSerial.println("Failed to wake up sensors.");
     // while (1)
     //   ;
   }
@@ -120,7 +146,7 @@ void setup() {
   pAdvertising->setScanResponse(true);
   pAdvertising->setMinPreferred(0x06); // 广告间隔配置
   pServer->getAdvertising()->start();
-  Serial.println("BLE initialized. Waiting for BLE connections...");
+  USBSerial.println("BLE initialized. Waiting for BLE connections...");
 }
 
 void loop() {
@@ -128,23 +154,23 @@ void loop() {
   uint8_t status = SI24R1_Read_Reg(STATUS);
   if (status & RX_DR) {
     SI24R1_Read_Buf(R_RX_PAYLOAD, rx_buffer, PAYLOAD_SIZE);
-    Serial.print("Received [");
-    Serial.print(received_count++);
-    Serial.print("]: ");
+    USBSerial.print("Received [");
+    USBSerial.print(received_count++);
+    USBSerial.print("]: ");
     for (int i = 0; i < PAYLOAD_SIZE; i++) {
       if (rx_buffer[i] < 0x10)
-        Serial.print("0");
-      Serial.print(rx_buffer[i], HEX);
-      Serial.print(" ");
+        USBSerial.print("0");
+      USBSerial.print(rx_buffer[i], HEX);
+      USBSerial.print(" ");
     }
-    Serial.println();
+    USBSerial.println();
 
     if (deviceConnected) {
       rfDataCharacteristic.setValue(rx_buffer, PAYLOAD_SIZE);
       rfDataCharacteristic.notify();
-      Serial.println("Data sent via BLE");
+      USBSerial.println("Data sent via BLE");
     } else {
-      Serial.println("BLE not connected, data not sent");
+      USBSerial.println("BLE not connected, data not sent");
     }
 
     SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR); // 清除接收标志
@@ -152,35 +178,35 @@ void loop() {
 
   // 定期发送测试射频数据包
   if (millis() - last_tx_time > 2000) {
-    uint8_t tx_data[PAYLOAD_SIZE];
-    tx_data[0] = CONTROLLER_ID; // 控制器ID，表明包为主控发出
-    for (int i = 1; i < PAYLOAD_SIZE; i++) {
-      tx_data[i] = (packet_count + i) & 0xFF;
-    }
+    // uint8_t tx_data[PAYLOAD_SIZE];
+    // tx_data[0] = CONTROLLER_ID; // 控制器ID，表明包为主控发出
+    // for (int i = 1; i < PAYLOAD_SIZE; i++) {
+    //   tx_data[i] = (packet_count + i) & 0xFF;
+    // }
 
-    SI24R1_TX_Mode();
-    SI24R1_TxPacket(tx_data);
+    // SI24R1_TX_Mode();
+    // SI24R1_TxPacket(tx_data);
 
-    // 等待发送完成
-    uint32_t tx_start = millis();
-    while (1) {
-      uint8_t tx_status = SI24R1_Read_Reg(STATUS);
-      if (tx_status & (TX_DS | MAX_RT)) {
-        SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
-        break;
-      }
-      if (millis() - tx_start > 500) {
-        Serial.println("TX timeout!");
-        break;
-      }
-      delayMicroseconds(100);
-    }
+    // // 等待发送完成
+    // uint32_t tx_start = millis();
+    // while (1) {
+    //   uint8_t tx_status = SI24R1_Read_Reg(STATUS);
+    //   if (tx_status & (TX_DS | MAX_RT)) {
+    //     SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
+    //     break;
+    //   }
+    //   if (millis() - tx_start > 500) {
+    //     USBSerial.println("TX timeout!");
+    //     break;
+    //   }
+    //   delayMicroseconds(100);
+    // }
 
-    SI24R1_RX_Mode();
-    Serial.print("Sent packet [");
-    Serial.print(packet_count++);
-    Serial.println("]");
-    last_tx_time = millis();
+    // SI24R1_RX_Mode();
+    // USBSerial.print("Sent packet [");
+    // USBSerial.print(packet_count++);
+    // USBSerial.println("]");
+    // last_tx_time = millis();
   }
 
   // 短延时平衡CPU负载和响应速度
@@ -290,8 +316,8 @@ uint8_t SI24R1_Check(void) {
   // 比较结果
   for (int i = 0; i < 5; i++) {
     if (buf[i] != rbuf[i]) {
-      Serial.print("Si24R1 check failed at byte ");
-      Serial.println(i);
+      USBSerial.print("Si24R1 check failed at byte ");
+      USBSerial.println(i);
       return 1; // 检测失败
     }
   }
@@ -353,32 +379,38 @@ void SI24R1_TX_Mode(void) {
 
 // 打印状态寄存器信息
 void printStatus(uint8_t status) {
-  Serial.print("RX_DR:");
-  Serial.print((status & RX_DR) ? "1" : "0");
-  Serial.print(" TX_DS:");
-  Serial.print((status & TX_DS) ? "1" : "0");
-  Serial.print(" MAX_RT:");
-  Serial.print((status & MAX_RT) ? "1" : "0");
-  Serial.print(" RX_P_NO:");
-  Serial.print((status >> 1) & 0x07);
-  Serial.print(" TX_FULL:");
-  Serial.println((status & 0x01) ? "1" : "0");
+  USBSerial.print("RX_DR:");
+  USBSerial.print((status & RX_DR) ? "1" : "0");
+  USBSerial.print(" TX_DS:");
+  USBSerial.print((status & TX_DS) ? "1" : "0");
+  USBSerial.print(" MAX_RT:");
+  USBSerial.print((status & MAX_RT) ? "1" : "0");
+  USBSerial.print(" RX_P_NO:");
+  USBSerial.print((status >> 1) & 0x07);
+  USBSerial.print(" TX_FULL:");
+  USBSerial.println((status & 0x01) ? "1" : "0");
 }
 
 // 校验和计算函数
-uint8_t calc_checksum(const uint8_t *data, uint16_t len) {
+uint8_t calc_checksum(const CtrlSignalTypedef *signal) {
   uint16_t sum = 0;
-  for (uint16_t i = 0; i < len; i++) {
+  const uint8_t *data = (const uint8_t *)signal;
+  uint16_t total_len = sizeof(CtrlSignalTypedef);
+
+  for (uint16_t i = 0; i < total_len; i++) {
+    // 跳过checksum成员自身的字节
+    if (i == offsetof(CtrlSignalTypedef, checksum)) {
+      continue;
+    }
     sum += data[i];
   }
-  return (uint8_t)(sum & 0xFF);
+  return (uint8_t)(sum & 0xFF); // 取低8位
 }
 
 uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal,
                          const char *extra_info) {
   // 计算校验和
-  uint8_t checksum =
-      calc_checksum((uint8_t *)ctrl_signal, sizeof(CtrlSignalTypedef) - 1);
+  uint8_t checksum = calc_checksum(ctrl_signal);
   ctrl_signal->checksum = checksum;
 
   uint8_t tx_data[PAYLOAD_SIZE] = {0}; // 初始化数组，避免残留数据
@@ -400,7 +432,7 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal,
       break;
     }
     if (millis() - tx_start > 500) {
-      Serial.print("TX Timeout! ");
+      USBSerial.print("TX Timeout! ");
       break;
     }
     delayMicroseconds(100);
@@ -413,11 +445,11 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal,
 
   SI24R1_RX_Mode(); // 确保切回接收模式
 
-  if (tx_status & TX_DS) {
-    Serial.printf("Sent packet [%d]: %s\n", packet_count++, extra_info);
+  if ((tx_status & TX_DS) || (tx_status & MAX_RT)) {
+    USBSerial.printf("Sent packet [%d]: %s\n", packet_count++, extra_info);
     return 0;
   } else {
-    Serial.printf("Send failed [%d]: %s\n", packet_count++, extra_info);
+    USBSerial.printf("Send failed [%d]: %s\n", packet_count++, extra_info);
     return 1;
   }
 }
@@ -425,15 +457,18 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal,
 uint8_t boot_sensors() {
   // 向传感器群发送SYN启动信号
   // 1. 发送第一次握手：SYN包
+  // 在初始化syn_signal时补充显式初始化
   CtrlSignalTypedef syn_signal;
+  memset(&syn_signal, 0, sizeof(syn_signal)); // 先整体清零
   syn_signal.main_id = CONTROLLER_ID;
-  syn_signal.target_id = TARGET_BROADCAST; // 广播到所有从机
+  syn_signal.target_id = TARGET_BROADCAST;
   syn_signal.control_signal = CTRL_SIGNAL_START;
-  syn_signal.comm_flag = COMM_FLAG_SYN;     // 标记为SYN包
-  syn_signal.sequence_num = packet_count++; // 初始序列号（递增）
-  syn_signal.timestamp = micros();          // 微秒级时间戳
-  memset(syn_signal.reserved, 0, sizeof(syn_signal.reserved));
-  syn_signal.checksum = 0; // 先清零，发送时计算
+  syn_signal.comm_flag = COMM_FLAG_SYN;
+  syn_signal.sequence_num = packet_count++;
+  syn_signal.timestamp = micros();
+  syn_signal.hdr_len = 32; // 显式设置，与结构体注释一致
+  // reserved已通过memset清零，无需重复设置
+  syn_signal.checksum = 0; // 临时清零，发送时计算
 
   // 发送SYN包
   send_ctrl_signal(&syn_signal, "SYN (First handshake)");
@@ -444,7 +479,7 @@ uint8_t boot_sensors() {
   const uint32_t start_time = millis();
   uint8_t *acked_sub_sensors = new uint8_t[256](); // 堆分配
   if (acked_sub_sensors == nullptr) {
-    Serial.println("Memory allocation failed!");
+    USBSerial.println("Memory allocation failed!");
     return 1;
   } // 记录已确认的从机ID
   uint8_t valid_ack_count = 0; // 有效从机计数
@@ -462,9 +497,21 @@ uint8_t boot_sensors() {
       CtrlSignalTypedef *rx_signal = (CtrlSignalTypedef *)rx_buf;
 
       // 校验和验证
-      if (calc_checksum((uint8_t *)rx_signal, sizeof(CtrlSignalTypedef) - 1) !=
-          rx_signal->checksum) {
-        Serial.println("Invalid checksum, skip packet");
+      auto rx_checksum = calc_checksum(rx_signal);
+      USBSerial.print("Received ");
+      USBSerial.print("ACK: ");
+      for (int i = 0; i < PAYLOAD_SIZE; i++) {
+        if (rx_buf[i] < 0x10)
+          USBSerial.print("0");
+        USBSerial.print(rx_buf[i], HEX);
+        USBSerial.print(" ");
+      }
+      USBSerial.println();
+      if (rx_checksum != rx_signal->checksum) {
+        USBSerial.print("Invalid checksum: Expected");
+        USBSerial.print(rx_checksum, HEX);
+        USBSerial.print(", Got");
+        USBSerial.println(rx_signal->checksum, HEX);
         continue;
       }
 
@@ -479,8 +526,8 @@ uint8_t boot_sensors() {
         if (!acked_sub_sensors[rx_signal->main_id]) {
           acked_sub_sensors[rx_signal->main_id] = 1;
           valid_ack_count++;
-          Serial.printf("Received ACK from sub sensors 0x%02X (total: %d)\n",
-                        rx_signal->main_id, valid_ack_count);
+          USBSerial.printf("Received ACK from sub sensors 0x%02X (total: %d)\n",
+                           rx_signal->main_id, valid_ack_count);
 
           // 4. 发送第三次握手：SYN+ACK包
           CtrlSignalTypedef syn_ack_signal;
@@ -495,13 +542,14 @@ uint8_t boot_sensors() {
           syn_ack_signal.checksum = 0;
 
           send_ctrl_signal(&syn_ack_signal, "ACK (Third handshake)");
-          Serial.printf("Sent ACK to sub sensors 0x%02X\n", rx_signal->main_id);
+          USBSerial.printf("Sent ACK to sub sensors 0x%02X\n",
+                           rx_signal->main_id);
         }
       }
     }
     delay(10); // 降低CPU占用
   }
-  // 关键修复：握手结束后强制重置接收模式，确保寄存器状态正确
+  // 握手结束后强制重置接收模式，确保寄存器状态正确
   SI24R1_RX_Mode();
   // 清除所有可能残留的中断标志
   SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR | TX_DS | MAX_RT);
@@ -511,8 +559,8 @@ uint8_t boot_sensors() {
   digitalWrite(CSN_PIN, HIGH);
 
   // 5. 汇总结果
-  Serial.printf("\nHandshake completed. Total %d subsensors responded.\n",
-                valid_ack_count);
+  USBSerial.printf("\nHandshake completed. Total %d subsensors responded.\n",
+                   valid_ack_count);
   delete[] acked_sub_sensors;         // 释放堆内存
   return valid_ack_count > 0 ? 0 : 1; // 0表示至少有一个从机响应，1表示无响应
 }

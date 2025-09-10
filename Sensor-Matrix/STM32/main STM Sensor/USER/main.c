@@ -23,6 +23,8 @@
 #include "stm32f10x_exti.h"
 
 #include "stdio.h"
+#include <assert.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -96,7 +98,10 @@ int main(void) {
   SI24R1_Config();
   SI24R1_RX_Mode();
 
-  printf("Sensor initialized. Waiting for data...\r\n");
+  printf("STM32 CtrlSignal size: %d, PAYLOAD_SIZE: %d\n",
+         sizeof(CtrlSignalTypedef), PAYLOAD_SIZE);
+
+  printf("Sensor initialized. Waiting for control signal...\r\n");
 
   while (1) {
     // 读取ICM45686数据
@@ -118,10 +123,14 @@ int main(void) {
     // TEMP: 每2秒发送一个数据包
     if (last_timestamp - last_tx_time > 10000) {
 
-      uint32_t a = 0x01;
-      send_ack(&a);
+      // uint32_t a = 0x01;
+      // send_ack(&a);
+
       // uint8_t status;
       // uint32_t tx_timeout = 0;
+
+      // 发送前禁用中断，避免SPI冲突
+      // NVIC_DisableIRQ(EXTI0_IRQn);
 
       // // 切换到发送模式
       // SI24R1_TX_Mode();
@@ -157,13 +166,16 @@ int main(void) {
       // if (status & TX_DS) {
       //   printf("Sent [%u] (ACK) | STATUS: 0x%X\r\n", packet_count++, status);
       // } else if (status & MAX_RT) {
-      //   printf("Sent [%u] (MAX RT) | STATUS: 0x%X\r\n", packet_count++, status);
+      //   printf("Sent [%u] (MAX RT) | STATUS: 0x%X\r\n", packet_count++,
+      //   status);
       // } else {
       //   printf("Sent [%u] (timeout) | STATUS: 0x%X\r\n", packet_count++,
       //          status);
       // }
 
       // SI24R1_RX_Mode();
+      // 发送完成后重新使能中断
+      // NVIC_EnableIRQ(EXTI0_IRQn);
       last_tx_time = last_timestamp;
     }
 
