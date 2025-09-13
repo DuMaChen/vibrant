@@ -18,5 +18,6 @@
 #define SENSOR_ID 0x01
 
 void EXTI0_IRQHandler(void);
+uint8_t initialize(void);
 
 #endif

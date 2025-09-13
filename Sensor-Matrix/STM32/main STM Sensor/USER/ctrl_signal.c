@@ -10,8 +10,11 @@
 #include <string.h>
 
 extern uint32_t packet_count;
+extern uint8_t data_recording;
+extern uint8_t device_active;
 
 volatile CtrlSignalTypedef send_ctrl_packet;
+volatile uint32_t main_timestamp;
 
 // 校验和计算函数
 uint8_t calc_checksum(const CtrlSignalTypedef *signal) {
@@ -29,22 +32,23 @@ uint8_t calc_checksum(const CtrlSignalTypedef *signal) {
   return (uint8_t)(sum & 0xFF); // 取低8位
 }
 
-// 对主机发来的SYN发送ACK
-uint8_t send_ack(uint32_t *last_seq_num) {
+// 对主机发来的数据包发送ACK，可以自定义ack内容
+uint8_t send_ack(uint32_t *last_seq_num, uint8_t target_id, uint8_t comm_flag,
+                 uint8_t control_signal, const char *extra_info) {
   // 准备ack数据
   memset((void *)&send_ctrl_packet, 0, sizeof(CtrlSignalTypedef));
   send_ctrl_packet.main_id = SENSOR_ID;
-  send_ctrl_packet.target_id = TARGET_BROADCAST; // 广播
+  send_ctrl_packet.target_id = target_id;
+  send_ctrl_packet.version_type = VERSION_TYPE;
 
-  send_ctrl_packet.control_signal = 0x00; // 无控制信号
+  send_ctrl_packet.control_signal = control_signal;
   send_ctrl_packet.comm_flag =
-      COMM_FLAG_ACK | COMM_FLAG_SYN; // 确认标志位: ACK + SYN
+      comm_flag | COMM_FLAG_ACK; // 不论如何，强制加上ACK标志
   send_ctrl_packet.timestamp = nowtime;
   send_ctrl_packet.sequence_num = (*last_seq_num) + 1; // 序列号+1
   (*last_seq_num) = send_ctrl_packet.sequence_num;     // 更新序列号
   // 发送数据
-  return send_ctrl_signal((CtrlSignalTypedef *)&send_ctrl_packet,
-                          "ACK for SYN");
+  return send_ctrl_signal((CtrlSignalTypedef *)&send_ctrl_packet, extra_info);
 }
 
 // 发送控制信号
@@ -120,38 +124,237 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal,
   return 0;
 }
 
+uint8_t time_sync(uint32_t host_timestamp_us) {
+  // 时间戳同步：以主机timestamp为基准重置本地时间
+  // 主机timestamp单位：微秒；本地nowtime单位：100微秒（由TIM3维护）
+  nowtime = host_timestamp_us / 100; // 转换为本地时间单位
+  TIM3->CNT = 0;                     // 重置定时器计数器，确保同步精度
+  return 1;
+}
+
+
 uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
-  if (len < PAYLOAD_SIZE) {
-    printf("Invalid control signal length: %d\r\n", len);
+  if (len <
+      sizeof(
+          CtrlSignalTypedef)) { // 用结构体实际大小校验，而非PAYLOAD_SIZE
+    printf("Invalid control signal length: %d, required: %d\r\n", len,
+           sizeof(CtrlSignalTypedef));
     return 0;
   }
 
   CtrlSignalTypedef ctrl_signal;
   memcpy(&ctrl_signal, data, sizeof(CtrlSignalTypedef));
 
-  // 校验和验证
+  // 1. 校验和验证
   if (calc_checksum(&ctrl_signal) != ctrl_signal.checksum) {
-    printf("Invalid checksum: 0x%X\r\n", ctrl_signal.checksum);
+    printf("Invalid checksum: received 0x%X, calculated 0x%X\r\n",
+           ctrl_signal.checksum, calc_checksum(&ctrl_signal));
     return 0;
   }
 
-  // 解析控制信号
-  // 情况0： 目标ID不匹配，且不是广播
+  // 2. 版本号验证（高8位必须匹配）
+  if ((ctrl_signal.version_type & 0xFF00) != (VERSION_TYPE & 0xFF00)) {
+    // printf("Version mismatch: received 0x%X, expected 0x%X\r\n", ctrl_signal.version_type, VERSION_TYPE);
+    // return 0;
+  }
+
+  // 3. 首部长度验证
+  if (ctrl_signal.hdr_len != (sizeof(CtrlSignalTypedef) - RESERVED_SIZE)) {
+    //printf("Invalid header length: received %d, expected %d\r\n", ctrl_signal.hdr_len, sizeof(CtrlSignalTypedef) - RESERVED_SIZE);
+    // return 0;
+  }
+
+  // 4. 目标ID验证
   if (ctrl_signal.target_id != SENSOR_ID &&
       ctrl_signal.target_id != TARGET_BROADCAST) {
-    printf("Control signal not for this sensor (target_id: 0x%X)\r\n",
-           ctrl_signal.target_id);
+    printf(
+        "Control signal not for this sensor (target_id: 0x%X, self: 0x%X)\r\n",
+        ctrl_signal.target_id, SENSOR_ID);
     return 0;
   }
 
-  // 情况1： 确认标志位: SYN => 来自主机的第一次握手
-  if (ctrl_signal.comm_flag & COMM_FLAG_SYN) {
-    printf("SYN received\r\n");
-    last_sequence_num = ctrl_signal.sequence_num;
-    // 发送ACK
-    send_ack(&last_sequence_num);
-
-    // TODO: 得到初始化信号，启动
+  // 5. 控制信号合法性验证（仅允许定义的位）
+  const uint8_t VALID_CTRL_MASK =
+      CTRL_SIGNAL_EMERGENCY_STOP | CTRL_SIGNAL_RESET | CTRL_SIGNAL_STOP |
+      CTRL_SIGNAL_PAUSE | CTRL_SIGNAL_RESUME | CTRL_SIGNAL_START |
+      CTRL_SIGNAL_CALIBRATE | CTRL_SIGNAL_SYNC;
+  if ((ctrl_signal.control_signal & ~VALID_CTRL_MASK) != 0) {
+    printf("Invalid control signal bits: 0x%X\r\n", ctrl_signal.control_signal);
+    return 0;
   }
+
+  // 6. 通信标志合法性验证
+  const uint8_t VALID_FLAG_MASK =
+      COMM_FLAG_SYN | COMM_FLAG_ACK | COMM_FLAG_URG | COMM_FLAG_RST |
+      COMM_FLAG_FIN | COMM_FLAG_PSH | COMM_FLAG_TIMEOUT | COMM_FLAG_ERROR;
+  if ((ctrl_signal.comm_flag & ~VALID_FLAG_MASK) != 0) {
+    printf("Invalid comm flag bits: 0x%X\r\n", ctrl_signal.comm_flag);
+    return 0;
+  }
+
+  // 优先级1：紧急停止信号（最高优先级）: RST + EMERGENCY_STOP
+  if ((ctrl_signal.comm_flag & COMM_FLAG_RST) &&
+      (ctrl_signal.control_signal & CTRL_SIGNAL_EMERGENCY_STOP)) {
+    printf("Emergency stop signal received (seq: %u)\r\n",
+           ctrl_signal.sequence_num);
+    last_sequence_num = ctrl_signal.sequence_num;
+    last_target_id = ctrl_signal.main_id;
+    // 强制重置设备状态
+    device_active = 0;
+    data_recording = 0;
+    send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK, 0x00,
+             "Emergency stop confirmed");
+    // TODO: 执行硬件紧急停止操作
+    return 1;
+  }
+
+  // 优先级2：复位信号: RST + RESET
+  if ((ctrl_signal.comm_flag & COMM_FLAG_RST) &&
+      (ctrl_signal.control_signal & CTRL_SIGNAL_RESET)) {
+    printf("Reset signal received (seq: %u)\r\n", ctrl_signal.sequence_num);
+    last_sequence_num = ctrl_signal.sequence_num;
+    last_target_id = ctrl_signal.main_id;
+    // 无论当前状态，强制复位
+    device_active = 0;
+    data_recording = 0;
+    send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK, 0x00,
+             "Reset confirmed");
+    // TODO: 执行硬件复位（Si24R1、ICM45686）
+    return 1;
+  }
+
+  // 优先级3：数据记录控制（PSH标志下，按控制信号优先级处理）
+  if (ctrl_signal.comm_flag & COMM_FLAG_PSH) {
+    // 3.1 停止录制（最高优先级）
+    if (ctrl_signal.control_signal & CTRL_SIGNAL_STOP) {
+      printf("Stop recording signal received (seq: %u)\r\n",
+             ctrl_signal.sequence_num);
+      data_recording = 0;
+      device_active = 1; // 停止录制但保持设备活跃
+      last_sequence_num = ctrl_signal.sequence_num;
+      last_target_id = ctrl_signal.main_id;
+      // TODO: 置ICM45686为低功耗模式
+      send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK,
+               CTRL_SIGNAL_STOP, "Stop recording confirmed");
+      return 1;
+    }
+    // 3.2 暂停录制
+    else if (ctrl_signal.control_signal & CTRL_SIGNAL_PAUSE) {
+      printf("Pause signal received (seq: %u)\r\n", ctrl_signal.sequence_num);
+      device_active = 1;
+      data_recording = 0;
+      last_sequence_num = ctrl_signal.sequence_num;
+      last_target_id = ctrl_signal.main_id;
+      // 不需要置低功耗模式
+      send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK,
+               CTRL_SIGNAL_PAUSE, "Pause confirmed");
+      return 1;
+    }
+    // 3.3 恢复录制
+    else if (ctrl_signal.control_signal & CTRL_SIGNAL_RESUME) {
+      printf("Resume signal received (seq: %u)\r\n", ctrl_signal.sequence_num);
+      device_active = 1;
+      data_recording = 1;
+      last_sequence_num = ctrl_signal.sequence_num;
+      last_target_id = ctrl_signal.main_id;
+      send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK,
+               CTRL_SIGNAL_RESUME, "Resume confirmed");
+      return 1;
+    }
+    // 3.4 开始录制
+    else if (ctrl_signal.control_signal & CTRL_SIGNAL_START) {
+      printf("Start recording signal received (seq: %u)\r\n",
+             ctrl_signal.sequence_num);
+      data_recording = 1;
+      last_sequence_num = ctrl_signal.sequence_num;
+      last_target_id = ctrl_signal.main_id;
+      send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK,
+               CTRL_SIGNAL_START, "Start recording confirmed");
+      return 1;
+    }
+    // 3.5 其他PSH信号（数据请求）
+    else {
+      printf("Data request received (seq: %u)\r\n", ctrl_signal.sequence_num);
+      if (device_active) {
+        last_sequence_num = ctrl_signal.sequence_num;
+        last_target_id = ctrl_signal.main_id;
+        send_ack(&last_sequence_num, last_target_id,
+                 COMM_FLAG_ACK | COMM_FLAG_URG, 0x00,
+                 "Data request acknowledged");
+        // TODO: 立即发送一次IMU数据
+      } else {
+        send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ERROR, 0x00,
+                 "Device inactive, cannot respond");
+      }
+      return 1;
+    }
+  }
+
+  // 优先级4：SYN同步信号（三次握手初始化）
+  if (ctrl_signal.comm_flag & COMM_FLAG_SYN) {
+    printf("SYN signal received (seq: %u)\r\n", ctrl_signal.sequence_num);
+    last_sequence_num = ctrl_signal.sequence_num;
+    last_target_id = ctrl_signal.main_id;
+
+    time_sync(ctrl_signal.timestamp); // 同步时间戳
+    send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK, 0x00,
+             "SYN acknowledged, time synchronized");
+    device_active = 1; // 标记设备为活跃
+    initialize();      // 初始化传感器
+    return 1;
+  }
+
+  // 优先级5：ACK确认信号
+  if (ctrl_signal.comm_flag & COMM_FLAG_ACK) {
+    printf("ACK received for sequence: %u\r\n", ctrl_signal.sequence_num);
+    // TODO: 清除对应未确认数据包标志
+    return 1;
+  }
+
+  // 优先级6：错误/超时信号
+  if (ctrl_signal.comm_flag & (COMM_FLAG_ERROR | COMM_FLAG_TIMEOUT)) {
+    printf("Error/timeout signal received (seq: %u, flag: 0x%X)\r\n",
+           ctrl_signal.sequence_num, ctrl_signal.comm_flag);
+    // TODO: 处理错误重传逻辑
+    return 1;
+  }
+
+  // 优先级7：校准信号（仅在非录制状态有效）
+  if (ctrl_signal.control_signal & CTRL_SIGNAL_CALIBRATE) {
+    if (data_recording == 0) {
+      printf("Calibration signal received (seq: %u)\r\n",
+             ctrl_signal.sequence_num);
+      last_sequence_num = ctrl_signal.sequence_num;
+      last_target_id = ctrl_signal.main_id;
+      send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK,
+               CTRL_SIGNAL_CALIBRATE, "Calibration started");
+      // TODO: 执行ICM陀螺仪校准
+    } else {
+      printf("Calibration ignored - device is recording (seq: %u)\r\n",
+             ctrl_signal.sequence_num);
+      send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ERROR,
+               CTRL_SIGNAL_CALIBRATE, "Calibration invalid in recording state");
+    }
+    return 1;
+  }
+
+  // 优先级8：时间戳同步信号
+  if (ctrl_signal.control_signal & CTRL_SIGNAL_SYNC) {
+    printf("Timestamp sync signal received (seq: %u)\r\n",
+           ctrl_signal.sequence_num);
+    last_sequence_num = ctrl_signal.sequence_num;
+    last_target_id = ctrl_signal.main_id;
+    // 同步时间戳（同SYN处理逻辑）
+    time_sync(ctrl_signal.timestamp);
+    send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK,
+             CTRL_SIGNAL_SYNC, "Timestamp synchronized");
+    return 1;
+  }
+
+  // 未识别信号
+  printf("Unrecognized control signal (flag: 0x%X, signal: 0x%X)\r\n",
+         ctrl_signal.comm_flag, ctrl_signal.control_signal);
+  send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ERROR, 0x00,
+           "Unrecognized signal");
   return 0;
 }

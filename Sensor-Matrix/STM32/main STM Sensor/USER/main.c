@@ -34,6 +34,8 @@
 #include "inv_imu.h"
 #include "inv_imu_driver.h"
 
+extern uint32_t main_timestamp;
+
 uint8_t rx_buffer[PAYLOAD_SIZE];
 uint32_t last_tx_time = 0;
 uint32_t packet_count = 0;
@@ -45,9 +47,6 @@ inv_imu_device_t icm45686_dev;
 
 float ypr[3]; // 姿态角数据
 IMU45686_DataTypedef imu_data;
-
-uint32_t last_print_time = 0;
-uint32_t last_kalman_time = 0;
 
 #define RX_QUEUE_SIZE 10 // 接收数据包队列大小
 
@@ -65,6 +64,7 @@ uint8_t rx_queue_put(rx_queue_t *q, const uint8_t *data);
 uint8_t rx_queue_get(rx_queue_t *q, uint8_t *data);
 
 void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data);
+uint8_t send_imu_data(void);
 
 int main(void) {
   // 初始化系统时钟
@@ -81,9 +81,6 @@ int main(void) {
   // 初始化GPIO，用于Si24R1
   GPIO_Configuration();
 
-  if (ICM45686_Init(1, 1, 1) != ICM45686_OK) {
-    printf("ICM45686 initialization failed. Check wiring!\r\n");
-  }
   // 初始化SPI1, 用于Si24R1
   SPI1_Init();
 
@@ -107,81 +104,89 @@ int main(void) {
     // 读取ICM45686数据
     uint32_t last_timestamp = nowtime;
 
-    IMU_DataPkt_Fill(&imu_data);
+    if (device_active && data_recording) {
+      IMU_DataPkt_Fill(&imu_data);
+    }
 
     static uint8_t packet[PAYLOAD_SIZE];
     while (rx_queue_get(&rx_queue, packet)) {
+      // 解析控制信号
       analyze_control_signal(packet, PAYLOAD_SIZE);
-      //  格式化并打印接收到的数据
-      //  printf("Received [%u]: ", received_count);
-      //  for (int i = 0; i < PAYLOAD_SIZE; i++) {
-      //    printf("%02X ", packet[i]);
-      //  }
-      //  printf("\r\n");
     }
 
-    // TEMP: 每2秒发送一个数据包
-    if (last_timestamp - last_tx_time > 10000) {
-
-      // uint32_t a = 0x01;
-      // send_ack(&a);
-
-      // uint8_t status;
-      // uint32_t tx_timeout = 0;
-
-      // 发送前禁用中断，避免SPI冲突
-      // NVIC_DisableIRQ(EXTI0_IRQn);
-
-      // // 切换到发送模式
-      // SI24R1_TX_Mode();
-      // // 发送数据包
-      // SI24R1_TxPacket((uint8_t *)(&imu_data));
-      // delay_us(50);
-
-      // while (1) {
-      //   status = SI24R1_Read_Reg(STATUS);
-      //   if ((status & TX_DS) || (status & MAX_RT))
-      //     break;
-      //   if (tx_timeout++ > 10000) {
-      //     printf("TX timeout!\r\n");
-      //     // 超时后强制复位FIFO和状态
-      //     SI24R1_Write_Reg(FLUSH_TX, NOP);
-      //     SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
-      //     break;
-      //   }
-      //   delay_us(10); // 延长单次等待，减少CPU占用
-      // }
-
-      // SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
-      // delay_us(20); // 等待寄存器写入生效
-
-      // // 验证FIFO是否清空
-      // uint8_t fifo_status = SI24R1_Read_Reg(FIFO_STATUS);
-      // if (!(fifo_status & TX_EMPTY)) {
-      //   SI24R1_Write_Reg(FLUSH_TX, NOP); // 再次清理FIFO
-      //   delay_us(10);
-      // }
-
-      // // 打印发送结果
-      // if (status & TX_DS) {
-      //   printf("Sent [%u] (ACK) | STATUS: 0x%X\r\n", packet_count++, status);
-      // } else if (status & MAX_RT) {
-      //   printf("Sent [%u] (MAX RT) | STATUS: 0x%X\r\n", packet_count++,
-      //   status);
-      // } else {
-      //   printf("Sent [%u] (timeout) | STATUS: 0x%X\r\n", packet_count++,
-      //          status);
-      // }
-
-      // SI24R1_RX_Mode();
-      // 发送完成后重新使能中断
-      // NVIC_EnableIRQ(EXTI0_IRQn);
+    // 录制中：每1s发送一次数据包
+    if (device_active && data_recording &&
+        last_timestamp - last_tx_time > 10000) {
+      // 发送IMU数据包
+      send_imu_data();
       last_tx_time = last_timestamp;
     }
 
     // CPU空闲，降低功耗
     delay_ms(10);
   }
+}
+
+uint8_t initialize(void)
+{
+  if (ICM45686_Init(1, 1, 1) != ICM45686_OK) {
+    printf("ICM45686 initialization failed. Check wiring!\r\n");
+		return -1;
+  }
+	return 1;
+}
+
+uint8_t send_imu_data(void) {
+  uint8_t status;
+  uint32_t tx_timeout = 0;
+
+  // 发送前禁用中断，避免SPI冲突
+  NVIC_DisableIRQ(EXTI0_IRQn);
+
+  // 切换到发送模式
+  SI24R1_TX_Mode();
+  // 发送数据包
+  SI24R1_TxPacket((uint8_t *)(&imu_data));
+  delay_us(50);
+
+  while (1) {
+    status = SI24R1_Read_Reg(STATUS);
+    if ((status & TX_DS) || (status & MAX_RT))
+      break;
+    if (tx_timeout++ > 10000) {
+      printf("TX timeout!\r\n");
+      // 超时后强制复位FIFO和状态
+      SI24R1_Write_Reg(FLUSH_TX, NOP);
+      SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
+      return 0; // 发送失败
+    }
+    delay_us(10); // 延长单次等待，减少CPU占用
+  }
+
+  SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
+  delay_us(20); // 等待寄存器写入生效
+
+  // 验证FIFO是否清空
+  uint8_t fifo_status = SI24R1_Read_Reg(FIFO_STATUS);
+  if (!(fifo_status & TX_EMPTY)) {
+    SI24R1_Write_Reg(FLUSH_TX, NOP); // 再次清理FIFO
+    delay_us(10);
+  }
+
+  // 打印发送结果
+  if (status & TX_DS) {
+    printf("Sent [%u] (ACK) | STATUS: 0x%X\r\n", packet_count++, status);
+  } else if (status & MAX_RT) {
+    printf("Sent [%u] (MAX RT) | STATUS: 0x%X\r\n", packet_count++, status);
+  } else {
+    printf("Sent [%u] (timeout) | STATUS: 0x%X\r\n", packet_count++, status);
+  }
+
+  // 切换到接收模式
+  SI24R1_RX_Mode();
+  // 发送完成后重新使能中断
+  NVIC_EnableIRQ(EXTI0_IRQn);
+  return 1; // 发送成功
 }
 
 // 初始化接收队列

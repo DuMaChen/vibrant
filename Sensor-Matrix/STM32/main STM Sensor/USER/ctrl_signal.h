@@ -8,24 +8,24 @@
 
 #define TARGET_BROADCAST 0xff // 广播地址
 
-#define COMM_FLAG_SYN 0x01      // 同步
-#define COMM_FLAG_ACK 0x02      // 确认
-#define COMM_FLAG_URG 0x04      // 紧急数据
-#define COMM_FLAG_RST 0x08      // 重置连接
-#define COMM_FLAG_FIN 0x10      // 结束连接
-#define COMM_FLAG_PSH 0x20      // 推送
-#define COMM_FLAG_TIMEOUT 0x40  // 超时
-#define COMM_FLAG_RESERVED 0x80 // 保留
+#define COMM_FLAG_SYN 0x01     // 同步
+#define COMM_FLAG_ACK 0x02     // 确认
+#define COMM_FLAG_URG 0x04     // 紧急数据
+#define COMM_FLAG_RST 0x08     // 重置连接
+#define COMM_FLAG_FIN 0x10     // 结束连接
+#define COMM_FLAG_PSH 0x20     // 推送
+#define COMM_FLAG_TIMEOUT 0x40 // 超时
+#define COMM_FLAG_ERROR 0x80   // 通信错误
 
 // 控制信号类型，按小端序优先级从高到低
 #define CTRL_SIGNAL_EMERGENCY_STOP 0x80 // 紧急停止
-#define CTRL_SIGNAL_RESET 0x40    // 复位
-#define CTRL_SIGNAL_STOP 0x20     // 停止录制
-#define CTRL_SIGNAL_PAUSE 0x10     // 暂停录制
-#define CTRL_SIGNAL_RESUME 0x08 // 恢复录制
-#define CTRL_SIGNAL_START 0x04  // 开始
-#define CTRL_SIGNAL_CALIBRATE 0x02  // 校准ICM陀螺仪，仅在PAUSE、STOP状态下有效
-#define CTRL_SIGNAL_SYNC 0x01       // 时间戳同步
+#define CTRL_SIGNAL_RESET 0x40          // 复位
+#define CTRL_SIGNAL_STOP 0x20           // 停止录制
+#define CTRL_SIGNAL_PAUSE 0x10          // 暂停录制
+#define CTRL_SIGNAL_RESUME 0x08         // 恢复录制
+#define CTRL_SIGNAL_START 0x04          // 开始
+#define CTRL_SIGNAL_CALIBRATE 0x02 // 校准ICM陀螺仪，仅在PAUSE、STOP状态下有效
+#define CTRL_SIGNAL_SYNC 0x01      // 时间戳同步
 
 #define RESERVED_SIZE 16
 
@@ -41,13 +41,14 @@ typedef struct __attribute__((packed)) {
   uint32_t sequence_num; // 序列号 (0-4294967295)
   uint32_t timestamp;    // 时间戳 (单位: 微秒)
   // 控制信号:
-  // 0x01: 复位
-  // 0x02: 紧急停止
+  // 0x80: 紧急停止
+  // 0x40: 复位
+  // 0x20: 停止录制
+  // 0x10: 暂停录制
+  // 0x08: 恢复录制
   // 0x04: 开始
-  // 0x08: 停止
-  // 0x10: 暂停
-  // 0x20: 继续
-  // 0x40-0xff: 保留
+  // 0x02: 校准ICM陀螺仪，仅在PAUSE、STOP状态下有效
+  // 0x01: 时间戳同步
   uint8_t control_signal;
   // 通信标志，仿照TCP:
   // 0x01: SYN同步
@@ -65,12 +66,14 @@ typedef struct __attribute__((packed)) {
   uint8_t reserved[RESERVED_SIZE]; // 预留字段，填充0
 } CtrlSignalTypedef;
 static uint32_t last_sequence_num = 0; // 上次发送的序列号
+static uint8_t last_target_id = 0;     // 上次发送的目标ID
 
 uint8_t calc_checksum(const CtrlSignalTypedef *signal);
-uint8_t validate_checksum(const uint8_t *data, uint16_t len);
+uint8_t time_sync(uint32_t host_timestamp_us);
 uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal,
                          const char *extra_info);
-uint8_t send_ack(uint32_t *last_seq_num);
+uint8_t send_ack(uint32_t *last_seq_num, uint8_t target_id, uint8_t comm_flag,
+                 uint8_t control_signal, const char *extra_info);
 uint8_t analyze_control_signal(const uint8_t *data, uint16_t len);
 
 #endif /* __CTRL_SIGNAL_H__ */

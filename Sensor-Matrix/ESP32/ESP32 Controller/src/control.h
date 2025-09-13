@@ -18,7 +18,7 @@
 #define COMM_FLAG_FIN     0x10  // 结束连接
 #define COMM_FLAG_PSH     0x20  // 推送
 #define COMM_FLAG_TIMEOUT 0x40  // 超时
-#define COMM_FLAG_RESERVED 0x80 // 保留
+#define COMM_FLAG_ERROR 0x80  // 错误
 
 // 控制信号类型，按小端序优先级从高到低
 #define CTRL_SIGNAL_EMERGENCY_STOP 0x80 // 紧急停止
@@ -44,14 +44,14 @@ typedef struct {
   uint32_t sequence_num; // 序列号 (0-4294967295)
   uint32_t timestamp; // 时间戳 (单位: 微秒)
   // 控制信号:
-  // 0x01: Start开始
-  // 0x02: Stop停止
-  // 0x04: Pause暂停
-  // 0x08: Resume继续
-  // 0x10: Reset复位
-  // 0x20: Emergency紧急停止
-  // 0x40: Reserved保留
-  // 0x80: Reserved保留
+  // 0x80: 紧急停止
+  // 0x40: 复位
+  // 0x20: 停止录制
+  // 0x10: 暂停录制
+  // 0x08: 恢复录制
+  // 0x04: 开始
+  // 0x02: 校准ICM陀螺仪，仅在PAUSE、STOP状态下有效
+  // 0x01: 时间戳同步
   uint8_t control_signal = 0x00;
   // 通信标志，仿照TCP:
   // 0x01: SYN同步
