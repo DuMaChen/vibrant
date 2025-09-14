@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'dart:async';
 import 'models/mpu9250_data.dart';
+import 'models/ctrl_signal.dart';
 
 class BluetoothWidget extends StatefulWidget {
   const BluetoothWidget({super.key});
@@ -36,6 +37,11 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   // 图表显示控制
   static const int maxDataPoints = 50; // 最多显示50个数据点
   Timer? _chartUpdateTimer;
+  
+  // 控制信号相关
+  int _sequenceNumber = 0;
+  bool _isRecording = false;
+  bool _isDeviceStarted = false;
   
   @override
   void initState() {
@@ -236,6 +242,77 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     } catch (e) {
       _showToast("发送失败，请检查连接");
     }
+  }
+  
+  // 发送控制信号
+  Future<void> _sendControlSignal(CtrlSignal signal, String description) async {
+    if (writeCharacteristic == null) {
+      _showToast("发送失败，请检查连接");
+      return;
+    }
+    
+    try {
+      // 转换为字节数组并发送
+      List<int> data = signal.toBytes();
+      await writeCharacteristic!.write(data);
+      
+      // 显示发送的数据
+      String hexString = data.map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase()).join(' ');
+      _appendToSendData('$description: $hexString');
+      _showToast("$description 发送成功");
+      
+      print('发送控制信号: $signal');
+      
+    } catch (e) {
+      _showToast("发送失败: $e");
+      print('发送控制信号失败: $e');
+    }
+  }
+  
+  // 启动设备 - 发送指令码：0x04 (CTRL_SIGNAL_START)
+  Future<void> _startDevice() async {
+    CtrlSignal signal = CtrlSignal.createStartDeviceSignal(++_sequenceNumber);
+    await _sendControlSignal(signal, "启动设备");
+    setState(() {
+      _isDeviceStarted = true;
+    });
+  }
+  
+  // 停止设备 - 发送指令码：0x80 (CTRL_SIGNAL_EMERGENCY_STOP)
+  Future<void> _stopDevice() async {
+    CtrlSignal signal = CtrlSignal.createStopDeviceSignal(++_sequenceNumber);
+    await _sendControlSignal(signal, "停止设备");
+    setState(() {
+      _isDeviceStarted = false;
+      _isRecording = false;
+    });
+  }
+  
+  // 开始录制 - 发送指令码：0x40 (CTRL_SIGNAL_RESET)
+  Future<void> _startRecording() async {
+    CtrlSignal signal = CtrlSignal.createStartRecordingSignal(++_sequenceNumber);
+    await _sendControlSignal(signal, "开始录制");
+    setState(() {
+      _isRecording = true;
+    });
+  }
+  
+  // 停止录制 - 发送指令码：0x20 (CTRL_SIGNAL_STOP)
+  Future<void> _stopRecording() async {
+    CtrlSignal signal = CtrlSignal.createStopRecordingSignal(++_sequenceNumber);
+    await _sendControlSignal(signal, "停止录制");
+    setState(() {
+      _isRecording = false;
+    });
+  }
+  
+  // 恢复录制 - 发送指令码：0x08 (CTRL_SIGNAL_RESUME)
+  Future<void> _resumeRecording() async {
+    CtrlSignal signal = CtrlSignal.createResumeRecordingSignal(++_sequenceNumber);
+    await _sendControlSignal(signal, "恢复录制");
+    setState(() {
+      _isRecording = true;
+    });
   }
   
   // 接收数据处理
@@ -556,7 +633,101 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     );
   }
 
-  // 构建图例
+  // 构建功能按钮组
+  Widget _buildControlButtons() {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey.withOpacity(0.3)),
+        borderRadius: BorderRadius.circular(8),
+        color: Colors.grey[50],
+      ),
+      child: Column(
+        children: [
+          // 第一行：启动设备和停止设备
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: !_isDeviceStarted ? _startDevice : null,
+                  icon: const Icon(Icons.power_settings_new, size: 18),
+                  label: const Text('启动设备'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _isDeviceStarted ? _stopDevice : null,
+                  icon: const Icon(Icons.stop, size: 18),
+                  label: const Text('停止设备'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // 第二行：录制控制按钮
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _isDeviceStarted && !_isRecording ? _startRecording : null,
+                  icon: const Icon(Icons.fiber_manual_record, size: 18),
+                  label: const Text('开始录制'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _isDeviceStarted && _isRecording ? _stopRecording : null,
+                  icon: const Icon(Icons.stop_circle, size: 18),
+                  label: const Text('停止录制'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.purple,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // 第三行：恢复录制按钮（全宽）
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _isDeviceStarted && !_isRecording ? _resumeRecording : null,
+              icon: const Icon(Icons.play_circle, size: 18),
+              label: const Text('恢复录制'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.blue,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  // 构建图例（暂时注释）
+  /*
   Widget _buildChartLegend() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -570,7 +741,10 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       ),
     );
   }
+  */
 
+  // 图例项构建方法（暂时注释）
+  /*
   Widget _buildLegendItem(String label, Color color, double? value) {
     return Column(
       children: [
@@ -601,6 +775,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       ],
     );
   }
+  */
 
   // 显示提示信息
   void _showToast(String message) {
@@ -838,7 +1013,34 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                     ),
                   ),
                   
-                  // 角度数据图表区域
+                  // 功能按钮组（设备连接后显示）
+                  if (isConnected) ...[
+                    const SizedBox(height: 16),
+                    const Divider(thickness: 1, indent: 16, endIndent: 16),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.control_camera, color: Colors.blue),
+                          const SizedBox(width: 8),
+                          const Text(
+                            '设备控制',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.blue,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _buildControlButtons(),
+                    const SizedBox(height: 20),
+                  ],
+                  
+                  // 角度数据图表区域（暂时注释）
+                  /*
                   if (isConnected) ...[
                     const SizedBox(height: 16),
                     const Divider(thickness: 1, indent: 16, endIndent: 16),
@@ -873,6 +1075,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                     ),
                     const SizedBox(height: 20),
                   ],
+                  */
                 ],
               ),
             ),
