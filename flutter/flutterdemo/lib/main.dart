@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'home_page.dart';
 import 'sports_page.dart';
+import 'device_page.dart';
 import 'profile_page.dart';
 
 void main() {
@@ -39,6 +40,7 @@ class _MyHomePageState extends State<MyHomePage> {
   final List<Widget> _pages = [
     const HomePage(),
     const SportsPage(),
+    const DevicePage(),
     const ProfilePage(),
   ];
 
@@ -69,6 +71,10 @@ class _MyHomePageState extends State<MyHomePage> {
           BottomNavigationBarItem(
             icon: Icon(Icons.directions_run),
             label: '运动',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.devices),
+            label: '设备',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.person),

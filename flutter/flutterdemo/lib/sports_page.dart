@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'bluetooth_widget.dart';
 
 class SportsPage extends StatefulWidget {
   const SportsPage({super.key});
@@ -10,15 +9,7 @@ class SportsPage extends StatefulWidget {
 
 class _SportsPageState extends State<SportsPage> {
   
-  // 显示蓝牙连接组件
-  void _showBluetoothWidget() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => const BluetoothWidget(),
-    );
-  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -31,26 +22,7 @@ class _SportsPageState extends State<SportsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 蓝牙功能按钮
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 20),
-              child: ElevatedButton.icon(
-                onPressed: _showBluetoothWidget,
-                icon: const Icon(Icons.bluetooth, color: Colors.white),
-                label: const Text(
-                  '蓝牙连接',
-                  style: TextStyle(color: Colors.white, fontSize: 16),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-              ),
-            ),
+
             
             // 1. 顶部板块：运动市场
             _buildSectionTitle('运动市场'),
