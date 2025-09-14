@@ -61,8 +61,7 @@ typedef struct __attribute__((packed)) {
   // 0x80: Reserved保留
   uint8_t comm_flag;
   uint8_t checksum; // 校验和: 前31字节累加和低8位
-  uint8_t
-      hdr_len; // 新增：首部长度（固定为4字节，兼容扩展）（1字节）→ 累计16字节
+  uint8_t alloc_id; // 用于分配ID
   uint8_t reserved[RESERVED_SIZE]; // 预留字段，填充0
 } CtrlSignalTypedef;
 static uint32_t last_sequence_num = 0; // 上次发送的序列号

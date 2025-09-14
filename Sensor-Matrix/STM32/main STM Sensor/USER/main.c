@@ -43,25 +43,16 @@ uint32_t received_count = 0;
 uint8_t device_active = 0;  // 0=待机, 1=活跃
 uint8_t data_recording = 0; // 0=暂停, 1=记录
 
+uint8_t allocated_device_id = 0x00;
+
 inv_imu_device_t icm45686_dev;
 
 float ypr[3]; // 姿态角数据
 IMU45686_DataTypedef imu_data;
 
-#define RX_QUEUE_SIZE 10 // 接收数据包队列大小
-
-// 接收数据包队列
-typedef struct {
-  uint8_t data[RX_QUEUE_SIZE][PAYLOAD_SIZE];
-  uint16_t head;
-  uint16_t tail;
-} rx_queue_t;
-
 rx_queue_t rx_queue;
 
 void rx_queue_init(rx_queue_t *q);
-uint8_t rx_queue_put(rx_queue_t *q, const uint8_t *data);
-uint8_t rx_queue_get(rx_queue_t *q, uint8_t *data);
 
 void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data);
 uint8_t send_imu_data(void);
@@ -112,6 +103,7 @@ int main(void) {
     while (rx_queue_get(&rx_queue, packet)) {
       // 解析控制信号
       analyze_control_signal(packet, PAYLOAD_SIZE);
+      SI24R1_Print_Status(SI24R1_Read_Reg(STATUS));
     }
 
     // 录制中：每1s发送一次数据包
@@ -221,6 +213,7 @@ uint8_t rx_queue_get(rx_queue_t *q, uint8_t *data) {
 void EXTI0_IRQHandler(void) {
   if (EXTI_GetITStatus(EXTI_Line0) != RESET) {
     // 读取Si24R1接收数据
+    // printf("Interrupt triggered! STATUS: 0x%X\r\n", SI24R1_Read_Reg(STATUS));
     uint8_t status = SI24R1_Read_Reg(STATUS);
 
     if (status & RX_DR) {

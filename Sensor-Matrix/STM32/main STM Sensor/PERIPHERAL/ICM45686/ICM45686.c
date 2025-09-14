@@ -109,8 +109,9 @@ uint8_t ICM45686_Init(int use_ln, int accel_en, int gyro_en) {
   // 检查WHOAMI
   rc = inv_imu_get_who_am_i(&icm45686_dev, &whoami);
   if (rc != 0 || whoami != ICM45686_WHO_AM_I) {
-    //printf("WHOAMI Error: Read: 0x%02x, Expected: 0x%02x\r\n", whoami, ICM45686_WHO_AM_I); 
-//		ICM45686_ERROR;
+    // printf("WHOAMI Error: Read: 0x%02x, Expected: 0x%02x\r\n", whoami,
+    // ICM45686_WHO_AM_I);
+    //		ICM45686_ERROR;
   }
 
   // 软复位
@@ -393,4 +394,31 @@ void ICM45686_GetYawPitchRoll(float *ypr) {
 // 获取原始数据缓存
 void ICM45686_GetRawCache(float *cache) {
   memcpy(cache, TTangles_gyro, 7 * sizeof(float));
+}
+
+// 进入深度关闭模式（紧急停止用）
+void ICM45686_EnterShutdown(void) {
+  // 关闭加速度计和陀螺仪
+  inv_imu_set_accel_mode(&icm45686_dev, PWR_MGMT0_ACCEL_MODE_OFF);
+  inv_imu_set_gyro_mode(&icm45686_dev, PWR_MGMT0_GYRO_MODE_OFF);
+}
+
+// 进入低功耗模式（停止信号用）
+void ICM45686_EnterLowPower(void) {
+  // 切换到低功耗模式（保留数据输出但降低采样率）
+  inv_imu_set_accel_mode(&icm45686_dev, PWR_MGMT0_ACCEL_MODE_LP);
+  inv_imu_set_gyro_mode(&icm45686_dev, PWR_MGMT0_GYRO_MODE_LP);
+  inv_imu_set_accel_frequency(&icm45686_dev,
+                              ACCEL_CONFIG0_ACCEL_ODR_50_HZ); // 降低采样率
+  inv_imu_set_gyro_frequency(&icm45686_dev, GYRO_CONFIG0_GYRO_ODR_50_HZ);
+}
+
+// 从低功耗恢复正常模式（唤醒用）
+void ICM45686_EnterNormalMode(void) {
+  // 恢复到初始化时的正常模式
+  inv_imu_set_accel_mode(&icm45686_dev, PWR_MGMT0_ACCEL_MODE_LN); // 低噪声模式
+  inv_imu_set_gyro_mode(&icm45686_dev, PWR_MGMT0_GYRO_MODE_LN);
+  inv_imu_set_accel_frequency(&icm45686_dev,
+                              ACCEL_CONFIG0_ACCEL_ODR_200_HZ); // 恢复采样率
+  inv_imu_set_gyro_frequency(&icm45686_dev, GYRO_CONFIG0_GYRO_ODR_200_HZ);
 }
