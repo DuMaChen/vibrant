@@ -42,6 +42,10 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   int _sequenceNumber = 0;
   bool _isRecording = false;
   bool _isDeviceStarted = false;
+  bool _isRecordingPaused = false; // 录制暂停状态
+  bool _canStartRecording = false; // 是否可以开始录制
+  bool _canStopRecording = false;  // 是否可以停止录制
+  bool _canResumeRecording = false; // 是否可以恢复录制
   
   @override
   void initState() {
@@ -269,12 +273,15 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     }
   }
   
-  // 启动设备 - 发送指令码：0x04 (CTRL_SIGNAL_START)
+  // 启动设备 - 发送指令码：0x40 (CTRL_SIGNAL_RESET)
   Future<void> _startDevice() async {
     CtrlSignal signal = CtrlSignal.createStartDeviceSignal(++_sequenceNumber);
     await _sendControlSignal(signal, "启动设备");
     setState(() {
       _isDeviceStarted = true;
+      _canStartRecording = true;  // 启动设备后，开始录制按钮启用
+      _canStopRecording = false;  // 停止录制按钮禁用
+      _canResumeRecording = false; // 恢复录制按钮禁用
     });
   }
   
@@ -285,15 +292,26 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     setState(() {
       _isDeviceStarted = false;
       _isRecording = false;
+      _isRecordingPaused = false;
+      _canStartRecording = false;
+      _canStopRecording = false;
+      _canResumeRecording = false;
     });
   }
   
-  // 开始录制 - 发送指令码：0x40 (CTRL_SIGNAL_RESET)
+  // 开始录制 - 发送指令码：0x04 (CTRL_SIGNAL_START)
   Future<void> _startRecording() async {
+    // 清空之前的录制数据
+    sessionData.clear();
+    
     CtrlSignal signal = CtrlSignal.createStartRecordingSignal(++_sequenceNumber);
     await _sendControlSignal(signal, "开始录制");
     setState(() {
       _isRecording = true;
+      _isRecordingPaused = false;
+      _canStartRecording = false; // 开始录制后，该按钮禁用
+      _canStopRecording = true;   // 停止录制按钮启用
+      _canResumeRecording = false; // 恢复录制按钮禁用
     });
   }
   
@@ -301,8 +319,29 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   Future<void> _stopRecording() async {
     CtrlSignal signal = CtrlSignal.createStopRecordingSignal(++_sequenceNumber);
     await _sendControlSignal(signal, "停止录制");
+    
+    // 保存录制的数据
+    await _saveRecordingData();
+    
     setState(() {
       _isRecording = false;
+      _isRecordingPaused = false;
+      _canStartRecording = true;  // 停止录制后，开始录制按钮启用
+      _canStopRecording = false;  // 停止录制按钮禁用
+      _canResumeRecording = false; // 恢复录制按钮禁用
+    });
+  }
+  
+  // 暂停录制 - 发送指令码：0x10 (CTRL_SIGNAL_PAUSE)
+  Future<void> _pauseRecording() async {
+    CtrlSignal signal = CtrlSignal.createPauseRecordingSignal(++_sequenceNumber);
+    await _sendControlSignal(signal, "暂停录制");
+    setState(() {
+      _isRecording = false;
+      _isRecordingPaused = true;
+      _canStartRecording = false; // 暂停后，开始录制按钮禁用
+      _canStopRecording = true;   // 停止录制按钮保持启用
+      _canResumeRecording = true; // 恢复录制按钮启用
     });
   }
   
@@ -312,6 +351,10 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     await _sendControlSignal(signal, "恢复录制");
     setState(() {
       _isRecording = true;
+      _isRecordingPaused = false;
+      _canStartRecording = false; // 恢复录制后，开始录制按钮禁用
+      _canStopRecording = true;   // 停止录制按钮保持启用
+      _canResumeRecording = false; // 恢复录制按钮禁用
     });
   }
   
@@ -328,9 +371,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         MPU9250Data? mpu9250Data = MPU9250Data.fromBytes(data);
         if (mpu9250Data != null) {
           _processMPU9250Data(mpu9250Data);
-          // 减少Toast频率，避免UI卡顿
-          if (sessionData.length % 10 == 0) {
-            _showToast("已接收${sessionData.length}条传感器数据");
+          // 减少Toast频率，避免UI卡顿，只在录制状态下显示录制数据计数
+          if (_isRecording && sessionData.length % 10 == 0) {
+            _showToast("已录制${sessionData.length}条运动数据");
           }
         } else {
           _showToast("数据解析失败");
@@ -383,18 +426,21 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         return;
       }
       
-      // 内存管理：限制会话数据大小
-      if (sessionData.length > 10000) {
-        // 保留最近的8000条数据
-        sessionData = sessionData.sublist(sessionData.length - 8000);
-        print('会话数据过多，已清理旧数据');
-      }
-      
       setState(() {
         latestMPU9250Data = data;
-        sessionData.add(data);
         
-        // 添加到图表数据点
+        // 只有在录制状态下才将数据添加到会话数据中
+        if (_isRecording) {
+          // 内存管理：限制会话数据大小
+          if (sessionData.length > 10000) {
+            // 保留最近的8000条数据
+            sessionData = sessionData.sublist(sessionData.length - 8000);
+            print('会话数据过多，已清理旧数据');
+          }
+          sessionData.add(data);
+        }
+        
+        // 添加到图表数据点（实时显示）
         angleDataPoints.add(AngleDataPoint.fromMPU9250Data(data));
         
         // 限制数据点数量，保持图表性能
@@ -439,6 +485,66 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     });
   }
   
+  // 保存录制数据
+  Future<void> _saveRecordingData() async {
+    if (sessionData.isEmpty) {
+      _showToast('没有录制数据需要保存');
+      return;
+    }
+    
+    try {
+      // 创建文件名：录制时间戳_设备ID_recording.csv
+      String timestamp = DateTime.now().millisecondsSinceEpoch.toString();
+      String deviceIdClean = currentDeviceId?.replaceAll(':', '').replaceAll('-', '') ?? 'unknown';
+      String fileName = '${timestamp}_${deviceIdClean}_recording.csv';
+      
+      // 获取应用文档目录
+      Directory appDocDir;
+      try {
+        // 尝试获取外部存储目录（下载文件夹）
+        appDocDir = await getApplicationDocumentsDirectory();
+      } catch (e) {
+        // 如果失败，使用应用私有目录
+        appDocDir = await getApplicationSupportDirectory();
+      }
+      
+      // 创建MPU9250数据子目录
+      Directory dataDir = Directory('${appDocDir.path}/mpu9250_recordings');
+      if (!await dataDir.exists()) {
+        await dataDir.create(recursive: true);
+      }
+      
+      File file = File('${dataDir.path}/$fileName');
+      
+      // 写入CSV格式数据
+      StringBuffer csvContent = StringBuffer();
+      csvContent.writeln('# MPU9250传感器录制数据文件');
+      csvContent.writeln('# 录制时间: ${DateTime.now().toIso8601String()}');
+      csvContent.writeln('# 设备ID: $currentDeviceId');
+      csvContent.writeln('# 录制数据点数量: ${sessionData.length}');
+      csvContent.writeln('# 数据格式: CSV');
+      csvContent.writeln(MPU9250Data.csvHeader());
+      
+      for (MPU9250Data data in sessionData) {
+        csvContent.writeln(data.toCsvString());
+      }
+      
+      await file.writeAsString(csvContent.toString());
+      print('录制数据已保存到: ${file.path}');
+      
+      // 显示保存成功的提示
+      if (mounted) {
+        _showToast('录制数据已保存: ${sessionData.length}条记录');
+      }
+      
+    } catch (e) {
+      print('保存录制数据失败: $e');
+      if (mounted) {
+        _showToast('录制数据保存失败: $e');
+      }
+    }
+  }
+
   // 保存会话数据
   Future<void> _saveSessionData() async {
     if (sessionData.isEmpty || connectionStartTime == null || currentDeviceId == null) {
@@ -645,6 +751,40 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       ),
       child: Column(
         children: [
+          // 录制状态指示器
+          if (_isRecording || _isRecordingPaused) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: _isRecording ? Colors.red.withOpacity(0.1) : Colors.amber.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: _isRecording ? Colors.red : Colors.amber,
+                  width: 1,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _isRecording ? Icons.fiber_manual_record : Icons.pause_circle,
+                    color: _isRecording ? Colors.red : Colors.amber,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    _isRecording ? '正在录制 (${sessionData.length}条数据)' : '录制已暂停 (${sessionData.length}条数据)',
+                    style: TextStyle(
+                      color: _isRecording ? Colors.red : Colors.amber[800],
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           // 第一行：启动设备和停止设备
           Row(
             children: [
@@ -681,11 +821,16 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
             children: [
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: _isDeviceStarted && !_isRecording ? _startRecording : null,
-                  icon: const Icon(Icons.fiber_manual_record, size: 18),
-                  label: const Text('开始录制'),
+                  onPressed: _canStartRecording && !_isRecording && !_isRecordingPaused 
+                      ? _startRecording 
+                      : (_isRecording ? _pauseRecording : null),
+                  icon: Icon(
+                    _isRecording ? Icons.pause : Icons.fiber_manual_record, 
+                    size: 18
+                  ),
+                  label: Text(_isRecording ? '暂停录制' : '开始录制'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orange,
+                    backgroundColor: _isRecording ? Colors.amber : Colors.orange,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
@@ -694,7 +839,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: _isDeviceStarted && _isRecording ? _stopRecording : null,
+                  onPressed: _canStopRecording ? _stopRecording : null,
                   icon: const Icon(Icons.stop_circle, size: 18),
                   label: const Text('停止录制'),
                   style: ElevatedButton.styleFrom(
@@ -711,7 +856,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: _isDeviceStarted && !_isRecording ? _resumeRecording : null,
+              onPressed: _canResumeRecording ? _resumeRecording : null,
               icon: const Icon(Icons.play_circle, size: 18),
               label: const Text('恢复录制'),
               style: ElevatedButton.styleFrom(
@@ -726,8 +871,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     );
   }
   
-  // 构建图例（暂时注释）
-  /*
+  // 构建图例
   Widget _buildChartLegend() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -741,10 +885,8 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       ),
     );
   }
-  */
 
-  // 图例项构建方法（暂时注释）
-  /*
+  // 图例项构建方法
   Widget _buildLegendItem(String label, Color color, double? value) {
     return Column(
       children: [
@@ -775,7 +917,6 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       ],
     );
   }
-  */
 
   // 显示提示信息
   void _showToast(String message) {
@@ -1039,8 +1180,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                     const SizedBox(height: 20),
                   ],
                   
-                  // 角度数据图表区域（暂时注释）
-                  /*
+                  // 角度数据图表区域
                   if (isConnected) ...[
                     const SizedBox(height: 16),
                     const Divider(thickness: 1, indent: 16, endIndent: 16),
@@ -1075,7 +1215,6 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                     ),
                     const SizedBox(height: 20),
                   ],
-                  */
                 ],
               ),
             ),
