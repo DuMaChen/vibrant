@@ -17,7 +17,18 @@
 // 此传感器ID
 #define SENSOR_ID 0x01
 
+#define RX_QUEUE_SIZE 10 // 接收数据包队列大小
+
+// 接收数据包队列
+typedef struct {
+  uint8_t data[RX_QUEUE_SIZE][PAYLOAD_SIZE];
+  uint16_t head;
+  uint16_t tail;
+} rx_queue_t;
+
 void EXTI0_IRQHandler(void);
+uint8_t rx_queue_put(rx_queue_t *q, const uint8_t *data);
+uint8_t rx_queue_get(rx_queue_t *q, uint8_t *data);
 uint8_t initialize(void);
 
 #endif

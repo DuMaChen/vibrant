@@ -32,6 +32,10 @@ static void IMU_AHRSupdate(float gx, float gy, float gz, float ax, float ay,
 void ICM45686_GetYawPitchRoll(float *ypr);
 void ICM45686_GetRawCache(float *cache);
 
+void ICM45686_EnterShutdown(void);
+void ICM45686_EnterLowPower(void);
+void ICM45686_EnterNormalMode(void);
+
 static int icm45686_write_regs(uint8_t reg, const uint8_t *buf, uint32_t len);
 static int icm45686_read_regs(uint8_t reg, uint8_t *buf, uint32_t len);
 

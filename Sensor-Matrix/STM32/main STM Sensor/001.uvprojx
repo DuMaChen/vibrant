@@ -341,7 +341,7 @@
               <MiscControls></MiscControls>
               <Define>USE_STDPERIPH_DRIVER,STM32F10X_MD,EMPL,MPU9250,MPL_LOG_NDEBUG=1</Define>
               <Undefine></Undefine>
-              <IncludePath>.\USER;.\Algorithm;.\PERIPHERAL\MPU9250;.\PERIPHERAL\Si24R1;.\CMSIS\Include;.\CMSIS\StdPeriph_Driver\inc;.\CMSIS\StdPeriph_Driver\templates;.\PERIPHERAL\ICM45686;.\PERIPHERAL\ICM45686\INV</IncludePath>
+              <IncludePath>.\USER;.\PERIPHERAL\MPU9250;.\PERIPHERAL\Si24R1;.\CMSIS\Include;.\CMSIS\StdPeriph_Driver\inc;.\CMSIS\StdPeriph_Driver\templates;.\PERIPHERAL\ICM45686;.\PERIPHERAL\ICM45686\INV;.\PERIPHERAL</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -784,6 +784,16 @@
               <FileName>icm45686_typedef.h</FileName>
               <FileType>5</FileType>
               <FilePath>.\PERIPHERAL\ICM45686\icm45686_typedef.h</FilePath>
+            </File>
+            <File>
+              <FileName>peripheral_ctrl.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\PERIPHERAL\peripheral_ctrl.c</FilePath>
+            </File>
+            <File>
+              <FileName>peripheral_ctrl.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\PERIPHERAL\peripheral_ctrl.h</FilePath>
             </File>
           </Files>
         </Group>
