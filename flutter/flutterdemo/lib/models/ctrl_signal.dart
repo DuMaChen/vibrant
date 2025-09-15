@@ -194,7 +194,7 @@ class CtrlSignal {
   }
   
   /// 创建启动设备控制信号
-  /// 发送指令码：0x04 (CTRL_SIGNAL_START)
+  /// 发送指令码：0x40 (CTRL_SIGNAL_RESET)
   static CtrlSignal createStartDeviceSignal(int sequenceNum) {
     return CtrlSignal(
       mainId: CtrlSignalConstants.mainControlId,
@@ -202,13 +202,13 @@ class CtrlSignal {
       versionType: CtrlSignalConstants.versionType,
       sequenceNum: sequenceNum,
       timestamp: DateTime.now().microsecondsSinceEpoch,
-      controlSignal: CtrlSignalConstants.ctrlSignalStart,
+      controlSignal: CtrlSignalConstants.ctrlSignalReset,
       commFlag: CtrlSignalConstants.commFlagSyn,
     );
   }
   
   /// 创建开始录制控制信号
-  /// 发送指令码：0x40 (CTRL_SIGNAL_RESET)
+  /// 发送指令码：0x04(CTRL_SIGNAL_START)
   static CtrlSignal createStartRecordingSignal(int sequenceNum) {
     return CtrlSignal(
       mainId: CtrlSignalConstants.mainControlId,
@@ -216,7 +216,7 @@ class CtrlSignal {
       versionType: CtrlSignalConstants.versionType,
       sequenceNum: sequenceNum,
       timestamp: DateTime.now().microsecondsSinceEpoch,
-      controlSignal: CtrlSignalConstants.ctrlSignalReset,
+      controlSignal: CtrlSignalConstants.ctrlSignalStart,
       commFlag: CtrlSignalConstants.commFlagPsh,
     );
   }
@@ -231,6 +231,20 @@ class CtrlSignal {
       sequenceNum: sequenceNum,
       timestamp: DateTime.now().microsecondsSinceEpoch,
       controlSignal: CtrlSignalConstants.ctrlSignalStop,
+      commFlag: CtrlSignalConstants.commFlagPsh,
+    );
+  }
+  
+  /// 创建暂停录制控制信号
+  /// 发送指令码：0x10 (CTRL_SIGNAL_PAUSE)
+  static CtrlSignal createPauseRecordingSignal(int sequenceNum) {
+    return CtrlSignal(
+      mainId: CtrlSignalConstants.mainControlId,
+      targetId: CtrlSignalConstants.sensorId,
+      versionType: CtrlSignalConstants.versionType,
+      sequenceNum: sequenceNum,
+      timestamp: DateTime.now().microsecondsSinceEpoch,
+      controlSignal: CtrlSignalConstants.ctrlSignalPause,
       commFlag: CtrlSignalConstants.commFlagPsh,
     );
   }
