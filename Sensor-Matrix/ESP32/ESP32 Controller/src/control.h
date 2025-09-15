@@ -102,6 +102,8 @@ uint8_t stop_recoring(void);
 uint8_t pause_recording(void);
 uint8_t resume_recording(void);
 uint8_t analyze_ble_ctrl(uint8_t *ack_data);
+uint8_t send_ble_ack(uint8_t target_id, uint8_t comm_flag, uint8_t ctrl_signal,
+                      uint32_t sequence_num, uint32_t timestamp);
 uint8_t analyze_ack_from_sensor(uint8_t *ack_data);
 uint8_t listening_ack_from_sensor(uint8_t expected_seq_num,
                                   uint8_t expected_comm_flag = 0x00,

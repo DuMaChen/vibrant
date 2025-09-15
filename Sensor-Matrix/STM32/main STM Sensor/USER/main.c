@@ -103,13 +103,23 @@ int main(void) {
     while (rx_queue_get(&rx_queue, packet)) {
       // 解析控制信号
       analyze_control_signal(packet, PAYLOAD_SIZE);
-      SI24R1_Print_Status(SI24R1_Read_Reg(STATUS));
+
+      printf("Received Ctrl: ");
+      uint8_t *ctrl_signal_ptr = (uint8_t *)packet;
+      for (int i = 0; i < PAYLOAD_SIZE; i++) {
+        printf("%02X ", ctrl_signal_ptr[i]);
+      }
     }
 
     // 录制中：每1s发送一次数据包
     if (device_active && data_recording &&
         last_timestamp - last_tx_time > 10000) {
       // 发送IMU数据包
+      printf("IMU pkg To be sent: ");
+      uint8_t *ctrl_signal_ptr = (uint8_t *)&imu_data;
+      for (int i = 0; i < PAYLOAD_SIZE; i++) {
+        printf("%02X ", ctrl_signal_ptr[i]);
+      }
       send_imu_data();
       last_tx_time = last_timestamp;
     }
@@ -119,13 +129,12 @@ int main(void) {
   }
 }
 
-uint8_t initialize(void)
-{
+uint8_t initialize(void) {
   if (ICM45686_Init(1, 1, 1) != ICM45686_OK) {
     printf("ICM45686 initialization failed. Check wiring!\r\n");
-		return -1;
+    return -1;
   }
-	return 1;
+  return 1;
 }
 
 uint8_t send_imu_data(void) {

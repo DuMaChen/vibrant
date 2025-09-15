@@ -155,8 +155,8 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
 
   // 2. 版本号验证（高8位必须匹配）
   if ((ctrl_signal.version_type & 0xFF00) != (VERSION_TYPE & 0xFF00)) {
-    // printf("Version mismatch: received 0x%X, expected 0x%X\r\n",
-    // ctrl_signal.version_type, VERSION_TYPE); return 0;
+    printf("Version mismatch: received 0x%X, expected 0x%X\r\n",
+    ctrl_signal.version_type, VERSION_TYPE); return 0;
   }
 
   // 4. 目标ID验证
@@ -192,7 +192,7 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
     return 0;
   }
 
-  last_sequence_num = ctrl_signal.sequence_num + 1; // 更新序列号
+  last_sequence_num = ctrl_signal.sequence_num; // 更新序列号
   last_target_id = ctrl_signal.main_id;
 
   // 优先级1：紧急停止信号（最高优先级）: RST + EMERGENCY_STOP
@@ -204,7 +204,7 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
     device_active = 0;
     data_recording = 0;
     emergency_stop(); // 调用紧急停止
-    send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK, 0x00,
+    send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK, CTRL_SIGNAL_EMERGENCY_STOP,
              "Emergency stop confirmed");
     return 1;
   }
@@ -218,8 +218,8 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
     data_recording = 0;
     // 执行硬件复位（Si24R1、ICM45686）
     peripheral_reset();
-    send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK | COMM_FLAG_RST,
-             0x00, "Reset confirmed");
+    send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK,
+             CTRL_SIGNAL_RESET, "Reset confirmed");
 
     return 1;
   }
@@ -231,7 +231,7 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
       printf("Stop recording signal received (seq: %u)\r\n",
              ctrl_signal.sequence_num);
       data_recording = 0;
-      device_active = 1; // 停止录制但保持设备活跃
+      device_active = 0; // 停止录制
       // 置ICM45686为低功耗模式
       ICM45686_EnterLowPower();
       send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK,
@@ -241,38 +241,45 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
     // 3.2 暂停录制 CTRL_SIGNAL_PAUSE
     else if (ctrl_signal.control_signal & CTRL_SIGNAL_PAUSE) {
       printf("Pause signal received (seq: %u)\r\n", ctrl_signal.sequence_num);
-      device_active = 1;
+			device_active = 1;
       data_recording = 0;
+		  delay_ms(20);
+
       // 不需要置低功耗模式
       send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK,
                CTRL_SIGNAL_PAUSE, "Pause confirmed");
+
       return 1;
     }
     // 3.3 恢复录制 CTRL_SIGNAL_RESUME
     else if (ctrl_signal.control_signal & CTRL_SIGNAL_RESUME) {
       printf("Resume signal received (seq: %u)\r\n", ctrl_signal.sequence_num);
-      device_active = 1;
-      data_recording = 1;
       send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK,
                CTRL_SIGNAL_RESUME, "Resume confirmed");
+			delay_ms(20);
+			device_active = 1;
+      data_recording = 1;
       return 1;
     }
     // 3.4 开始录制 CTRL_SIGNAL_START
     else if (ctrl_signal.control_signal & CTRL_SIGNAL_START) {
       printf("Start recording signal received (seq: %u)\r\n",
              ctrl_signal.sequence_num);
-      ICM45686_EnterNormalMode(); // 切换到正常模式
-      data_recording = 1;
+      if (device_active == 0) {
+        ICM45686_EnterNormalMode(); // 切换到正常模式
+      }
+
       send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK,
                CTRL_SIGNAL_START, "Start recording confirmed");
+			delay_ms(20);
+			device_active = 1;
+      data_recording = 1;
       return 1;
     }
     // 3.5 其他PSH信号（数据请求）
     else {
       printf("Data request received (seq: %u)\r\n", ctrl_signal.sequence_num);
       if (device_active) {
-        last_sequence_num = ctrl_signal.sequence_num;
-        last_target_id = ctrl_signal.main_id;
         send_ack(&last_sequence_num, last_target_id,
                  COMM_FLAG_ACK | COMM_FLAG_URG, 0x00,
                  "Data request acknowledged");
@@ -289,7 +296,6 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
   if (ctrl_signal.comm_flag & COMM_FLAG_SYN) {
     printf("SYN signal received (seq: %u)\r\n", ctrl_signal.sequence_num);
 
-
     time_sync(ctrl_signal.timestamp); // 同步时间戳
     send_ack(&last_sequence_num + 1, last_target_id,
              COMM_FLAG_ACK | COMM_FLAG_SYN, CTRL_SIGNAL_START,
@@ -298,14 +304,12 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
     // 等待来自ESP32的第三次握手（带ID分配）
     uint16_t timeout = 0;
     uint8_t packet[PAYLOAD_SIZE];
-    uint8_t handshake_completed = 0;
     while (rx_queue_get(&rx_queue, packet)) {
       if (timeout >= 0xFF)
         break;
       uint8_t result = analyze_control_signal(packet, PAYLOAD_SIZE);
       // 已获得ID则退出等待
       if (allocated_device_id != 0 && result) {
-        handshake_completed = 1;
         break;
       }
       delay_us(100);
@@ -320,22 +324,21 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
       allocated_device_id = 0; // 清除未成功的ID分配
       return 0;
     }
-    if (handshake_completed == 1) {
-      printf("ESP32 handshake received, connection established\r\n");
-      device_active = 1; // 标记设备为活跃
-      initialize();      // 初始化IMU传感器
-      return 1;
-    }
-    return 0;
+    return 1;
   }
 
   // 优先级5：ACK确认信号，三次握手的一部分
   if (ctrl_signal.comm_flag & COMM_FLAG_ACK) {
     if (ctrl_signal.control_signal & CTRL_SIGNAL_START) {
-      // 接收到开始信号，接受主机分配给的ID，开始通信
+      // ACK+ START 接收到开始信号，接受主机分配给的ID，开始通信
       printf("ID assignment received (seq: %d, ID: %u)\r\n",
              ctrl_signal.sequence_num, ctrl_signal.alloc_id);
       allocated_device_id = ctrl_signal.alloc_id;
+      send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK, 0x00,
+               "ID accepted, connection confirmed");
+			printf("ESP32 handshake received, connection established\r\n");
+      device_active = 1; // 标记设备为活跃
+      initialize();      // 初始化IMU传感器
       return 1;
     }
     // printf("ACK received for sequence: %u\r\n", ctrl_signal.sequence_num);
@@ -355,8 +358,6 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
     if (data_recording == 0) {
       printf("Calibration signal received (seq: %u)\r\n",
              ctrl_signal.sequence_num);
-      last_sequence_num = ctrl_signal.sequence_num;
-      last_target_id = ctrl_signal.main_id;
       send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK,
                CTRL_SIGNAL_CALIBRATE, "Calibration started");
       // TODO: 执行ICM陀螺仪校准
@@ -373,8 +374,7 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
   if (ctrl_signal.control_signal & CTRL_SIGNAL_SYNC) {
     printf("Timestamp sync signal received (seq: %u)\r\n",
            ctrl_signal.sequence_num);
-    last_sequence_num = ctrl_signal.sequence_num;
-    last_target_id = ctrl_signal.main_id;
+
     // 同步时间戳（同SYN处理逻辑）
     time_sync(ctrl_signal.timestamp);
     send_ack(&last_sequence_num, last_target_id, COMM_FLAG_ACK,
