@@ -26,7 +26,7 @@ typedef struct {
   uint16_t tail;
 } rx_queue_t;
 
-static uint32_t current_seq = 0;
+
 
 void EXTI0_IRQHandler(void);
 uint8_t rx_queue_put(rx_queue_t *q, const uint8_t *data);

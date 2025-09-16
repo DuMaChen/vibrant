@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:onnxruntime/onnxruntime.dart';
+
 import 'home_page.dart';
 import 'sports_page.dart';
 import 'device_page.dart';
 import 'profile_page.dart';
+import 'my_sports_record_page.dart';
+
 
 void main() {
+  OrtEnv.instance.init(); // 初始化ONNX Runtime环境
   runApp(const MyApp());
 }
 
@@ -42,6 +47,7 @@ class _MyHomePageState extends State<MyHomePage> {
     const SportsPage(),
     const DevicePage(),
     const ProfilePage(),
+    const MySportsRecordPage(),
   ];
 
   // 处理底部导航栏点击事件

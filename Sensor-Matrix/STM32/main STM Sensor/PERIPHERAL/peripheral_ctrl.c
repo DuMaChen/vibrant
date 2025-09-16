@@ -32,13 +32,13 @@ void peripheral_reset(void) {
 // 紧急停止：立即关闭所有外设
 void emergency_stop(void) {
   // 1. Si24R1强制掉电（最高优先级关闭）
-  SI24R1_EnterPowerDown();
+  // SI24R1_EnterPowerDown();
 
   // 2. ICM45686进入深度关闭模式
   ICM45686_EnterShutdown();
 
   // 3. 禁用SPI外设时钟，进一步降低功耗
-  RCC_APB2PeriphClockCmd(RCC_APB2Periph_SPI1, DISABLE);
+  // RCC_APB2PeriphClockCmd(RCC_APB2Periph_SPI1, DISABLE);
   RCC_APB1PeriphClockCmd(RCC_APB1Periph_SPI2, DISABLE);
 
   printf("Emergency stop: all peripherals closed\r\n");
@@ -58,7 +58,7 @@ void peripheral_enter_lowpower(void) {
 // 唤醒：从低功耗模式恢复正常工作
 void peripheral_wakeup(void) {
   // 1. 重新使能SPI时钟
-  RCC_APB2PeriphClockCmd(RCC_APB2Periph_SPI1, ENABLE);
+  //RCC_APB2PeriphClockCmd(RCC_APB2Periph_SPI1, ENABLE);
   RCC_APB1PeriphClockCmd(RCC_APB1Periph_SPI2, ENABLE);
 
   // 2. ICM45686从低功耗切换到正常模式

@@ -205,6 +205,9 @@ void loop() {
         // 清除接收标志并跳过处理
         // SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
       }
+      else {
+          is_data_packet = true;
+      }
     }
 
     if (is_control_packet) {
@@ -240,7 +243,7 @@ void loop() {
         //   USBSerial.print(" ");
         // }
       } else {
-        USBSerial.println("No valid sensor data (raw/angle), skipping update");
+        USBSerial.println("Not valid sensor data");
         // 清除接收标志并跳过处理
         // SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
       }
@@ -275,6 +278,7 @@ void loop() {
         } else {
           USBSerial.println("\nBLE not connected, synced data not sent");
         }
+        current_seq++;
       } else {
 
         // 要求未同步设备重新发送数据包

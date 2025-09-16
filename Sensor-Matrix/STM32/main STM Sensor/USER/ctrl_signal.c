@@ -22,6 +22,7 @@ extern rx_queue_t rx_queue;
 volatile CtrlSignalTypedef send_ctrl_packet;
 volatile uint32_t main_timestamp;
 volatile uint8_t handshaking = 0;
+volatile uint8_t emergency_stopped = 0;
 
 // 校验和计算函数
 uint8_t calc_checksum(const CtrlSignalTypedef *signal) {
@@ -193,7 +194,7 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
     return 0;
   }
 
-  current_seq = ctrl_signal.sequence_num++; // 更新序列号
+  current_seq = ctrl_signal.sequence_num + 1; // 更新序列号
   last_target_id = ctrl_signal.main_id;
 
   // 优先级1：紧急停止信号（最高优先级）: RST + EMERGENCY_STOP
@@ -204,6 +205,7 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
     // 强制重置设备状态
     device_active = 0;
     data_recording = 0;
+		emergency_stopped = 1;
     emergency_stop(); // 调用紧急停止
 		delay_ms(100);
 		data_recording = 0;
@@ -224,6 +226,11 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
 
     data_recording = 0;
     // 执行硬件复位（Si24R1、ICM45686）
+		if(emergency_stopped)
+		{
+			peripheral_wakeup();
+			delay_ms(30);
+		}
     peripheral_reset();
 		// 无论当前状态，强制复位
 	  delay_ms(20);

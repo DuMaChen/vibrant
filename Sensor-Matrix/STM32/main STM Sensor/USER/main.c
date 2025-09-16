@@ -43,6 +43,7 @@ uint32_t received_count = 0;
 
 uint8_t device_active = 0;  // 0=待机, 1=活跃
 uint8_t data_recording = 0; // 0=暂停, 1=记录
+volatile uint32_t current_seq = 0;
 
 uint8_t allocated_device_id = 0x00;
 
@@ -99,6 +100,19 @@ int main(void) {
     if (device_active && data_recording) {
       IMU_DataPkt_Fill(&imu_data);
     }
+		
+		// 录制中：每1s发送一次数据包
+    if (device_active && data_recording &&
+        last_timestamp - last_tx_time > 10000) {
+			printf("IMU pkg To be sent: ");
+      uint8_t *ctrl_signal_ptr = (uint8_t *)&imu_data;
+      for (int i = 0; i < PAYLOAD_SIZE; i++) {
+        printf("%02X ", ctrl_signal_ptr[i]);
+      }
+      send_imu_data();
+      last_tx_time = last_timestamp;
+    }
+
 
     static uint8_t packet[PAYLOAD_SIZE];
     while (rx_queue_get(&rx_queue, packet)) {
@@ -112,18 +126,6 @@ int main(void) {
       }
     }
 
-    // 录制中：每1s发送一次数据包
-    if (device_active && data_recording &&
-        last_timestamp - last_tx_time > 10000) {
-      // 发送IMU数据包
-      printf("IMU pkg To be sent: ");
-      uint8_t *ctrl_signal_ptr = (uint8_t *)&imu_data;
-      for (int i = 0; i < PAYLOAD_SIZE; i++) {
-        printf("%02X ", ctrl_signal_ptr[i]);
-      }
-      send_imu_data();
-      last_tx_time = last_timestamp;
-    }
 
     // CPU空闲，降低功耗
     delay_ms(10);

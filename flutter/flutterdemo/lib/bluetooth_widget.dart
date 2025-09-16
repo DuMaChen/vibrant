@@ -551,11 +551,6 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   
   // 检查是否为ACK控制信号包
   bool _isAckControlPacket(List<int> data) {
-    // 检查数据包头是否为"FE FE"
-    if (data.length < 4 || data[0] != 0xFE || data[1] != 0xFE) {
-      return false;
-    }
-    
     // 检查version_type字段（第3-4字节）是否为0x0100
     if (data.length >= 4) {
       int versionType = (data[3] << 8) | data[2]; // 小端序
@@ -577,10 +572,23 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     if (data.length != 32) {
       return false;
     }
-    
-    // 检查包头是否为有效的传感器ID（01/02/03等）
-    int sensorId = data[0];
-    return sensorId >= 0x01 && sensorId <= 0x0F;
+    // 获取data_flag字段 (根据C结构体定义，位于第3个字节，索引为2)
+    // 结构体定义：pkt_seq(2字节) -> data_flag(1字节) -> sensor_id(1字节)
+    int dataFlag = data[2];
+
+    // 检查高4位是否为全1 (0xF0)
+    int highNibble = dataFlag & CtrlSignalConstants.highNibbleMask;
+    if (highNibble != CtrlSignalConstants.highNibbleMask) {
+      return false;
+    }
+
+    // 检查传感器ID是否有效 (1-15)
+    int sensorId = data[3]; // 根据结构体定义，sensor_id位于第4个字节，索引为3
+    if (sensorId < 0x01 || sensorId > 0xFD) {
+      return false;
+    }
+
+    return true;
   }
   
   // 校验和验证

@@ -63,6 +63,8 @@ class CtrlSignal {
     this.hdrLen = 0,
     List<int>? reserved,
   }) : reserved = reserved ?? List.filled(CtrlSignalConstants.reservedSize, 0);
+
+
   
   /// 计算校验和
   /// 参考文档 ctrl_signal.c 中的 calc_checksum 函数
@@ -321,4 +323,15 @@ class CtrlSignalConstants {
   
   // 接收方ID（主控设备）
   static const int sensorId = 0xfe;
+
+  // 定义数据标志位常量（与C宏定义对应）
+  static const int icmRawDataValid = 0xF1;         // 原始数据有效 (二进制: 11110001)
+  static const int icmYawpitchrowValid = 0xF2;     // 角度数据有效 (二进制: 11110010)
+  static const int icmTimeValid = 0xF4;             // 时间戳有效 (二进制: 11110100)
+  static const int icmDataReserved = 0xF8;          // 保留标志 (二进制: 11111000)
+
+// 高4位掩码 (二进制: 11110000)
+  static const int highNibbleMask = 0xF0;
+// 低4位掩码 (二进制: 00001111)
+  static const int lowNibbleMask = 0x0F;
 }
