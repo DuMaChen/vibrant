@@ -39,6 +39,7 @@ dependencies:
   flutter_blue_plus: ^1.32.12  # 添加蓝牙连接库依赖
   permission_handler: ^11.3.1  # 添加权限处理库依赖
   path_provider: ^2.1.1  # 添加文件路径获取库依赖
+  onnxruntime: ^1.4.1 # onnxAI库
 
 dev_dependencies:
   flutter_test:

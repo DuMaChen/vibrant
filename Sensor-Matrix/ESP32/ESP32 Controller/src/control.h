@@ -32,6 +32,11 @@
 
 #define RESERVED_SIZE 16
 
+#define ICM_RAW_DATA_VALID 0xF1 // 原始数据有效数据标志
+#define ICM_YAWPITCHROLL_VALID 0xF2 // 解算后角度数据有效数据标志
+#define ICM_TIME_VALID 0xF4 // 时间戳有效数据标志
+#define ICM_DATA_RESERVED 0xF8 // 保留标志
+
 // 控制信号数据结构（32字节）
 typedef struct {
   // 上位机ID (0-255)
@@ -90,17 +95,31 @@ typedef struct {
 
 } IMU45686_DataTypedef;
 
+// 控制信号队列配置
+#define CTRL_QUEUE_SIZE 16  // 队列最大容量
+typedef struct {
+  CtrlSignalTypedef buffer[CTRL_QUEUE_SIZE];
+  volatile uint8_t head;   // 队头索引
+  volatile uint8_t tail;   // 队尾索引
+  volatile uint8_t count;  // 当前元素数量
+} CtrlQueue;
+
+void ctrl_queue_init(CtrlQueue *queue);
+bool ctrl_queue_enqueue(CtrlQueue *queue, const CtrlSignalTypedef *signal);
+bool ctrl_queue_dequeue(CtrlQueue *queue, CtrlSignalTypedef *signal);
+
 uint8_t calc_checksum(const CtrlSignalTypedef *signal);
 
 uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal,
                          const char *extra_info);
-
 uint8_t boot_sensors(void);
 uint8_t reset_sensors(void);
 uint8_t start_recoring(void);
 uint8_t stop_recoring(void);
 uint8_t pause_recording(void);
 uint8_t resume_recording(void);
+uint8_t calibrate_icm(void);
+uint8_t emergency_stop(void);
 uint8_t analyze_ble_ctrl(uint8_t *ack_data);
 uint8_t send_ble_ack(uint8_t target_id, uint8_t comm_flag, uint8_t ctrl_signal,
                       uint32_t sequence_num, uint32_t timestamp);

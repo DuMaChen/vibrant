@@ -64,7 +64,6 @@ typedef struct __attribute__((packed)) {
   uint8_t alloc_id; // 用于分配ID
   uint8_t reserved[RESERVED_SIZE]; // 预留字段，填充0
 } CtrlSignalTypedef;
-static uint32_t last_sequence_num = 0; // 上次发送的序列号
 static uint8_t last_target_id = 0;     // 上次发送的目标ID
 
 uint8_t calc_checksum(const CtrlSignalTypedef *signal);

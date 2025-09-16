@@ -40,6 +40,7 @@ uint8_t rx_buffer[PAYLOAD_SIZE];
 uint32_t last_tx_time = 0;
 uint32_t packet_count = 0;
 uint32_t received_count = 0;
+
 uint8_t device_active = 0;  // 0=待机, 1=活跃
 uint8_t data_recording = 0; // 0=暂停, 1=记录
 
@@ -102,9 +103,9 @@ int main(void) {
     static uint8_t packet[PAYLOAD_SIZE];
     while (rx_queue_get(&rx_queue, packet)) {
       // 解析控制信号
-      analyze_control_signal(packet, PAYLOAD_SIZE);
 
-      printf("Received Ctrl: ");
+			analyze_control_signal(packet, PAYLOAD_SIZE);
+			printf("Received Ctrl: ");
       uint8_t *ctrl_signal_ptr = (uint8_t *)packet;
       for (int i = 0; i < PAYLOAD_SIZE; i++) {
         printf("%02X ", ctrl_signal_ptr[i]);
@@ -140,6 +141,7 @@ uint8_t initialize(void) {
 uint8_t send_imu_data(void) {
   uint8_t status;
   uint32_t tx_timeout = 0;
+	imu_data.pkt_seq = current_seq++;
 
   // 发送前禁用中断，避免SPI冲突
   NVIC_DisableIRQ(EXTI0_IRQn);
@@ -248,25 +250,39 @@ void EXTI0_IRQHandler(void) {
 }
 
 void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data) {
-  // 读取 ICM45686 数据（已转换为物理量）
-  float accel[3], gyro[3]; // 存储加速度计 (g) 和陀螺仪 (dps) 数据
-  float temp_deg;
-  ICM45686_GetRawData(accel, gyro, &temp_deg);
-  // 解算姿态角（使用 ICM45686 自带的姿态解算函数）
-  float ypr[3]; // yaw/pitch/roll 存储数组
-  ICM45686_GetYawPitchRoll(ypr);
+    // 1. 初始化data_flag：高4位固定为0xF0（结构标识），低3位初始为0
+    imu_data->data_flag = 0xF0;
 
-  // 填充发送数据结构体
-  imu_data->timestamp = nowtime;
-  imu_data->accel[0] = accel[0];
-  imu_data->accel[1] = accel[1];
-  imu_data->accel[2] = accel[2];
-  imu_data->gyro[0] = (int16_t)(gyro[0] * 1000.0f);
-  imu_data->gyro[1] = (int16_t)(gyro[1] * 1000.0f);
-  imu_data->gyro[2] = (int16_t)(gyro[2] * 1000.0f);
-  imu_data->yaw = ypr[0];   // 偏航角
-  imu_data->pitch = ypr[1]; // 俯仰角
-  imu_data->roll = ypr[2];  // 横滚角
-  imu_data->sensor_id = SENSOR_ID;
-  imu_data->pkt_seq = packet_count;
+    // 2. 读取传感器原始数据并判断有效性
+    float accel[3], gyro[3];
+    float temp_deg;
+    int raw_data_unavailable = ICM45686_GetRawData(accel, gyro, &temp_deg);
+    if (!raw_data_unavailable) {
+        // 填充原始数据
+        imu_data->accel[0] = accel[0];
+        imu_data->accel[1] = accel[1];
+        imu_data->accel[2] = accel[2];
+        imu_data->gyro[0] = (int16_t)(gyro[0] * 1000.0f);
+        imu_data->gyro[1] = (int16_t)(gyro[1] * 1000.0f);
+        imu_data->gyro[2] = (int16_t)(gyro[2] * 1000.0f);
+        // 设置原始数据有效标志（低3位bit0）
+        imu_data->data_flag |= 0x01; // 对应ICM_RAW_DATA_VALID（0xF1）
+			    // 3. 解算姿态角并判断有效性
+				float ypr[3];
+				// 假设ICM45686_GetYawPitchRoll返回1表示成功，0表示失败
+				ICM45686_GetYawPitchRoll(ypr);
+			        // 填充角度数据
+        imu_data->yaw = ypr[0];
+        imu_data->pitch = ypr[1];
+        imu_data->roll = ypr[2];
+        // 设置角度数据有效标志（低3位bit1）
+        imu_data->data_flag |= 0x02; // 对应ICM_YAWPITCHROLL_VALID（0xF2）
+    }
+
+    // 4. 填充时间戳并设置有效性（默认时间戳有效）
+    imu_data->timestamp = nowtime;
+    imu_data->data_flag |= 0x04; // 设置时间戳有效标志（低3位bit2，对应ICM_TIME_VALID（0xF4）
+
+    // 5. 填充传感器ID
+    imu_data->sensor_id = SENSOR_ID;
 }

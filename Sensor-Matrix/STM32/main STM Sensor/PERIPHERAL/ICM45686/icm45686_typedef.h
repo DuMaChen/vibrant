@@ -4,6 +4,11 @@
 #include "stdint.h"
 #include "stm32f10x.h"
 
+#define ICM_RAW_DATA_VALID 0xF1 // 原始数据有效数据标志
+#define ICM_YAWPITCHROLL_VALID 0xF2 // 解算后角度数据有效数据标志
+#define ICM_TIME_VALID 0xF4 // 时间戳有效数据标志
+#define ICM_DATA_RESERVED 0xF8 // 保留标志
+
 
 // -------------------------- 六轴数据结构（总大小：32字节）--------------------------
 typedef struct {
