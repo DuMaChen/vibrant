@@ -5,8 +5,16 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'dart:async';
+import 'dart:convert';
 import 'models/mpu9250_data.dart';
 import 'models/ctrl_signal.dart';
+
+// 数据包类型枚举
+enum PacketType {
+  ackControl,    // ACK控制信号包
+  sensorData,    // 传感器数据包
+  unknown        // 未知类型
+}
 
 class BluetoothWidget extends StatefulWidget {
   const BluetoothWidget({super.key});
@@ -31,6 +39,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   List<AngleDataPoint> angleDataPoints = [];
   MPU9250Data? latestMPU9250Data;
   List<MPU9250Data> sessionData = [];
+  Map<int, List<MPU9250Data>> sensorDataMap = {}; // 按传感器ID分组存储数据
   DateTime? connectionStartTime;
   String? currentDeviceId;
   
@@ -366,24 +375,57 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       String hexString = data.map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase()).join(' ');
       _appendToReceiveData(hexString);
       
-      // 尝试解析MPU9250数据
-      if (data.length == 32) {
-        MPU9250Data? mpu9250Data = MPU9250Data.fromBytes(data);
-        if (mpu9250Data != null) {
-          _processMPU9250Data(mpu9250Data);
-          // 减少Toast频率，避免UI卡顿，只在录制状态下显示录制数据计数
-          if (_isRecording && sessionData.length % 10 == 0) {
-            _showToast("已录制${sessionData.length}条运动数据");
+      // 识别数据包类型
+      PacketType packetType = _identifyPacketType(data);
+      
+      switch (packetType) {
+        case PacketType.ackControl:
+          _handleAckControlPacket(data);
+          break;
+          
+        case PacketType.sensorData:
+          // 仅在录制状态时处理传感器数据包
+          if (_isRecording) {
+            _handleSensorDataPacket(data);
+          } else {
+            _showToast("收到传感器数据包，但未在录制状态 (${data.length}字节)");
           }
-        } else {
-          _showToast("数据解析失败");
-        }
-      } else {
-        _showToast("收到数据 $hexString (${data.length}字节)");
+          break;
+          
+        case PacketType.unknown:
+        default:
+          _showToast("收到未知数据包 $hexString (${data.length}字节)");
+          break;
       }
     } catch (e) {
       print('数据接收处理错误: $e');
       _showToast("数据处理出错: $e");
+    }
+  }
+  
+  // 处理ACK控制信号包
+  void _handleAckControlPacket(List<int> data) {
+    String hexString = data.map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase()).join(' ');
+    _showToast("收到ACK控制信号: $hexString");
+    print('ACK控制信号包: $hexString');
+  }
+  
+  // 处理传感器数据包
+  void _handleSensorDataPacket(List<int> data) {
+    if (data.length == 32) {
+      MPU9250Data? mpu9250Data = MPU9250Data.fromBytes(data);
+      if (mpu9250Data != null) {
+        _processMPU9250DataBySensor(mpu9250Data);
+        // 减少Toast频率，避免UI卡顿，只在录制状态下显示录制数据计数
+        if (sessionData.length % 10 == 0) {
+          _showToast("已录制${sessionData.length}条运动数据");
+        }
+      } else {
+        _showToast("传感器数据解析失败");
+      }
+    } else {
+      String hexString = data.map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase()).join(' ');
+      _showToast("传感器数据包长度异常: $hexString (${data.length}字节)");
     }
   }
   
@@ -417,8 +459,8 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     });
   }
   
-  // 处理MPU9250数据
-  void _processMPU9250Data(MPU9250Data data) {
+  // 按传感器ID处理MPU9250数据
+  void _processMPU9250DataBySensor(MPU9250Data data) {
     try {
       // 数据有效性检查
       if (!_isValidAngleData(data)) {
@@ -438,6 +480,21 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
             print('会话数据过多，已清理旧数据');
           }
           sessionData.add(data);
+          
+          // 按传感器ID分组存储数据
+          int sensorId = data.sensorId;
+          if (!sensorDataMap.containsKey(sensorId)) {
+            sensorDataMap[sensorId] = [];
+          }
+          sensorDataMap[sensorId]!.add(data);
+          
+          // 限制每个传感器的数据量
+          if (sensorDataMap[sensorId]!.length > 5000) {
+            sensorDataMap[sensorId] = sensorDataMap[sensorId]!.sublist(
+              sensorDataMap[sensorId]!.length - 4000
+            );
+            print('传感器$sensorId数据过多，已清理旧数据');
+          }
         }
         
         // 添加到图表数据点（实时显示）
@@ -473,6 +530,78 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     return true;
   }
   
+  // 识别数据包类型
+  PacketType _identifyPacketType(List<int> data) {
+    if (data.length < 4) {
+      return PacketType.unknown;
+    }
+    
+    // 检查ACK控制信号包
+    if (_isAckControlPacket(data)) {
+      return PacketType.ackControl;
+    }
+    
+    // 检查传感器数据包
+    if (_isSensorDataPacket(data)) {
+      return PacketType.sensorData;
+    }
+    
+    return PacketType.unknown;
+  }
+  
+  // 检查是否为ACK控制信号包
+  bool _isAckControlPacket(List<int> data) {
+    // 检查数据包头是否为"FE FE"
+    if (data.length < 4 || data[0] != 0xFE || data[1] != 0xFE) {
+      return false;
+    }
+    
+    // 检查version_type字段（第3-4字节）是否为0x0100
+    if (data.length >= 4) {
+      int versionType = (data[3] << 8) | data[2]; // 小端序
+      if (versionType != 0x0100) {
+        return false;
+      }
+    }
+    
+    // 校验和验证（如果数据包足够长）
+    if (data.length >= 8) {
+      return _verifyChecksum(data);
+    }
+    
+    return true;
+  }
+  
+  // 检查是否为传感器数据包
+  bool _isSensorDataPacket(List<int> data) {
+    if (data.length != 32) {
+      return false;
+    }
+    
+    // 检查包头是否为有效的传感器ID（01/02/03等）
+    int sensorId = data[0];
+    return sensorId >= 0x01 && sensorId <= 0x0F;
+  }
+  
+  // 校验和验证
+  bool _verifyChecksum(List<int> data) {
+    if (data.length < 8) {
+      return false;
+    }
+    
+    // 计算前6字节的校验和
+    int calculatedChecksum = 0;
+    for (int i = 0; i < 6; i++) {
+      calculatedChecksum += data[i];
+    }
+    calculatedChecksum = calculatedChecksum & 0xFFFF; // 取低16位
+    
+    // 获取数据包中的校验和（第7-8字节，小端序）
+    int packetChecksum = (data[7] << 8) | data[6];
+    
+    return calculatedChecksum == packetChecksum;
+  }
+  
   // 节流图表更新，避免过于频繁的重绘
   void _throttleChartUpdate() {
     _chartUpdateTimer?.cancel();
@@ -485,56 +614,51 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     });
   }
   
-  // 保存录制数据
+  // 保存录制数据（支持多种格式）
   Future<void> _saveRecordingData() async {
-    if (sessionData.isEmpty) {
+    if (sensorDataMap.isEmpty) {
       _showToast('没有录制数据需要保存');
       return;
     }
     
     try {
-      // 创建文件名：录制时间戳_设备ID_recording.csv
+      // 创建基础文件名
       String timestamp = DateTime.now().millisecondsSinceEpoch.toString();
       String deviceIdClean = currentDeviceId?.replaceAll(':', '').replaceAll('-', '') ?? 'unknown';
-      String fileName = '${timestamp}_${deviceIdClean}_recording.csv';
+      String baseFileName = '${timestamp}_${deviceIdClean}_multisensor_recording';
       
       // 获取应用文档目录
       Directory appDocDir;
       try {
-        // 尝试获取外部存储目录（下载文件夹）
         appDocDir = await getApplicationDocumentsDirectory();
       } catch (e) {
-        // 如果失败，使用应用私有目录
         appDocDir = await getApplicationSupportDirectory();
       }
       
-      // 创建MPU9250数据子目录
-      Directory dataDir = Directory('${appDocDir.path}/mpu9250_recordings');
+      // 创建多传感器数据子目录
+      Directory dataDir = Directory('${appDocDir.path}/multisensor_recordings');
       if (!await dataDir.exists()) {
         await dataDir.create(recursive: true);
       }
       
-      File file = File('${dataDir.path}/$fileName');
+      // 计算总数据量
+      int totalDataPoints = 0;
+      sensorDataMap.forEach((sensorId, dataList) {
+        totalDataPoints += dataList.length;
+      });
       
-      // 写入CSV格式数据
-      StringBuffer csvContent = StringBuffer();
-      csvContent.writeln('# MPU9250传感器录制数据文件');
-      csvContent.writeln('# 录制时间: ${DateTime.now().toIso8601String()}');
-      csvContent.writeln('# 设备ID: $currentDeviceId');
-      csvContent.writeln('# 录制数据点数量: ${sessionData.length}');
-      csvContent.writeln('# 数据格式: CSV');
-      csvContent.writeln(MPU9250Data.csvHeader());
+      // 保存CSV格式
+      await _saveAsCSV(dataDir, baseFileName, totalDataPoints);
       
-      for (MPU9250Data data in sessionData) {
-        csvContent.writeln(data.toCsvString());
-      }
+      // 保存JSON格式
+      await _saveAsJSON(dataDir, baseFileName, totalDataPoints);
       
-      await file.writeAsString(csvContent.toString());
-      print('录制数据已保存到: ${file.path}');
+      // 保存纯文本格式
+      await _saveAsText(dataDir, baseFileName, totalDataPoints);
       
       // 显示保存成功的提示
       if (mounted) {
-        _showToast('录制数据已保存: ${sessionData.length}条记录');
+        _showToast('多传感器数据已保存: $totalDataPoints条记录 (CSV/JSON/TXT)');
       }
       
     } catch (e) {
@@ -543,6 +667,120 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         _showToast('录制数据保存失败: $e');
       }
     }
+  }
+  
+  // 保存为CSV格式
+  Future<void> _saveAsCSV(Directory dataDir, String baseFileName, int totalDataPoints) async {
+    File csvFile = File('${dataDir.path}/$baseFileName.csv');
+    StringBuffer csvContent = StringBuffer();
+    
+    // CSV文件头信息
+    csvContent.writeln('# 多传感器MPU9250录制数据文件 (CSV格式)');
+    csvContent.writeln('# 录制时间: ${DateTime.now().toIso8601String()}');
+    csvContent.writeln('# 设备ID: $currentDeviceId');
+    csvContent.writeln('# 传感器数量: ${sensorDataMap.length}');
+    csvContent.writeln('# 总数据点数量: $totalDataPoints');
+    csvContent.writeln('# 数据格式: 传感器ID,包序号,数据标志,传感器ID,陀螺仪X,陀螺仪Y,陀螺仪Z,加速度X,加速度Y,加速度Z,俯仰角,横滚角,偏航角,时间戳,接收时间');
+    csvContent.writeln('SensorID,${MPU9250Data.csvHeader()}');
+    
+    // 按传感器ID排序并写入数据
+    List<int> sortedSensorIds = sensorDataMap.keys.toList()..sort();
+    for (int sensorId in sortedSensorIds) {
+      List<MPU9250Data> dataList = sensorDataMap[sensorId]!;
+      for (MPU9250Data data in dataList) {
+        csvContent.writeln('$sensorId,${data.toCsvString()}');
+      }
+    }
+    
+    await csvFile.writeAsString(csvContent.toString());
+    print('CSV数据已保存到: ${csvFile.path}');
+  }
+  
+  // 保存为JSON格式
+  Future<void> _saveAsJSON(Directory dataDir, String baseFileName, int totalDataPoints) async {
+    File jsonFile = File('${dataDir.path}/$baseFileName.json');
+    
+    Map<String, dynamic> jsonData = {
+      'metadata': {
+        'recordingTime': DateTime.now().toIso8601String(),
+        'deviceId': currentDeviceId,
+        'sensorCount': sensorDataMap.length,
+        'totalDataPoints': totalDataPoints,
+        'format': 'JSON',
+        'description': '多传感器MPU9250录制数据文件'
+      },
+      'sensors': {}
+    };
+    
+    // 按传感器ID组织数据
+    sensorDataMap.forEach((sensorId, dataList) {
+      List<Map<String, dynamic>> sensorDataJson = [];
+      for (MPU9250Data data in dataList) {
+        sensorDataJson.add({
+          'timestamp': data.receivedTime.toIso8601String(),
+          'accelerometer': {
+            'x': data.accelRaw[0],
+            'y': data.accelRaw[1],
+            'z': data.accelRaw[2]
+          },
+          'gyroscope': {
+            'x': data.gyroRaw[0],
+            'y': data.gyroRaw[1],
+            'z': data.gyroRaw[2]
+          },
+          'angles': {
+            'pitch': data.anglePitch,
+            'roll': data.angleRoll,
+            'yaw': data.angleYaw
+          }
+        });
+      }
+      
+      jsonData['sensors']['sensor_${sensorId.toString().padLeft(2, '0')}'] = {
+        'sensorId': sensorId,
+        'dataCount': dataList.length,
+        'data': sensorDataJson
+      };
+    });
+    
+    String jsonString = const JsonEncoder.withIndent('  ').convert(jsonData);
+    await jsonFile.writeAsString(jsonString);
+    print('JSON数据已保存到: ${jsonFile.path}');
+  }
+  
+  // 保存为纯文本格式
+  Future<void> _saveAsText(Directory dataDir, String baseFileName, int totalDataPoints) async {
+    File txtFile = File('${dataDir.path}/$baseFileName.txt');
+    StringBuffer txtContent = StringBuffer();
+    
+    // 文本文件头信息
+    txtContent.writeln('=== 多传感器MPU9250录制数据文件 (纯文本格式) ===');
+    txtContent.writeln('录制时间: ${DateTime.now().toIso8601String()}');
+    txtContent.writeln('设备ID: $currentDeviceId');
+    txtContent.writeln('传感器数量: ${sensorDataMap.length}');
+    txtContent.writeln('总数据点数量: $totalDataPoints');
+    txtContent.writeln('');
+    
+    // 按传感器ID排序并写入数据
+    List<int> sortedSensorIds = sensorDataMap.keys.toList()..sort();
+    for (int sensorId in sortedSensorIds) {
+      List<MPU9250Data> dataList = sensorDataMap[sensorId]!;
+      txtContent.writeln('--- 传感器 ${sensorId.toString().padLeft(2, '0')} (${dataList.length}条数据) ---');
+      
+      for (int i = 0; i < dataList.length; i++) {
+        MPU9250Data data = dataList[i];
+        txtContent.writeln('数据点 ${(i + 1).toString().padLeft(4, '0')}:');
+        txtContent.writeln('  时间戳: ${data.receivedTime.toIso8601String()}');
+        txtContent.writeln('  加速度计: X=${data.accelRaw[0]}, Y=${data.accelRaw[1]}, Z=${data.accelRaw[2]}');
+        txtContent.writeln('  陀螺仪:   X=${data.gyroRaw[0]}, Y=${data.gyroRaw[1]}, Z=${data.gyroRaw[2]}');
+        txtContent.writeln('  姿态角:   俯仰=${data.anglePitch.toStringAsFixed(1)}°, 横滚=${data.angleRoll.toStringAsFixed(1)}°, 偏航=${data.angleYaw.toStringAsFixed(1)}°');
+        txtContent.writeln('');
+      }
+      txtContent.writeln('');
+    }
+    
+    await txtFile.writeAsString(txtContent.toString());
+    print('TXT数据已保存到: ${txtFile.path}');
   }
 
   // 保存会话数据
@@ -604,9 +842,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     }
   }
 
-  // 构建角度数据图表
-  Widget _buildAngleChart() {
-    if (angleDataPoints.isEmpty) {
+  // 构建多传感器图表
+  Widget _buildMultiSensorCharts() {
+    if (sensorDataMap.isEmpty) {
       return Container(
         height: 200,
         child: const Center(
@@ -618,125 +856,214 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       );
     }
 
-    // 准备图表数据
+    List<Widget> charts = [];
+    
+    // 为每个传感器创建图表
+    sensorDataMap.forEach((sensorId, dataList) {
+      if (dataList.isNotEmpty) {
+        charts.add(_buildSensorChart(sensorId, dataList));
+        charts.add(const SizedBox(height: 16));
+      }
+    });
+    
+    if (charts.isEmpty) {
+      return Container(
+        height: 200,
+        child: const Center(
+          child: Text(
+            '等待传感器数据...',
+            style: TextStyle(fontSize: 16, color: Colors.grey),
+          ),
+        ),
+      );
+    }
+    
+    return Column(children: charts);
+  }
+  
+  // 构建单个传感器的图表
+  Widget _buildSensorChart(int sensorId, List<MPU9250Data> dataList) {
+    // 准备图表数据，只显示最近的数据点
+    List<MPU9250Data> recentData = dataList.length > maxDataPoints 
+        ? dataList.sublist(dataList.length - maxDataPoints) 
+        : dataList;
+    
     List<FlSpot> pitchSpots = [];
     List<FlSpot> rollSpots = [];
     List<FlSpot> yawSpots = [];
 
-    for (int i = 0; i < angleDataPoints.length; i++) {
+    for (int i = 0; i < recentData.length; i++) {
       double x = i.toDouble();
-      pitchSpots.add(FlSpot(x, angleDataPoints[i].pitch));
-      rollSpots.add(FlSpot(x, angleDataPoints[i].roll));
-      yawSpots.add(FlSpot(x, angleDataPoints[i].yaw));
+      pitchSpots.add(FlSpot(x, recentData[i].anglePitch));
+      rollSpots.add(FlSpot(x, recentData[i].angleRoll));
+      yawSpots.add(FlSpot(x, recentData[i].angleYaw));
     }
+    
+    // 获取传感器颜色
+    Color sensorColor = _getSensorColor(sensorId);
 
     return Container(
-      height: 200,
+      margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.all(16),
-      child: LineChart(
-        LineChartData(
-          gridData: FlGridData(
-            show: true,
-            drawVerticalLine: true,
-            horizontalInterval: 30,
-            verticalInterval: 10,
-            getDrawingHorizontalLine: (value) {
-              return FlLine(
-                color: Colors.grey.withOpacity(0.3),
-                strokeWidth: 1,
-              );
-            },
-            getDrawingVerticalLine: (value) {
-              return FlLine(
-                color: Colors.grey.withOpacity(0.3),
-                strokeWidth: 1,
-              );
-            },
+      decoration: BoxDecoration(
+        border: Border.all(color: sensorColor.withOpacity(0.3)),
+        borderRadius: BorderRadius.circular(8),
+        color: sensorColor.withOpacity(0.05),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 传感器标题
+          Row(
+            children: [
+              Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: sensorColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '传感器 ${sensorId.toString().padLeft(2, '0')} (${dataList.length}条数据)',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: sensorColor,
+                ),
+              ),
+            ],
           ),
-          titlesData: FlTitlesData(
-            show: true,
-            rightTitles: AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-            topTitles: AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 30,
-                interval: 10,
-                getTitlesWidget: (double value, TitleMeta meta) {
-                  return SideTitleWidget(
-                    axisSide: meta.axisSide,
-                    child: Text(
-                      value.toInt().toString(),
-                      style: const TextStyle(fontSize: 10),
+          const SizedBox(height: 12),
+          // 图表
+          SizedBox(
+            height: 180,
+            child: LineChart(
+              LineChartData(
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: true,
+                  horizontalInterval: 30,
+                  verticalInterval: 10,
+                  getDrawingHorizontalLine: (value) {
+                    return FlLine(
+                      color: Colors.grey.withOpacity(0.3),
+                      strokeWidth: 1,
+                    );
+                  },
+                  getDrawingVerticalLine: (value) {
+                    return FlLine(
+                      color: Colors.grey.withOpacity(0.3),
+                      strokeWidth: 1,
+                    );
+                  },
+                ),
+                titlesData: FlTitlesData(
+                  show: true,
+                  rightTitles: AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  topTitles: AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 30,
+                      interval: 10,
+                      getTitlesWidget: (double value, TitleMeta meta) {
+                        return SideTitleWidget(
+                          axisSide: meta.axisSide,
+                          child: Text(
+                            value.toInt().toString(),
+                            style: const TextStyle(fontSize: 10),
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      interval: 30,
+                      reservedSize: 40,
+                      getTitlesWidget: (double value, TitleMeta meta) {
+                        return SideTitleWidget(
+                          axisSide: meta.axisSide,
+                          child: Text(
+                            '${value.toInt()}°',
+                            style: const TextStyle(fontSize: 10),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                borderData: FlBorderData(
+                  show: true,
+                  border: Border.all(color: Colors.grey.withOpacity(0.3)),
+                ),
+                minX: 0,
+                maxX: (recentData.length - 1).toDouble(),
+                minY: -180,
+                maxY: 180,
+                lineBarsData: [
+                  // 俯仰角线条
+                  LineChartBarData(
+                    spots: pitchSpots,
+                    isCurved: true,
+                    color: Colors.red,
+                    barWidth: 2,
+                    isStrokeCapRound: true,
+                    dotData: FlDotData(show: false),
+                    belowBarData: BarAreaData(show: false),
+                  ),
+                  // 横滚角线条
+                  LineChartBarData(
+                    spots: rollSpots,
+                    isCurved: true,
+                    color: Colors.green,
+                    barWidth: 2,
+                    isStrokeCapRound: true,
+                    dotData: FlDotData(show: false),
+                    belowBarData: BarAreaData(show: false),
+                  ),
+                  // 偏航角线条
+                  LineChartBarData(
+                    spots: yawSpots,
+                    isCurved: true,
+                    color: Colors.blue,
+                    barWidth: 2,
+                    isStrokeCapRound: true,
+                    dotData: FlDotData(show: false),
+                    belowBarData: BarAreaData(show: false),
+                  ),
+                ],
               ),
             ),
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                interval: 30,
-                reservedSize: 40,
-                getTitlesWidget: (double value, TitleMeta meta) {
-                  return SideTitleWidget(
-                    axisSide: meta.axisSide,
-                    child: Text(
-                      '${value.toInt()}°',
-                      style: const TextStyle(fontSize: 10),
-                    ),
-                  );
-                },
-              ),
-            ),
           ),
-          borderData: FlBorderData(
-            show: true,
-            border: Border.all(color: Colors.grey.withOpacity(0.3)),
-          ),
-          minX: 0,
-          maxX: (angleDataPoints.length - 1).toDouble(),
-          minY: -180,
-          maxY: 180,
-          lineBarsData: [
-            // 俯仰角线条
-            LineChartBarData(
-              spots: pitchSpots,
-              isCurved: true,
-              color: Colors.red,
-              barWidth: 2,
-              isStrokeCapRound: true,
-              dotData: FlDotData(show: false),
-              belowBarData: BarAreaData(show: false),
-            ),
-            // 横滚角线条
-            LineChartBarData(
-              spots: rollSpots,
-              isCurved: true,
-              color: Colors.green,
-              barWidth: 2,
-              isStrokeCapRound: true,
-              dotData: FlDotData(show: false),
-              belowBarData: BarAreaData(show: false),
-            ),
-            // 偏航角线条
-            LineChartBarData(
-              spots: yawSpots,
-              isCurved: true,
-              color: Colors.blue,
-              barWidth: 2,
-              isStrokeCapRound: true,
-              dotData: FlDotData(show: false),
-              belowBarData: BarAreaData(show: false),
-            ),
-          ],
-        ),
+          const SizedBox(height: 8),
+          // 传感器图例
+          _buildSensorLegend(sensorId, dataList.isNotEmpty ? dataList.last : null),
+        ],
       ),
     );
+  }
+  
+  // 获取传感器颜色
+  Color _getSensorColor(int sensorId) {
+    List<Color> colors = [
+      Colors.purple,
+      Colors.orange,
+      Colors.teal,
+      Colors.pink,
+      Colors.indigo,
+      Colors.brown,
+      Colors.cyan,
+      Colors.lime,
+    ];
+    return colors[(sensorId - 1) % colors.length];
   }
 
   // 构建功能按钮组
@@ -871,23 +1198,87 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     );
   }
   
+  // 构建传感器图例
+  Widget _buildSensorLegend(int sensorId, MPU9250Data? latestData) {
+    if (latestData == null) {
+      return const SizedBox.shrink();
+    }
+    
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceAround,
+      children: [
+        _buildLegendItem('俯仰角', '${latestData.anglePitch.toStringAsFixed(1)}°', Colors.red),
+        _buildLegendItem('横滚角', '${latestData.angleRoll.toStringAsFixed(1)}°', Colors.green),
+        _buildLegendItem('偏航角', '${latestData.angleYaw.toStringAsFixed(1)}°', Colors.blue),
+      ],
+    );
+  }
+  
   // 构建图例
   Widget _buildChartLegend() {
+    if (sensorDataMap.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    List<Widget> legendItems = [];
+    int totalDataPoints = 0;
+    
+    sensorDataMap.forEach((sensorId, dataList) {
+      totalDataPoints += dataList.length;
+      if (dataList.isNotEmpty) {
+        Color sensorColor = _getSensorColor(sensorId);
+        legendItems.add(
+          Container(
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: sensorColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '传感器 ${sensorId.toString().padLeft(2, '0')}: ${dataList.length}条数据',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: sensorColor,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+    });
+    
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildLegendItem('俯仰角', Colors.red, latestMPU9250Data?.anglePitch),
-          _buildLegendItem('横滚角', Colors.green, latestMPU9250Data?.angleRoll),
-          _buildLegendItem('偏航角', Colors.blue, latestMPU9250Data?.angleYaw),
+          const Text(
+            '多传感器数据概览',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          ...legendItems,
+          const SizedBox(height: 8),
+          Text(
+            '总数据点数量: $totalDataPoints',
+            style: const TextStyle(fontSize: 12, color: Colors.grey),
+          ),
         ],
       ),
     );
   }
 
   // 图例项构建方法
-  Widget _buildLegendItem(String label, Color color, double? value) {
+  Widget _buildLegendItem(String label, String value, Color color) {
     return Column(
       children: [
         Row(
@@ -907,7 +1298,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         ),
         const SizedBox(height: 2),
         Text(
-          value != null ? '${value.toStringAsFixed(1)}°' : '--',
+          value,
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,
@@ -1203,16 +1594,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                       ),
                     ),
                     _buildChartLegend(),
-                    Container(
-                      height: 300,
-                      margin: const EdgeInsets.symmetric(horizontal: 16),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey.withOpacity(0.3)),
-                        borderRadius: BorderRadius.circular(8),
-                        color: Colors.grey[50],
-                      ),
-                      child: _buildAngleChart(),
-                    ),
+                    _buildMultiSensorCharts(),
                     const SizedBox(height: 20),
                   ],
                 ],
