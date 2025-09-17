@@ -27,7 +27,7 @@
 #define CTRL_SIGNAL_CALIBRATE 0x02 // 校准ICM陀螺仪，仅在PAUSE、STOP状态下有效
 #define CTRL_SIGNAL_SYNC 0x01      // 时间戳同步
 
-#define RESERVED_SIZE 16
+#define RESERVED_SIZE 11
 
 // 控制信号数据结构（32字节）
 typedef struct __attribute__((packed)) {
@@ -62,6 +62,7 @@ typedef struct __attribute__((packed)) {
   uint8_t comm_flag;
   uint8_t checksum; // 校验和: 前31字节累加和低8位
   uint8_t alloc_id; // 用于分配ID
+	uint8_t unicast_addr[5];       // 协商的单播接收地址(5字节，如{0x34,0x43,0x10,0x10,0x00})
   uint8_t reserved[RESERVED_SIZE]; // 预留字段，填充0
 } CtrlSignalTypedef;
 static uint8_t last_target_id = 0;     // 上次发送的目标ID

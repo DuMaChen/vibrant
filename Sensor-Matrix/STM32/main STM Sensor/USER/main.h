@@ -14,9 +14,6 @@
 #define PAYLOAD_SIZE 32
 #define CHANNEL 40
 
-// 此传感器ID
-#define SENSOR_ID 0x01
-
 #define RX_QUEUE_SIZE 15 // 接收数据包队列大小
 
 // 接收数据包队列

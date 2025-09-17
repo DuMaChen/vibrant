@@ -79,8 +79,8 @@ u64 AbsDiffS32(s32 x, s32 y)
 }
 
 int find_device_index(uint8_t device_id);
-void update_device_data(uint8_t device_id, uint32_t seq, uint8_t* data);
-bool check_all_devices_synced(uint32_t target_seq);
+void update_device_data(uint8_t device_id, uint16_t seq, uint8_t* data);
+bool check_all_devices_synced(uint16_t target_seq);
 void add_device(uint8_t device_id);
 
 #endif

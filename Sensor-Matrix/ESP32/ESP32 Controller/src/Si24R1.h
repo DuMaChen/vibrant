@@ -58,7 +58,7 @@
 #define PAYLOAD_SIZE    32   // 最大数据包长度
 #define CHANNEL         40
 const uint8_t RX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x01}; // 接收地址
-const uint8_t TX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x01}; // 发送地址
+const uint8_t TX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x00}; // 发送地址
 
 // SPI设置 (使用ESP32-S3的VSPI)
 SPIClass hspi(HSPI);

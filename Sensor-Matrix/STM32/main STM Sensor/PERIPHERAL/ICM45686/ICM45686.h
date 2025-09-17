@@ -13,8 +13,8 @@
 
 // 传感器ID和转换系数
 #define ICM45686_WHO_AM_I 0x68
-#define ACCEL_SCALE 0.000598f // 假设满量程±16g，转换系数=16*2/65536
-#define GYRO_SCALE 0.001065f  // 假设满量程±2000dps，转换系数=2000*2/65536
+#define ACCEL_SCALE 0.000488f // 假设满量程±16g，转换系数=16*2/65536
+#define GYRO_SCALE 0.0610f  // 假设满量程±2000dps，转换系数=2000*2/65536
 
 #define ICM45686_OK 0
 #define ICM45686_ERROR -1

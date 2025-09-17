@@ -300,9 +300,9 @@ static void IMU_AHRSupdate(float gx, float gy, float gz, float ax, float ay,
   now = nowtime;
   if (now < lastUpdate) {
     halfT =
-        (float)(now + (0xFFFF - lastUpdate)) / 20000000.0f; // 假设定时器16位
+        (float)(now + (0xFFFF - lastUpdate)) / 100000000.0f; // 假设定时器16位
   } else {
-    halfT = (float)(now - lastUpdate) / 20000000.0f;
+    halfT = (float)(now - lastUpdate) / 100000000.0f;
   }
   lastUpdate = now;
 

@@ -15,7 +15,10 @@
 #include "misc.h"
 #include "stm32f10x_exti.h"
 
-const uint8_t RX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x01}; // ????
+#include <stdlib.h>
+#include <string.h>
+
+const uint8_t RX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x00}; // ????
 const uint8_t TX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x01}; // ????
 
 // 读取寄存器
@@ -168,6 +171,31 @@ void SI24R1_RX_Mode(void) {
   GPIO_SetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
 }
 
+void SI24R1_EnableDualAddressListening(uint8_t *unicast_addr, const uint8_t *broadcast_addr) {
+  GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN); // 进入配置模式
+
+  // 使能P0（单播）和P1（广播）接收通道
+  SI24R1_Write_Reg(W_REGISTER | EN_RXADDR, 0x03); // 0b00000011
+
+  // 配置P0为单播地址
+  SI24R1_Write_Buf(W_REGISTER | RX_ADDR_P0, unicast_addr, 5);
+  // 配置P1为广播地址
+  SI24R1_Write_Buf(W_REGISTER | RX_ADDR_P1, (uint8_t*)broadcast_addr, 5);
+
+  // 设置两个通道的数据长度（与 payload 一致）
+  SI24R1_Write_Reg(W_REGISTER | RX_PW_P0, PAYLOAD_SIZE);
+  SI24R1_Write_Reg(W_REGISTER | RX_PW_P1, PAYLOAD_SIZE);
+
+  // 清除中断标志和FIFO
+  SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR | TX_DS | MAX_RT);
+  GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  SPIx_ReadWriteByte(FLUSH_RX);
+  GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+
+  delay_us(250);
+  GPIO_SetBits(SI24R1_CE_PORT, SI24R1_CE_PIN); // 进入接收模式
+}
+
 // 发送模式
 void SI24R1_TX_Mode(void) {
   GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
@@ -308,4 +336,15 @@ void SI24R1_TxPacketNonBlock(uint8_t *txbuf) {
   GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
   // 不等待ACK，直接切回接收模式（后续由中断处理可能的重发）
   SI24R1_RX_Mode();
+}
+
+void SI24R1_GenerateUnicastAddr(uint8_t *addr) {
+  if (addr == NULL) return;
+
+  // 生成随机地址（0x01-0xFE，避免全0或与广播地址冲突）
+  do {
+    for (uint8_t i = 0; i < 5; i++) {
+      addr[i] = (uint8_t)(rand() % 0xFE + 1);
+    }
+  } while (memcmp(addr, RX_ADDRESS, 5) == 0); // 确保与广播地址不同
 }

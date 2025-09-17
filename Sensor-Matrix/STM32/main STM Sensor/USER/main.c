@@ -27,6 +27,8 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdlib.h>
+#include <time.h>
 
 #include "inv_imu.h"
 #include "inv_imu_driver.h"
@@ -44,6 +46,9 @@ uint32_t received_count = 0;
 uint8_t device_active = 0;  // 0=待机, 1=活跃
 uint8_t data_recording = 0; // 0=暂停, 1=记录
 volatile uint32_t current_seq = 0;
+
+uint8_t local_unicast_addr[5] = {0x00, 0x00, 0x00, 0x00, 0x00}; // 本机单播地址
+
 
 uint8_t allocated_device_id = 0x00;
 
@@ -88,6 +93,7 @@ int main(void) {
   SI24R1_Config();
   SI24R1_RX_Mode();
 
+
   printf("STM32 CtrlSignal size: %d, PAYLOAD_SIZE: %d\n",
          sizeof(CtrlSignalTypedef), PAYLOAD_SIZE);
 
@@ -119,16 +125,11 @@ int main(void) {
       // 解析控制信号
 
 			analyze_control_signal(packet, PAYLOAD_SIZE);
-			printf("Received Ctrl: ");
-      uint8_t *ctrl_signal_ptr = (uint8_t *)packet;
-      for (int i = 0; i < PAYLOAD_SIZE; i++) {
-        printf("%02X ", ctrl_signal_ptr[i]);
-      }
     }
 
 
     // CPU空闲，降低功耗
-    delay_ms(10);
+    delay_ms(5);
   }
 }
 
@@ -158,7 +159,7 @@ uint8_t send_imu_data(void) {
     status = SI24R1_Read_Reg(STATUS);
     if ((status & TX_DS) || (status & MAX_RT))
       break;
-    if (tx_timeout++ > 10000) {
+    if (tx_timeout++ > 1000) {
       printf("TX timeout!\r\n");
       // 超时后强制复位FIFO和状态
       SI24R1_Write_Reg(FLUSH_TX, NOP);
@@ -286,5 +287,5 @@ void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data) {
     imu_data->data_flag |= 0x04; // 设置时间戳有效标志（低3位bit2，对应ICM_TIME_VALID（0xF4）
 
     // 5. 填充传感器ID
-    imu_data->sensor_id = SENSOR_ID;
+    imu_data->sensor_id = allocated_device_id;
 }

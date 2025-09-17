@@ -30,7 +30,7 @@
 #define CTRL_SIGNAL_CALIBRATE 0x02 // 校准ICM陀螺仪，仅在PAUSE、STOP状态下有效
 #define CTRL_SIGNAL_SYNC 0x01      // 时间戳同步
 
-#define RESERVED_SIZE 16
+#define RESERVED_SIZE 11
 
 #define ICM_RAW_DATA_VALID 0xF1 // 原始数据有效数据标志
 #define ICM_YAWPITCHROLL_VALID 0xF2 // 解算后角度数据有效数据标志
@@ -70,6 +70,7 @@ typedef struct {
   uint8_t comm_flag = 0x00;
   uint8_t checksum = 0x00; // 校验和: 前31字节累加和低8位
   uint8_t alloc_id;
+  uint8_t unicast_addr[5];       // 协商的单播接收地址(5字节，如{0x34,0x43,0x10,0x10,0x00})
   uint8_t reserved[RESERVED_SIZE]; // 预留字段，填充0
 } CtrlSignalTypedef;
 
@@ -111,7 +112,8 @@ bool ctrl_queue_dequeue(CtrlQueue *queue, CtrlSignalTypedef *signal);
 uint8_t calc_checksum(const CtrlSignalTypedef *signal);
 
 uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal,
-                         const char *extra_info);
+                         const char *extra_info,
+                         uint8_t *unicast_addr);
 uint8_t boot_sensors(void);
 uint8_t reset_sensors(void);
 uint8_t start_recoring(void);
