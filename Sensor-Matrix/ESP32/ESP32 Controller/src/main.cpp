@@ -239,7 +239,7 @@ void loop() {
 
         USBSerial.print("\nReceived [");
         USBSerial.print(received_count++);
-        USBSerial.print("] Sensor Data\n");
+        USBSerial.println("] Sensor Data\n");
         // for (int i = 0; i < PAYLOAD_SIZE; i++) {
         //   if (rx_buffer[i] < 0x10)
         //     USBSerial.print("0");
@@ -739,8 +739,8 @@ bool check_all_devices_synced(uint16_t target_seq) {
   for (int i = 0; i < device_count; i++) {
     if (!connected_devices[i].is_connected ||
         connected_devices[i].last_seq != target_seq) {
-      USBSerial.printf("\n Error seq found: %u, current seq: %u\n",
-                       connected_devices[i].last_seq, target_seq);
+      // USBSerial.printf("\n Error seq found: %u, current seq: %u\n",
+      //                  connected_devices[i].last_seq, target_seq);
       return false;
     }
   }
@@ -770,7 +770,6 @@ uint8_t reset_sensors(void) {
       []() { USBSerial.println("Reset ACK received"); });
 
   if (acked_sub_sensors < device_count || device_count == 0) {
-    USBSerial.printf("\nNo ACK received from any sub sensor.\n");
     return 1; // 超时或未收到任何ACK
   }
   // 打印结果
@@ -794,12 +793,13 @@ uint8_t start_recoring(void) {
 
   send_ctrl_signal(&start_signal, "Start signal");
 
+  current_seq++;
+
   auto acked_sub_sensors = listening_ack_from_sensor(
       start_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_START, 2000,
       []() { USBSerial.println("Start ACK received"); });
 
   if (acked_sub_sensors < device_count || device_count == 0) {
-    USBSerial.printf("\nNo ACK received from any sub sensor.\n");
     return 1; // 超时或未收到任何ACK
   }
   // 打印结果
@@ -829,7 +829,6 @@ uint8_t stop_recoring(void) {
       []() { USBSerial.println("Stop ACK received"); });
 
   if (acked_sub_sensors < device_count || device_count == 0) {
-    USBSerial.printf("\nNo ACK received from any sub sensor.\n");
     return 1; // 超时或未收到任何ACK
   }
   // 打印结果
@@ -858,7 +857,6 @@ uint8_t pause_recording(void) {
       []() { USBSerial.println("Pause ACK received"); });
 
   if (acked_sub_sensors < device_count || device_count == 0) {
-    USBSerial.printf("\nNo ACK received from any sub sensor.\n");
     return 1; // 超时或未收到任何ACK
   }
   // 打印结果
@@ -887,7 +885,6 @@ uint8_t resume_recording(void) {
       []() { USBSerial.println("Resume ACK received"); });
 
   if (acked_sub_sensors < device_count || device_count == 0) {
-    USBSerial.printf("\nNo ACK received from any sub sensor.\n");
     return 1; // 超时或未收到任何ACK
   }
   // 打印结果
@@ -917,7 +914,6 @@ uint8_t calibrate_icm(void) {
       []() { USBSerial.println("Calibrate ACK received"); });
 
   if (acked_sub_sensors < device_count || device_count == 0) {
-    USBSerial.printf("\nNo ACK received from any sub sensor.\n");
     return 1; // 超时或未收到任何ACK
   }
   // 打印结果
@@ -946,7 +942,6 @@ uint8_t emergency_stop(void) {
       2000, []() { USBSerial.println("Emergency stop ACK received"); });
 
   if (acked_sub_sensors < device_count || device_count == 0) {
-    USBSerial.printf("\nNo ACK received from any sub sensor.\n");
     return 1; // 超时或未收到任何ACK
   }
   // 打印结果
@@ -966,40 +961,39 @@ uint8_t listening_ack_from_sensor(uint8_t expected_seq_num,
 
   while (millis() - start_time < timeout_ms) {
     // 从队列中读取控制信号（非阻塞）
-    while (ctrl_queue_dequeue(&g_ctrl_queue, &rx_signal)) {
-      // USBSerial.print("Processing ACK:");
-      // // 打印接收到的ACK数据
-      // uint8_t *rx_buf = (uint8_t *)&rx_signal;
-      // for (int i = 0; i < PAYLOAD_SIZE; i++) {
-      //   if (rx_buf[i] < 0x10)
-      //     USBSerial.print("0");
-      //   USBSerial.print(rx_buf[i], HEX);
-      //   USBSerial.print(" ");
-      // }
-      // USBSerial.println();
-
-      // 验证是否符合预期的ACK条件
-      bool comm_flag_match =
-          (expected_comm_flag == 0x00) ||
-          ((rx_signal.comm_flag & expected_comm_flag) == expected_comm_flag);
-      bool ctrl_signal_match = (expected_ctrl_signal == 0x00) ||
-                               ((rx_signal.control_signal &
-                                 expected_ctrl_signal) == expected_ctrl_signal);
-
-      if (comm_flag_match && ctrl_signal_match) {
-        acked_sub_sensors++;
-        USBSerial.printf("Valid ACK from 0x%02X\n", rx_signal.main_id);
-
-      } else {
-        USBSerial.printf("Mismatched ACK from 0x%02X (expected flag:0x%02X, "
-                         "signal:0x%02X)\n",
-                         rx_signal.main_id, expected_comm_flag,
-                         expected_ctrl_signal);
-      }
-    }
-
     // 短暂延迟降低CPU占用
     delay(10);
+  }
+  while (ctrl_queue_dequeue(&g_ctrl_queue, &rx_signal)) {
+    // USBSerial.print("Processing ACK:");
+    // // 打印接收到的ACK数据
+    // uint8_t *rx_buf = (uint8_t *)&rx_signal;
+    // for (int i = 0; i < PAYLOAD_SIZE; i++) {
+    //   if (rx_buf[i] < 0x10)
+    //     USBSerial.print("0");
+    //   USBSerial.print(rx_buf[i], HEX);
+    //   USBSerial.print(" ");
+    // }
+    // USBSerial.println();
+
+    // 验证是否符合预期的ACK条件
+    bool comm_flag_match =
+        (expected_comm_flag == 0x00) ||
+        ((rx_signal.comm_flag & expected_comm_flag) == expected_comm_flag);
+    bool ctrl_signal_match = (expected_ctrl_signal == 0x00) ||
+                             ((rx_signal.control_signal &
+                               expected_ctrl_signal) == expected_ctrl_signal);
+
+    if (comm_flag_match && ctrl_signal_match) {
+      acked_sub_sensors++;
+      USBSerial.printf("Valid ACK from 0x%02X\n", rx_signal.main_id);
+
+    } else {
+      USBSerial.printf("Mismatched ACK from 0x%02X (expected flag:0x%02X, "
+                       "signal:0x%02X)\n",
+                       rx_signal.main_id, expected_comm_flag,
+                       expected_ctrl_signal);
+    }
   }
   // 复位结束后强制重置接收模式，确保寄存器状态正确
   SI24R1_RX_Mode();
@@ -1011,7 +1005,8 @@ uint8_t listening_ack_from_sensor(uint8_t expected_seq_num,
   digitalWrite(CSN_PIN, HIGH);
 
   if (acked_sub_sensors < device_count || device_count == 0) {
-    USBSerial.printf("\nNo ACK received from any sub sensor.\n");
+    USBSerial.printf("\nACK received less than expected (%d/%d).\n",
+                     acked_sub_sensors, device_count);
     return 0x00; // 超时或未收到任何ACK
   }
 
