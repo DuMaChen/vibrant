@@ -37,6 +37,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   
   // MPU9250数据相关
   List<AngleDataPoint> angleDataPoints = [];
+  List<AccelDataPoint> accelDataPoints = [];// 新增
   MPU9250Data? latestMPU9250Data;
   List<MPU9250Data> sessionData = [];
   Map<int, List<MPU9250Data>> sensorDataMap = {}; // 按传感器ID分组存储数据
@@ -46,6 +47,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   // 图表显示控制
   static const int maxDataPoints = 50; // 最多显示50个数据点
   Timer? _chartUpdateTimer;
+  bool showAccelChart = true; // 显示加速度图表  // 新增
+  bool showAngleChart = false; // 显示角度图表  // 修改默认值
+  bool showGyroChart = false; // 显示陀螺仪图表  // 新增
   
   // 控制信号相关
   int _sequenceNumber = 0;
@@ -499,10 +503,13 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         
         // 添加到图表数据点（实时显示）
         angleDataPoints.add(AngleDataPoint.fromMPU9250Data(data));
-        
+        accelDataPoints.add(AccelDataPoint.fromMPU9250Data(data)); // 新增
         // 限制数据点数量，保持图表性能
         if (angleDataPoints.length > maxDataPoints) {
           angleDataPoints.removeRange(0, angleDataPoints.length - maxDataPoints);
+        }
+        if (accelDataPoints.length > maxDataPoints) {  // 新增
+          accelDataPoints.removeRange(0, accelDataPoints.length - maxDataPoints);
         }
       });
       
@@ -850,7 +857,240 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     }
   }
 
-  // 构建多传感器图表
+  // 添加图表切换按钮
+  Widget _buildChartToggleButtons() {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          ChoiceChip(
+            label: const Text('加速度'),
+            selected: showAccelChart,
+            onSelected: (selected) {
+              setState(() {
+                showAccelChart = selected;
+                showAngleChart = false;
+                showGyroChart = false;
+              });
+            },
+          ),
+          const SizedBox(width: 8),
+          ChoiceChip(
+            label: const Text('角度'),
+            selected: showAngleChart,
+            onSelected: (selected) {
+              setState(() {
+                showAngleChart = selected;
+                showAccelChart = false;
+                showGyroChart = false;
+              });
+            },
+          ),
+          const SizedBox(width: 8),
+          ChoiceChip(
+            label: const Text('陀螺仪'),
+            selected: showGyroChart,
+            onSelected: (selected) {
+              setState(() {
+                showGyroChart = selected;
+                showAccelChart = false;
+                showAngleChart = false;
+              });
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+// 构建加速度图表
+  Widget _buildAccelChart(int sensorId, List<MPU9250Data> dataList) {
+    // 准备图表数据，只显示最近的数据点
+    List<MPU9250Data> recentData = dataList.length > maxDataPoints
+        ? dataList.sublist(dataList.length - maxDataPoints)
+        : dataList;
+
+    List<FlSpot> xSpots = [];
+    List<FlSpot> ySpots = [];
+    List<FlSpot> zSpots = [];
+
+    for (int i = 0; i < recentData.length; i++) {
+      double x = i.toDouble();
+      xSpots.add(FlSpot(x, recentData[i].accelMg[0]));
+      ySpots.add(FlSpot(x, recentData[i].accelMg[1]));
+      zSpots.add(FlSpot(x, recentData[i].accelMg[2]));
+    }
+
+    // 获取传感器颜色
+    Color sensorColor = _getSensorColor(sensorId);
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        border: Border.all(color: sensorColor.withOpacity(0.3)),
+        borderRadius: BorderRadius.circular(8),
+        color: sensorColor.withOpacity(0.05),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 传感器标题
+          Row(
+            children: [
+              Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: sensorColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '传感器 ${sensorId.toString().padLeft(2, '0')} - 加速度 (${dataList.length}条数据)',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: sensorColor,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // 图表
+          SizedBox(
+            height: 180,
+            child: LineChart(
+              LineChartData(
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: true,
+                  horizontalInterval: 500, // mg单位
+                  verticalInterval: 10,
+                  getDrawingHorizontalLine: (value) {
+                    return FlLine(
+                      color: Colors.grey.withOpacity(0.3),
+                      strokeWidth: 1,
+                    );
+                  },
+                  getDrawingVerticalLine: (value) {
+                    return FlLine(
+                      color: Colors.grey.withOpacity(0.3),
+                      strokeWidth: 1,
+                    );
+                  },
+                ),
+                titlesData: FlTitlesData(
+                  show: true,
+                  rightTitles: AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  topTitles: AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 30,
+                      interval: 10,
+                      getTitlesWidget: (double value, TitleMeta meta) {
+                        return SideTitleWidget(
+                          axisSide: meta.axisSide,
+                          child: Text(
+                            value.toInt().toString(),
+                            style: const TextStyle(fontSize: 10),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      interval: 500,
+                      reservedSize: 45,
+                      getTitlesWidget: (double value, TitleMeta meta) {
+                        return SideTitleWidget(
+                          axisSide: meta.axisSide,
+                          child: Text(
+                            '${value.toInt()}mg',
+                            style: const TextStyle(fontSize: 9),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                borderData: FlBorderData(
+                  show: true,
+                  border: Border.all(color: Colors.grey.withOpacity(0.3)),
+                ),
+                minX: 0,
+                maxX: (recentData.length - 1).toDouble(),
+                minY: -2000, // -2g in mg
+                maxY: 2000,  // +2g in mg
+                lineBarsData: [
+                  // X轴加速度
+                  LineChartBarData(
+                    spots: xSpots,
+                    isCurved: true,
+                    color: Colors.red,
+                    barWidth: 2,
+                    isStrokeCapRound: true,
+                    dotData: FlDotData(show: false),
+                    belowBarData: BarAreaData(show: false),
+                  ),
+                  // Y轴加速度
+                  LineChartBarData(
+                    spots: ySpots,
+                    isCurved: true,
+                    color: Colors.green,
+                    barWidth: 2,
+                    isStrokeCapRound: true,
+                    dotData: FlDotData(show: false),
+                    belowBarData: BarAreaData(show: false),
+                  ),
+                  // Z轴加速度
+                  LineChartBarData(
+                    spots: zSpots,
+                    isCurved: true,
+                    color: Colors.blue,
+                    barWidth: 2,
+                    isStrokeCapRound: true,
+                    dotData: FlDotData(show: false),
+                    belowBarData: BarAreaData(show: false),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          // 传感器图例
+          _buildAccelLegend(sensorId, dataList.isNotEmpty ? dataList.last : null),
+        ],
+      ),
+    );
+  }
+
+// 构建加速度图例
+  Widget _buildAccelLegend(int sensorId, MPU9250Data? latestData) {
+    if (latestData == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceAround,
+      children: [
+        _buildLegendItem('X轴', '${latestData.accelMg[0].toStringAsFixed(1)}mg', Colors.red),
+        _buildLegendItem('Y轴', '${latestData.accelMg[1].toStringAsFixed(1)}mg', Colors.green),
+        _buildLegendItem('Z轴', '${latestData.accelMg[2].toStringAsFixed(1)}mg', Colors.blue),
+      ],
+    );
+  }
+
+// 更新 _buildMultiSensorCharts 方法
   Widget _buildMultiSensorCharts() {
     if (sensorDataMap.isEmpty) {
       return Container(
@@ -865,15 +1105,20 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     }
 
     List<Widget> charts = [];
-    
+
     // 为每个传感器创建图表
     sensorDataMap.forEach((sensorId, dataList) {
       if (dataList.isNotEmpty) {
-        charts.add(_buildSensorChart(sensorId, dataList));
+        if (showAccelChart) {
+          charts.add(_buildAccelChart(sensorId, dataList));
+        } else if (showAngleChart) {
+          charts.add(_buildSensorChart(sensorId, dataList));
+        }
+        // TODO: 添加陀螺仪图表
         charts.add(const SizedBox(height: 16));
       }
     });
-    
+
     if (charts.isEmpty) {
       return Container(
         height: 200,
@@ -885,9 +1130,10 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         ),
       );
     }
-    
+
     return Column(children: charts);
   }
+
   
   // 构建单个传感器的图表
   Widget _buildSensorChart(int sensorId, List<MPU9250Data> dataList) {
@@ -1601,6 +1847,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                         ],
                       ),
                     ),
+                    _buildChartToggleButtons(), // 新增
                     _buildChartLegend(),
                     _buildMultiSensorCharts(),
                     const SizedBox(height: 20),
