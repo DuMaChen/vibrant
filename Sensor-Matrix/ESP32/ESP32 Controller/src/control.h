@@ -32,10 +32,10 @@
 
 #define RESERVED_SIZE 11
 
-#define ICM_RAW_DATA_VALID 0xF1 // 原始数据有效数据标志
+#define ICM_RAW_DATA_VALID 0xF1     // 原始数据有效数据标志
 #define ICM_YAWPITCHROLL_VALID 0xF2 // 解算后角度数据有效数据标志
-#define ICM_TIME_VALID 0xF4 // 时间戳有效数据标志
-#define ICM_DATA_RESERVED 0xF8 // 保留标志
+#define ICM_TIME_VALID 0xF4         // 时间戳有效数据标志
+#define ICM_DATA_RESERVED 0xF8      // 保留标志
 
 // 控制信号数据结构（32字节）
 typedef struct {
@@ -70,7 +70,8 @@ typedef struct {
   uint8_t comm_flag = 0x00;
   uint8_t checksum = 0x00; // 校验和: 前31字节累加和低8位
   uint8_t alloc_id;
-  uint8_t unicast_addr[5];       // 协商的单播接收地址(5字节，如{0x34,0x43,0x10,0x10,0x00})
+  uint8_t unicast_addr
+      [5]; // 协商的单播接收地址(5字节，如{0x34,0x43,0x10,0x10,0x00})
   uint8_t reserved[RESERVED_SIZE]; // 预留字段，填充0
 } CtrlSignalTypedef;
 
@@ -97,12 +98,12 @@ typedef struct {
 } IMU45686_DataTypedef;
 
 // 控制信号队列配置
-#define CTRL_QUEUE_SIZE 16  // 队列最大容量
+#define CTRL_QUEUE_SIZE 16 // 队列最大容量
 typedef struct {
   CtrlSignalTypedef buffer[CTRL_QUEUE_SIZE];
-  volatile uint8_t head;   // 队头索引
-  volatile uint8_t tail;   // 队尾索引
-  volatile uint8_t count;  // 当前元素数量
+  volatile uint8_t head;  // 队头索引
+  volatile uint8_t tail;  // 队尾索引
+  volatile uint8_t count; // 当前元素数量
 } CtrlQueue;
 
 void ctrl_queue_init(CtrlQueue *queue);
@@ -111,8 +112,7 @@ bool ctrl_queue_dequeue(CtrlQueue *queue, CtrlSignalTypedef *signal);
 
 uint8_t calc_checksum(const CtrlSignalTypedef *signal);
 
-uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal,
-                         const char *extra_info,
+uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal, const char *extra_info,
                          uint8_t *unicast_addr);
 uint8_t boot_sensors(void);
 uint8_t reset_sensors(void);
@@ -124,12 +124,13 @@ uint8_t calibrate_icm(void);
 uint8_t emergency_stop(void);
 uint8_t analyze_ble_ctrl(uint8_t *ack_data);
 uint8_t send_ble_ack(uint8_t target_id, uint8_t comm_flag, uint8_t ctrl_signal,
-                      uint32_t sequence_num, uint32_t timestamp);
+                     uint32_t sequence_num, uint32_t timestamp);
 uint8_t analyze_ack_from_sensor(uint8_t *ack_data);
 uint8_t listening_ack_from_sensor(uint8_t expected_seq_num,
                                   uint8_t expected_comm_flag = 0x00,
                                   uint8_t expected_ctrl_signal = 0x00,
                                   uint32_t timeout_ms = 2000,
                                   void (*callback)() = nullptr);
+void sensor_task(void *param);
 
 #endif // _COMM_TYPEDEF_HPP_
