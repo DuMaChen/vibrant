@@ -109,12 +109,12 @@ int main(void) {
 		
 		// 录制中：每1s发送一次数据包
     if (device_active && data_recording &&
-        last_timestamp - last_tx_time > 10000) {
-			printf("IMU pkg To be sent: ");
-      uint8_t *ctrl_signal_ptr = (uint8_t *)&imu_data;
-      for (int i = 0; i < PAYLOAD_SIZE; i++) {
-        printf("%02X ", ctrl_signal_ptr[i]);
-      }
+        last_timestamp - last_tx_time > 4000) {
+			// printf("IMU pkg To be sent: ");
+      // uint8_t *ctrl_signal_ptr = (uint8_t *)&imu_data;
+      // for (int i = 0; i < PAYLOAD_SIZE; i++) {
+      //   printf("%02X ", ctrl_signal_ptr[i]);
+      // }
       send_imu_data();
       last_tx_time = last_timestamp;
     }
@@ -181,11 +181,11 @@ uint8_t send_imu_data(void) {
 
   // 打印发送结果
   if (status & TX_DS) {
-    printf("Sent [%u] (ACK) | STATUS: 0x%X\r\n", packet_count++, status);
+    printf("Sent [%u] (ACK) | STATUS: 0x%X\r\n", imu_data.pkt_seq, status);
   } else if (status & MAX_RT) {
-    printf("Sent [%u] (MAX RT) | STATUS: 0x%X\r\n", packet_count++, status);
+    printf("Sent [%u] (MAX RT) | STATUS: 0x%X\r\n", imu_data.pkt_seq, status);
   } else {
-    printf("Sent [%u] (timeout) | STATUS: 0x%X\r\n", packet_count++, status);
+    printf("Sent [%u] (timeout) | STATUS: 0x%X\r\n", imu_data.pkt_seq, status);
   }
 
   // 切换到接收模式

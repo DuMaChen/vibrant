@@ -17,10 +17,13 @@ extern uint8_t data_recording;
 extern uint8_t device_active;
 extern uint8_t allocated_device_id;
 extern uint32_t current_seq;
+extern uint32_t last_tx_time;
+
 
 extern rx_queue_t rx_queue;
 extern uint8_t local_unicast_addr[5];
 extern const uint8_t RX_ADDRESS[5]; // 引用Si24R1中的广播地址
+
 
 volatile CtrlSignalTypedef send_ctrl_packet;
 volatile uint32_t main_timestamp;
@@ -155,8 +158,6 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
            sizeof(CtrlSignalTypedef));
     return 0;
   }
-			
-		srand((unsigned int)nowtime);
 
   CtrlSignalTypedef ctrl_signal;
   memcpy(&ctrl_signal, data, sizeof(CtrlSignalTypedef));
@@ -294,10 +295,14 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
         ICM45686_EnterNormalMode(); // 切换到正常模式
         delay_ms(20);
       }
-
       send_ack(&current_seq, last_target_id, COMM_FLAG_ACK, CTRL_SIGNAL_START,
                "Start recording confirmed");
       delay_ms(50);
+      time_sync(ctrl_signal.timestamp);
+			
+			delay_ms(allocated_device_id);
+		  last_tx_time = nowtime;
+			
       device_active = 1;
       data_recording = 1;
       return 1;
@@ -322,6 +327,8 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
   if (ctrl_signal.comm_flag & COMM_FLAG_SYN) {
     printf("SYN signal received (seq: %u)\r\n", ctrl_signal.sequence_num);
     handshaking = 1;
+    srand((unsigned int)(nowtime + ctrl_signal.timestamp + ctrl_signal.sequence_num));
+
 		allocated_device_id = rand() % 0xFC + 0x01;
 
     // 1. 生成本机单播地址
