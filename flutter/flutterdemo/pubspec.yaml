@@ -41,6 +41,9 @@ dependencies:
   path_provider: ^2.1.1  # 添加文件路径获取库依赖
   share_plus: ^7.2.1
   intl: ^0.18.1
+  tflite_flutter: ^0.11.0 # 添加TensorFlow Lite库依赖
+  file_picker: ^8.1.6 # 添加文件选择器库依赖, 更新到兼容版本
+  shared_preferences: ^2.2.2 # 添加本地存储库依赖
 
 dev_dependencies:
   flutter_test:
@@ -63,7 +66,8 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
-
+  assets:
+    - assets/models/activity_model.tflite
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

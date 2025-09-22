@@ -34,6 +34,16 @@ android {
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
+            // 混淆 & 资源压缩
+            isMinifyEnabled = true
+            isShrinkResources = true
+
+            // 指定默认混淆文件 + 自定义规则
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -41,4 +51,8 @@ android {
 
 flutter {
     source = "../.."
+}
+dependencies {
+    implementation("org.tensorflow:tensorflow-lite:2.14.0")
+    implementation("org.tensorflow:tensorflow-lite-gpu:2.14.0")
 }

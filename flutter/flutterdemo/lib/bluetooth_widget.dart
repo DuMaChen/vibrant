@@ -6,8 +6,10 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'models/mpu9250_data.dart';
 import 'models/ctrl_signal.dart';
+import 'services/model_manager.dart';
 
 // 数据包类型枚举
 enum PacketType {
@@ -25,6 +27,7 @@ class BluetoothWidget extends StatefulWidget {
 
 class _BluetoothWidgetState extends State<BluetoothWidget> {
   List<BluetoothDevice> deviceList = [];
+  List<BluetoothDevice> filteredDeviceList = [];
   BluetoothDevice? connectedDevice;
   BluetoothCharacteristic? writeCharacteristic;
   BluetoothCharacteristic? readCharacteristic;
@@ -32,6 +35,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   bool isConnected = false;
   
   final TextEditingController _inputController = TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
   String sendData = "显示发送的数据";
   String receiveData = "显示接收的数据";
   
@@ -60,16 +64,33 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   bool _canStopRecording = false;  // 是否可以停止录制
   bool _canResumeRecording = false; // 是否可以恢复录制
   
+  // 模型管理器
+  ModelManager? _modelManager;
+  
   @override
   void initState() {
     super.initState();
-    _checkPermissions();
+    // 初始化过滤列表
+    filteredDeviceList = deviceList;
+    // 监听搜索框变化
+    _searchController.addListener(_filterDevices);
+    // 设置ESP32默认搜索
+    _searchController.text = "ESP32-S3-RF-BLE";
+    // 延迟检查权限，避免在构建期间显示对话框
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkPermissions();
+      _initializeModel(); // 初始化模型管理器
+    });
   }
   
   @override
   void dispose() {
     _inputController.dispose();
+    _searchController.dispose();
     _chartUpdateTimer?.cancel();
+    
+    // 清理模型管理器
+    _modelManager?.dispose();
     
     // 清理蓝牙连接
     if (connectedDevice != null) {
@@ -85,62 +106,159 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     super.dispose();
   }
   
-  // 检查权限
-  Future<void> _checkPermissions() async {
-    Map<Permission, PermissionStatus> statuses = await [
-      Permission.bluetoothScan,
-      Permission.bluetoothConnect,
-      Permission.bluetoothAdvertise,
-      Permission.location,
-    ].request();
+  // 过滤设备列表
+  void _filterDevices() {
+    String searchText = _searchController.text.toLowerCase();
+    setState(() {
+      if (searchText.isEmpty) {
+        filteredDeviceList = List.from(deviceList);
+      } else {
+        filteredDeviceList = deviceList.where((device) {
+          String deviceName = device.platformName.toLowerCase();
+          String deviceId = device.remoteId.toString().toLowerCase();
+          return deviceName.contains(searchText) || deviceId.contains(searchText);
+        }).toList();
+      }
+    });
+  }
+  
+  // 清除搜索
+  void _clearSearch() {
+    _searchController.clear();
+  }
+  
+  // 初始化模型管理器
+  Future<void> _initializeModel() async {
+    try {
+      _modelManager = ModelManager();
+      await _modelManager!.initialize();
+      _showToast('模型管理器初始化成功');
+    } catch (e) {
+      print('模型管理器初始化失败: $e');
+      _showToast('模型管理器初始化失败: $e');
+    }
+  }
+  
+  // 使用模型进行预测
+  List<double>? _predictWithModel(List<double> inputData) {
+    if (_modelManager == null || !_modelManager!.isModelLoaded) {
+      return null;
+    }
     
-    bool allGranted = statuses.values.every((status) => status == PermissionStatus.granted);
-    if (!allGranted) {
-      _showToast("缺少必要权限，请在设置中授权");
+    return _modelManager!.predict(inputData);
+  }
+  
+  // 检查权限
+  Future<bool> _checkPermissions() async {
+    try {
+      // 检查蓝牙是否开启
+      bool isBluetoothOn = await FlutterBluePlus.isOn;
+      if (!isBluetoothOn) {
+        _showToast("请先开启蓝牙");
+        return false;
+      }
+
+      // 请求权限
+      Map<Permission, PermissionStatus> statuses = await [
+        Permission.bluetoothScan,
+        Permission.bluetoothConnect,
+        Permission.bluetoothAdvertise,
+        Permission.location,
+      ].request();
+      
+      // 检查权限状态
+      List<String> deniedPermissions = [];
+      statuses.forEach((permission, status) {
+        if (status != PermissionStatus.granted) {
+          String permissionName = permission.toString().split('.').last;
+          deniedPermissions.add(permissionName);
+        }
+      });
+      
+      if (deniedPermissions.isNotEmpty) {
+        _showToast("缺少权限: ${deniedPermissions.join(', ')}，请在设置中授权");
+        return false;
+      }
+      
+      return true;
+    } catch (e) {
+      print('权限检查失败: $e');
+      _showToast("权限检查失败: $e");
+      return false;
     }
   }
   
   // 开始/停止搜索设备
   Future<void> _toggleDiscovery() async {
-    if (!await FlutterBluePlus.isOn) {
-      _showToast("蓝牙没启动");
-      return;
-    }
-    
     if (isScanning) {
-      await FlutterBluePlus.stopScan();
-      setState(() {
-        isScanning = false;
-      });
-      _showToast("搜索设备结束!");
+      // 停止扫描
+      try {
+        await FlutterBluePlus.stopScan();
+        setState(() {
+          isScanning = false;
+        });
+        _showToast("搜索设备结束!");
+      } catch (e) {
+        print('停止扫描失败: $e');
+        _showToast("停止扫描失败: $e");
+      }
     } else {
-      setState(() {
-        deviceList.clear();
-        isScanning = true;
-      });
-      _showToast("搜索设备开始...");
+      // 开始扫描前检查权限
+      bool hasPermissions = await _checkPermissions();
+      if (!hasPermissions) {
+        return;
+      }
       
-      await FlutterBluePlus.startScan(timeout: const Duration(seconds: 10));
-      
-      FlutterBluePlus.scanResults.listen((results) {
-        for (ScanResult result in results) {
-          if (!deviceList.contains(result.device) && result.device.platformName.isNotEmpty) {
+      try {
+        setState(() {
+          deviceList.clear();
+          filteredDeviceList.clear();
+          isScanning = true;
+        });
+        _showToast("搜索设备开始...");
+        
+        // 开始扫描
+        await FlutterBluePlus.startScan(timeout: const Duration(seconds: 10));
+        
+        // 监听扫描结果
+        FlutterBluePlus.scanResults.listen(
+          (results) {
+            for (ScanResult result in results) {
+              if (!deviceList.contains(result.device) && result.device.platformName.isNotEmpty) {
+                setState(() {
+                  deviceList.add(result.device);
+                });
+                // 触发过滤更新
+                _filterDevices();
+              }
+            }
+          },
+          onError: (error) {
+            print('扫描结果监听错误: $error');
+            _showToast('扫描出错: $error');
             setState(() {
-              deviceList.add(result.device);
+              isScanning = false;
             });
+          },
+        );
+        
+        // 10秒后自动停止扫描
+        Future.delayed(const Duration(seconds: 10), () {
+          if (mounted && isScanning) {
+            setState(() {
+              isScanning = false;
+            });
+            _showToast("搜索设备结束!");
           }
-        }
-      });
-      
-      // 10秒后自动停止扫描
-      Future.delayed(const Duration(seconds: 10), () {
-        if (mounted && isScanning) {
-          setState(() {
-            isScanning = false;
-          });
-          _showToast("搜索设备结束!");
-        }
-      });
+        });
+        
+      } catch (e) {
+        print('开始扫描失败: $e');
+        _showToast("开始扫描失败: $e");
+        setState(() {
+          isScanning = false;
+        });
+      }
     }
   }
   
@@ -904,7 +1022,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     );
   }
 
-// 构建加速度图表
+  // 构建加速度图表
   Widget _buildAccelChart(int sensorId, List<MPU9250Data> dataList) {
     // 准备图表数据，只显示最近的数据点
     List<MPU9250Data> recentData = dataList.length > maxDataPoints
@@ -922,7 +1040,11 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       zSpots.add(FlSpot(x, recentData[i].accelMg[2]));
     }
 
-    // 获取传感器颜色
+
+
+
+
+  // 获取传感器颜色
     Color sensorColor = _getSensorColor(sensorId);
 
     return Container(
@@ -1074,6 +1196,199 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     );
   }
 
+
+  // 构建陀螺仪图例
+  Widget _buildGyroLegend(int sensorId, MPU9250Data? latestData) {
+    if (latestData == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceAround,
+      children: [
+        _buildLegendItem('X轴', '${latestData.gyroDps[0].toStringAsFixed(1)}°/s', Colors.red),
+        _buildLegendItem('Y轴', '${latestData.gyroDps[1].toStringAsFixed(1)}°/s', Colors.green),
+        _buildLegendItem('Z轴', '${latestData.gyroDps[2].toStringAsFixed(1)}°/s', Colors.blue),
+      ],
+    );
+  }
+  // 构建陀螺仪图表
+  Widget _buildGyroChart(int sensorId, List<MPU9250Data> dataList) {
+    // 准备图表数据，只显示最近的数据点
+    List<MPU9250Data> recentData = dataList.length > maxDataPoints
+        ? dataList.sublist(dataList.length - maxDataPoints)
+        : dataList;
+
+    List<FlSpot> xSpots = [];
+    List<FlSpot> ySpots = [];
+    List<FlSpot> zSpots = [];
+
+    for (int i = 0; i < recentData.length; i++) {
+      double x = i.toDouble();
+      xSpots.add(FlSpot(x, recentData[i].gyroDps[0]));
+      ySpots.add(FlSpot(x, recentData[i].gyroDps[1]));
+      zSpots.add(FlSpot(x, recentData[i].gyroDps[2]));
+    }
+
+    // 获取传感器颜色
+    Color sensorColor = _getSensorColor(sensorId);
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        border: Border.all(color: sensorColor.withOpacity(0.3)),
+        borderRadius: BorderRadius.circular(8),
+        color: sensorColor.withOpacity(0.05),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 传感器标题
+          Row(
+            children: [
+              Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: sensorColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '传感器 ${sensorId.toString().padLeft(2, '0')} - 陀螺仪 (${dataList.length}条数据)',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: sensorColor,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // 图表
+          SizedBox(
+            height: 180,
+            child: LineChart(
+              LineChartData(
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: true,
+                  horizontalInterval: 100,
+                  verticalInterval: 10,
+                  getDrawingHorizontalLine: (value) {
+                    return FlLine(
+                      color: Colors.grey.withOpacity(0.3),
+                      strokeWidth: 1,
+                    );
+                  },
+                  getDrawingVerticalLine: (value) {
+                    return FlLine(
+                      color: Colors.grey.withOpacity(0.3),
+                      strokeWidth: 1,
+                    );
+                  },
+                ),
+                titlesData: FlTitlesData(
+                  show: true,
+                  rightTitles: AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  topTitles: AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 30,
+                      interval: 20,
+                      getTitlesWidget: (value, meta) {
+                        return SideTitleWidget(
+                          axisSide: meta.axisSide,
+                          child: Text(
+                            value.toInt().toString(),
+                            style: const TextStyle(
+                              color: Colors.grey,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 10,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      interval: 200,
+                      reservedSize: 42,
+                      getTitlesWidget: (value, meta) {
+                        return SideTitleWidget(
+                          axisSide: meta.axisSide,
+                          child: Text(
+                            '${value.toInt()}°/s',
+                            style: const TextStyle(
+                              color: Colors.grey,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 10,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                borderData: FlBorderData(
+                  show: true,
+                  border: Border.all(color: Colors.grey.withOpacity(0.3)),
+                ),
+                minX: 0,
+                maxX: (recentData.length - 1).toDouble(),
+                minY: -500, // -500°/s
+                maxY: 500,  // +500°/s
+                lineBarsData: [
+                  // X轴陀螺仪
+                  LineChartBarData(
+                    spots: xSpots,
+                    isCurved: true,
+                    color: Colors.red,
+                    barWidth: 2,
+                    isStrokeCapRound: true,
+                    dotData: FlDotData(show: false),
+                    belowBarData: BarAreaData(show: false),
+                  ),
+                  // Y轴陀螺仪
+                  LineChartBarData(
+                    spots: ySpots,
+                    isCurved: true,
+                    color: Colors.green,
+                    barWidth: 2,
+                    isStrokeCapRound: true,
+                    dotData: FlDotData(show: false),
+                    belowBarData: BarAreaData(show: false),
+                  ),
+                  // Z轴陀螺仪
+                  LineChartBarData(
+                    spots: zSpots,
+                    isCurved: true,
+                    color: Colors.blue,
+                    barWidth: 2,
+                    isStrokeCapRound: true,
+                    dotData: FlDotData(show: false),
+                    belowBarData: BarAreaData(show: false),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          // 传感器图例
+          _buildGyroLegend(sensorId, dataList.isNotEmpty ? dataList.last : null),
+        ],
+      ),
+    );
+  }
 // 构建加速度图例
   Widget _buildAccelLegend(int sensorId, MPU9250Data? latestData) {
     if (latestData == null) {
@@ -1113,8 +1428,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
           charts.add(_buildAccelChart(sensorId, dataList));
         } else if (showAngleChart) {
           charts.add(_buildSensorChart(sensorId, dataList));
+        } else if (showGyroChart) {
+          charts.add(_buildGyroChart(sensorId, dataList));
         }
-        // TODO: 添加陀螺仪图表
         charts.add(const SizedBox(height: 16));
       }
     });
@@ -1638,6 +1954,40 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
             child: SingleChildScrollView(
               child: Column(
                 children: [
+                  // 设备搜索框
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 16),
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _searchController,
+                      builder: (context, value, child) {
+                        return TextField(
+                          controller: _searchController,
+                          decoration: InputDecoration(
+                            hintText: '搜索蓝牙设备...',
+                            prefixIcon: const Icon(Icons.search, size: 20),
+                            suffixIcon: value.text.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear, size: 20),
+                                    onPressed: _clearSearch,
+                                  )
+                                : null,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: Colors.grey.shade300),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: const BorderSide(color: Colors.blue),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  
+                  const SizedBox(height: 12),
+                  
                   // 设备列表
                   Container(
                     height: isConnected ? 120 : 200,
@@ -1659,25 +2009,27 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                               const Icon(Icons.bluetooth, size: 16),
                               const SizedBox(width: 8),
                               Text(
-                                '蓝牙设备列表 (${deviceList.length})',
+                                '蓝牙设备列表 (${filteredDeviceList.length}/${deviceList.length})',
                                 style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
                         ),
                         Expanded(
-                          child: deviceList.isEmpty
-                              ? const Center(
+                          child: filteredDeviceList.isEmpty
+                              ? Center(
                                   child: Text(
-                                    '暂无设备\n点击"开始搜索"查找设备',
+                                    deviceList.isEmpty 
+                                        ? '暂无设备\n点击"开始搜索"查找设备'
+                                        : '未找到匹配的设备\n请尝试其他关键字',
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(color: Colors.grey),
+                                    style: const TextStyle(color: Colors.grey),
                                   ),
                                 )
                               : ListView.builder(
-                                  itemCount: deviceList.length,
+                                  itemCount: filteredDeviceList.length,
                                   itemBuilder: (context, index) {
-                                    BluetoothDevice device = deviceList[index];
+                                    BluetoothDevice device = filteredDeviceList[index];
                                     return ListTile(
                                       dense: true,
                                       title: Text(

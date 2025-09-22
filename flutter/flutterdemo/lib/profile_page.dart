@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutterdemo/my_sports_record_page.dart';
+import 'package:flutterdemo/services/model_manager.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
+
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -16,16 +17,36 @@ class _ProfilePageState extends State<ProfilePage> {
   final ImagePicker _picker = ImagePicker();
   String userName = "张三"; // 默认用户名
   final TextEditingController _nameController = TextEditingController();
+  final ModelManager _modelManager = ModelManager();
+  Map<String, dynamic> _modelInfo = {'loaded': false};
 
   @override
   void initState() {
     super.initState();
     _nameController.text = userName;
+    _initializeModel();
+  }
+
+  // 初始化模型管理器
+  Future<void> _initializeModel() async {
+    try {
+      await _modelManager.initialize();
+      if (mounted) {
+        setState(() {
+          _modelInfo = _modelManager.getModelInfo();
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        _showToast('模型初始化失败: $e');
+      }
+    }
   }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _modelManager.dispose();
     super.dispose();
   }
 
@@ -214,6 +235,31 @@ class _ProfilePageState extends State<ProfilePage> {
 
               const SizedBox(height: 20),
 
+              // 模型管理功能入口
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.grey.withOpacity(0.1),
+                      spreadRadius: 1,
+                      blurRadius: 5,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                margin: const EdgeInsets.symmetric(horizontal: 15),
+                child: Column(
+                  children: [
+                    _buildMenuItem(Icons.model_training, "模型管理", _showModelManagementDialog),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
               // 设置功能入口（底部）
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
@@ -243,6 +289,158 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
     );
+  }
+
+  // 显示Toast消息
+  void _showToast(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  // 显示模型管理对话框
+  void _showModelManagementDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('模型管理'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 当前模型信息
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.grey[100],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '当前模型:',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _modelInfo['loaded'] 
+                        ? _modelInfo['name'] ?? '未知模型'
+                        : '未加载模型',
+                      style: TextStyle(
+                        color: _modelInfo['loaded'] ? Colors.green : Colors.red,
+                      ),
+                    ),
+                    if (_modelInfo['loaded']) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '状态: 已加载',
+                        style: TextStyle(
+                          color: Colors.green[600],
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              
+              // 操作按钮
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _selectExternalModel,
+                  icon: const Icon(Icons.file_upload),
+                  label: const Text('选择外部模型'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.blue,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _resetToDefaultModel,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('重置为默认模型'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 选择外部模型
+  Future<void> _selectExternalModel() async {
+    try {
+      _showToast('正在选择模型文件...\n请选择 .tflite 格式的文件');
+      bool success = await _modelManager.selectAndLoadExternalModel();
+
+      if (success) {
+        if (mounted) {
+          setState(() {
+            _modelInfo = _modelManager.getModelInfo();
+          });
+          _showToast('模型加载成功！');
+          Navigator.pop(context); // 关闭对话框
+        }
+      } else {
+        if (mounted) {
+          _showToast('未选择模型文件');
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        String errorMessage = e.toString();
+        if (errorMessage.contains('无效的文件格式')) {
+          _showToast('请选择 .tflite 格式的模型文件');
+        } else if (errorMessage.contains('无效的 TensorFlow Lite 模型')) {
+          _showToast('所选文件不是有效的 TFLite 模型');
+        } else {
+          _showToast('模型加载失败: ${e.toString().replaceAll('Exception: ', '')}');
+        }
+      }
+    }
+  }
+
+  // 重置为默认模型
+  Future<void> _resetToDefaultModel() async {
+    try {
+      _showToast('正在重置为默认模型...');
+      await _modelManager.resetToDefaultModel();
+      
+      if (mounted) {
+        setState(() {
+          _modelInfo = _modelManager.getModelInfo();
+        });
+        _showToast('已重置为默认模型！');
+        Navigator.pop(context); // 关闭对话框
+      }
+    } catch (e) {
+      if (mounted) {
+        _showToast('重置失败: $e');
+      }
+    }
   }
 
   // 构建菜单项
