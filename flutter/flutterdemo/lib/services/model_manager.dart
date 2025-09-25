@@ -13,14 +13,14 @@ class ModelManager {
   Interpreter? _interpreter;
   String? _currentModelPath;
   bool _isModelLoaded = false;
-  
+
   // 默认模型文件名
   static const String defaultModelName = 'activity_model.tflite';
   static const String modelPreferenceKey = 'selected_model_path';
 
   /// 获取当前模型是否已加载
   bool get isModelLoaded => _isModelLoaded;
-  
+
   /// 获取当前模型路径
   String? get currentModelPath => _currentModelPath;
 
@@ -34,7 +34,7 @@ class ModelManager {
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedPath = prefs.getString(modelPreferenceKey);
-      
+
       if (savedPath != null && await File(savedPath).exists()) {
         // 加载用户选择的模型
         await loadModel(savedPath);
@@ -61,12 +61,12 @@ class ModelManager {
       // 从assets复制默认模型到应用目录
       final appDir = await getApplicationDocumentsDirectory();
       final modelFile = File('${appDir.path}/$defaultModelName');
-      
+
       if (!await modelFile.exists()) {
         final byteData = await rootBundle.load('assets/models/$defaultModelName');
         await modelFile.writeAsBytes(byteData.buffer.asUint8List());
       }
-      
+
       await loadModel(modelFile.path);
     } catch (e) {
       print('加载默认模型失败: $e');
@@ -92,7 +92,7 @@ class ModelManager {
     try {
       // 释放之前的模型
       _interpreter?.close();
-      
+
       final modelFile = File(modelPath);
       if (!await modelFile.exists()) {
         throw Exception('模型文件不存在: $modelPath');
@@ -102,11 +102,11 @@ class ModelManager {
       _interpreter = Interpreter.fromFile(modelFile);
       _currentModelPath = modelPath;
       _isModelLoaded = true;
-      
+
       // 保存模型路径到偏好设置
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(modelPreferenceKey, modelPath);
-      
+
       print('模型加载成功: $modelPath');
     } catch (e) {
       _isModelLoaded = false;
@@ -177,20 +177,28 @@ class ModelManager {
   }
 
   /// 使用模型进行预测
+// 在predict方法中添加输入维度校验
   List<double>? predict(List<double> inputData) {
     if (!_isModelLoaded || _interpreter == null) {
       print('模型未加载，无法进行预测');
       return null;
     }
 
+    // 校验输入特征数量是否为15个
+    if (inputData.length != 15) {
+      print('输入特征数量错误，期望15个，实际${inputData.length}个');
+      return null;
+    }
+
     try {
-      // 准备输入数据
-      var input = [inputData];
+      // 准备输入数据（15个特征值）
+      var input = [inputData]; // 形状为 [1, 15]
+      // 根据模型输出维度调整，假设输出为单值
       var output = List.filled(1, 0.0).reshape([1, 1]);
-      
+
       // 运行推理
       _interpreter!.run(input, output);
-      
+
       return output[0].cast<double>();
     } catch (e) {
       print('模型预测失败: $e');

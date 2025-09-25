@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutterdemo/sub_widgets/bluetooth_full_page.dart';
 
 import 'home_page.dart';
 import 'sports_page.dart';
@@ -46,6 +47,7 @@ class _MyHomePageState extends State<MyHomePage> {
     const DevicePage(),
     const ProfilePage(),
     const MySportsRecordPage(),
+    const BluetoothFullPage(),
   ];
 
   // 处理底部导航栏点击事件

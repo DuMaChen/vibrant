@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'bluetooth_widget.dart';
+import 'package:flutterdemo/sub_widgets/bluetooth_full_page.dart';
+import 'sub_widgets/bluetooth_widget.dart';
 
 class DevicePage extends StatefulWidget {
   const DevicePage({super.key});
@@ -12,11 +13,11 @@ class _DevicePageState extends State<DevicePage> {
   
   // 显示蓝牙连接组件
   void _showBluetoothWidget() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => const BluetoothWidget(),
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const BluetoothFullPage(),
+      ),
     );
   }
 

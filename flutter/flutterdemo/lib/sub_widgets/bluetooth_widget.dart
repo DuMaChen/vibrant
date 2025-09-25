@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -7,15 +9,15 @@ import 'dart:io';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
-import 'models/mpu9250_data.dart';
-import 'models/ctrl_signal.dart';
-import 'services/model_manager.dart';
+import '../models/ctrl_signal.dart';
+import '../models/mpu9250_data.dart';
+import '../services/model_manager.dart';
 
 // 数据包类型枚举
 enum PacketType {
-  ackControl,    // ACK控制信号包
-  sensorData,    // 传感器数据包
-  unknown        // 未知类型
+  ackControl, // ACK控制信号包
+  sensorData, // 传感器数据包
+  unknown, // 未知类型
 }
 
 class BluetoothWidget extends StatefulWidget {
@@ -33,40 +35,45 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   BluetoothCharacteristic? readCharacteristic;
   bool isScanning = false;
   bool isConnected = false;
-  
+
   final TextEditingController _inputController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
   String sendData = "显示发送的数据";
   String receiveData = "显示接收的数据";
-  
+
   // MPU9250数据相关
   List<AngleDataPoint> angleDataPoints = [];
-  List<AccelDataPoint> accelDataPoints = [];// 新增
+  List<AccelDataPoint> accelDataPoints = []; // 新增
   MPU9250Data? latestMPU9250Data;
   List<MPU9250Data> sessionData = [];
   Map<int, List<MPU9250Data>> sensorDataMap = {}; // 按传感器ID分组存储数据
   DateTime? connectionStartTime;
   String? currentDeviceId;
-  
+
   // 图表显示控制
   static const int maxDataPoints = 50; // 最多显示50个数据点
   Timer? _chartUpdateTimer;
   bool showAccelChart = true; // 显示加速度图表  // 新增
   bool showAngleChart = false; // 显示角度图表  // 修改默认值
   bool showGyroChart = false; // 显示陀螺仪图表  // 新增
-  
+
+  // 记录当前等待的ACK信息
+  int? _waitingAckSequenceNum;
+  int? _waitingAckControlSignal;
+  Completer<bool>? _ackCompleter;
+
   // 控制信号相关
   int _sequenceNumber = 0;
   bool _isRecording = false;
   bool _isDeviceStarted = false;
   bool _isRecordingPaused = false; // 录制暂停状态
   bool _canStartRecording = false; // 是否可以开始录制
-  bool _canStopRecording = false;  // 是否可以停止录制
+  bool _canStopRecording = false; // 是否可以停止录制
   bool _canResumeRecording = false; // 是否可以恢复录制
-  
+
   // 模型管理器
   ModelManager? _modelManager;
-  
+
   @override
   void initState() {
     super.initState();
@@ -82,30 +89,30 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       _initializeModel(); // 初始化模型管理器
     });
   }
-  
+
   @override
   void dispose() {
     _inputController.dispose();
     _searchController.dispose();
     _chartUpdateTimer?.cancel();
-    
+
     // 清理模型管理器
     _modelManager?.dispose();
-    
+
     // 清理蓝牙连接
     if (connectedDevice != null) {
       connectedDevice!.disconnect().catchError((error) {
         print('断开连接时出错: $error');
       });
     }
-    
+
     // 清理数据
     sessionData.clear();
     angleDataPoints.clear();
-    
+
     super.dispose();
   }
-  
+
   // 过滤设备列表
   void _filterDevices() {
     String searchText = _searchController.text.toLowerCase();
@@ -116,17 +123,18 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         filteredDeviceList = deviceList.where((device) {
           String deviceName = device.platformName.toLowerCase();
           String deviceId = device.remoteId.toString().toLowerCase();
-          return deviceName.contains(searchText) || deviceId.contains(searchText);
+          return deviceName.contains(searchText) ||
+              deviceId.contains(searchText);
         }).toList();
       }
     });
   }
-  
+
   // 清除搜索
   void _clearSearch() {
     _searchController.clear();
   }
-  
+
   // 初始化模型管理器
   Future<void> _initializeModel() async {
     try {
@@ -138,16 +146,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       _showToast('模型管理器初始化失败: $e');
     }
   }
-  
-  // 使用模型进行预测
-  List<double>? _predictWithModel(List<double> inputData) {
-    if (_modelManager == null || !_modelManager!.isModelLoaded) {
-      return null;
-    }
-    
-    return _modelManager!.predict(inputData);
-  }
-  
+
   // 检查权限
   Future<bool> _checkPermissions() async {
     try {
@@ -165,7 +164,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         Permission.bluetoothAdvertise,
         Permission.location,
       ].request();
-      
+
       // 检查权限状态
       List<String> deniedPermissions = [];
       statuses.forEach((permission, status) {
@@ -174,12 +173,12 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
           deniedPermissions.add(permissionName);
         }
       });
-      
+
       if (deniedPermissions.isNotEmpty) {
         _showToast("缺少权限: ${deniedPermissions.join(', ')}，请在设置中授权");
         return false;
       }
-      
+
       return true;
     } catch (e) {
       print('权限检查失败: $e');
@@ -187,7 +186,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       return false;
     }
   }
-  
+
   // 开始/停止搜索设备
   Future<void> _toggleDiscovery() async {
     if (isScanning) {
@@ -208,7 +207,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       if (!hasPermissions) {
         return;
       }
-      
+
       try {
         setState(() {
           deviceList.clear();
@@ -216,15 +215,16 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
           isScanning = true;
         });
         _showToast("搜索设备开始...");
-        
+
         // 开始扫描
         await FlutterBluePlus.startScan(timeout: const Duration(seconds: 10));
-        
+
         // 监听扫描结果
         FlutterBluePlus.scanResults.listen(
           (results) {
             for (ScanResult result in results) {
-              if (!deviceList.contains(result.device) && result.device.platformName.isNotEmpty) {
+              if (!deviceList.contains(result.device) &&
+                  result.device.platformName.isNotEmpty) {
                 setState(() {
                   deviceList.add(result.device);
                 });
@@ -241,7 +241,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
             });
           },
         );
-        
+
         // 10秒后自动停止扫描
         Future.delayed(const Duration(seconds: 10), () {
           if (mounted && isScanning) {
@@ -251,7 +251,6 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
             _showToast("搜索设备结束!");
           }
         });
-        
       } catch (e) {
         print('开始扫描失败: $e');
         _showToast("开始扫描失败: $e");
@@ -261,35 +260,37 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       }
     }
   }
-  
+
   // 连接设备
   Future<void> _connectToDevice(BluetoothDevice device) async {
     try {
       _showToast("正在连接到 ${device.platformName}...");
-      
+
       // 设置连接超时
       await device.connect(timeout: const Duration(seconds: 15));
       connectedDevice = device;
-      
+
       // 初始化数据会话
       connectionStartTime = DateTime.now();
       currentDeviceId = device.remoteId.toString();
       sessionData.clear();
       angleDataPoints.clear();
-      
+
       // 发现服务
       List<BluetoothService> services = await device.discoverServices();
-      
+
       bool foundCharacteristics = false;
-      
+
       // 查找合适的服务和特征
       for (BluetoothService service in services) {
-        for (BluetoothCharacteristic characteristic in service.characteristics) {
+        for (BluetoothCharacteristic characteristic
+            in service.characteristics) {
           if (characteristic.properties.write) {
             writeCharacteristic = characteristic;
             foundCharacteristics = true;
           }
-          if (characteristic.properties.read || characteristic.properties.notify) {
+          if (characteristic.properties.read ||
+              characteristic.properties.notify) {
             readCharacteristic = characteristic;
             foundCharacteristics = true;
             // 启用通知
@@ -308,20 +309,19 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
           }
         }
       }
-      
+
       if (!foundCharacteristics) {
         throw Exception('未找到合适的蓝牙特征');
       }
-      
+
       setState(() {
         isConnected = true;
       });
       _showToast("连接成功，开始接收传感器数据...");
-      
     } catch (e) {
       print('连接设备失败: $e');
       _showToast("连接失败: $e");
-      
+
       // 清理连接状态
       if (connectedDevice != null) {
         try {
@@ -330,7 +330,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
           print('断开连接时出错: $disconnectError');
         }
       }
-      
+
       setState(() {
         connectedDevice = null;
         isConnected = false;
@@ -339,13 +339,13 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       });
     }
   }
-  
+
   // 断开连接
   Future<void> _disconnectDevice() async {
     if (connectedDevice != null) {
       // 保存会话数据
       await _saveSessionData();
-      
+
       await connectedDevice!.disconnect();
       setState(() {
         connectedDevice = null;
@@ -356,19 +356,19 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       _showToast("设备已断开连接，数据已保存");
     }
   }
-  
+
   // 发送数据
   Future<void> _sendData() async {
     String inputText = _inputController.text;
     if (inputText.isEmpty) {
       inputText = "Hello BLE";
     }
-    
+
     if (writeCharacteristic == null) {
       _showToast("发送失败，请检查连接");
       return;
     }
-    
+
     try {
       List<int> data = inputText.codeUnits;
       await writeCharacteristic!.write(data);
@@ -378,44 +378,77 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       _showToast("发送失败，请检查连接");
     }
   }
-  
+
   // 发送控制信号
   Future<void> _sendControlSignal(CtrlSignal signal, String description) async {
     if (writeCharacteristic == null) {
       _showToast("发送失败，请检查连接");
       return;
     }
-    
+
     try {
-      // 转换为字节数组并发送
+      // 1. 准备发送数据
       List<int> data = signal.toBytes();
+      final sentSequenceNum = signal.sequenceNum;
+      final sentControlSignal = signal.controlSignal;
+
+      // 2. 初始化等待ACK的Completer
+      _ackCompleter = Completer<bool>();
+      _waitingAckSequenceNum =
+          sentSequenceNum; // 期望ACK序列号为发送序列号（匹配main.cpp逻辑）
+      _waitingAckControlSignal = sentControlSignal;
+
+      Timer(const Duration(seconds: 1), () {
+        // 先判断_ackCompleter是否为null，再检查是否完成
+        if (_ackCompleter != null && !_ackCompleter!.isCompleted) {
+          _ackCompleter!.complete(false);
+          _showToast("$description 超时未收到ACK");
+          _resetAckWaitingState();
+        }
+      });
+
+      // 4. 发送控制信号
       await writeCharacteristic!.write(data);
-      
-      // 显示发送的数据
-      String hexString = data.map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase()).join(' ');
+      String hexString = data
+          .map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase())
+          .join(' ');
       _appendToSendData('$description: $hexString');
-      _showToast("$description 发送成功");
-      
-      print('发送控制信号: $signal');
-      
+      print('发送控制信号: $signal，等待ACK...');
+
+      // 5. 等待ACK验证结果
+      final ackValid = await _ackCompleter!.future;
+      if (ackValid) {
+        _showToast("$description 发送成功（已收到有效ACK）");
+        print('$description 收到有效ACK');
+      } else {
+        _showToast("$description 未收到有效ACK");
+      }
     } catch (e) {
       _showToast("发送失败: $e");
       print('发送控制信号失败: $e');
+      _resetAckWaitingState();
     }
   }
-  
+
+  // 重置ACK等待状态
+  void _resetAckWaitingState() {
+    _waitingAckSequenceNum = null;
+    _waitingAckControlSignal = null;
+    _ackCompleter = null;
+  }
+
   // 启动设备 - 发送指令码：0x40 (CTRL_SIGNAL_RESET)
   Future<void> _startDevice() async {
     CtrlSignal signal = CtrlSignal.createStartDeviceSignal(++_sequenceNumber);
     await _sendControlSignal(signal, "启动设备");
     setState(() {
       _isDeviceStarted = true;
-      _canStartRecording = true;  // 启动设备后，开始录制按钮启用
-      _canStopRecording = false;  // 停止录制按钮禁用
+      _canStartRecording = true; // 启动设备后，开始录制按钮启用
+      _canStopRecording = false; // 停止录制按钮禁用
       _canResumeRecording = false; // 恢复录制按钮禁用
     });
   }
-  
+
   // 停止设备 - 发送指令码：0x80 (CTRL_SIGNAL_EMERGENCY_STOP)
   Future<void> _stopDevice() async {
     CtrlSignal signal = CtrlSignal.createStopDeviceSignal(++_sequenceNumber);
@@ -429,82 +462,90 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       _canResumeRecording = false;
     });
   }
-  
+
   // 开始录制 - 发送指令码：0x04 (CTRL_SIGNAL_START)
   Future<void> _startRecording() async {
     // 清空之前的录制数据
     sessionData.clear();
-    
-    CtrlSignal signal = CtrlSignal.createStartRecordingSignal(++_sequenceNumber);
+
+    CtrlSignal signal = CtrlSignal.createStartRecordingSignal(
+      ++_sequenceNumber,
+    );
     await _sendControlSignal(signal, "开始录制");
     setState(() {
       _isRecording = true;
       _isRecordingPaused = false;
       _canStartRecording = false; // 开始录制后，该按钮禁用
-      _canStopRecording = true;   // 停止录制按钮启用
+      _canStopRecording = true; // 停止录制按钮启用
       _canResumeRecording = false; // 恢复录制按钮禁用
     });
   }
-  
+
   // 停止录制 - 发送指令码：0x20 (CTRL_SIGNAL_STOP)
   Future<void> _stopRecording() async {
     CtrlSignal signal = CtrlSignal.createStopRecordingSignal(++_sequenceNumber);
     await _sendControlSignal(signal, "停止录制");
-    
+
     // 保存录制的数据
     await _saveRecordingData();
-    
+
     setState(() {
       _isRecording = false;
       _isRecordingPaused = false;
-      _canStartRecording = true;  // 停止录制后，开始录制按钮启用
-      _canStopRecording = false;  // 停止录制按钮禁用
+      _canStartRecording = true; // 停止录制后，开始录制按钮启用
+      _canStopRecording = false; // 停止录制按钮禁用
       _canResumeRecording = false; // 恢复录制按钮禁用
     });
   }
-  
+
   // 暂停录制 - 发送指令码：0x10 (CTRL_SIGNAL_PAUSE)
   Future<void> _pauseRecording() async {
-    CtrlSignal signal = CtrlSignal.createPauseRecordingSignal(++_sequenceNumber);
+    CtrlSignal signal = CtrlSignal.createPauseRecordingSignal(
+      ++_sequenceNumber,
+    );
     await _sendControlSignal(signal, "暂停录制");
     setState(() {
       _isRecording = false;
       _isRecordingPaused = true;
       _canStartRecording = false; // 暂停后，开始录制按钮禁用
-      _canStopRecording = true;   // 停止录制按钮保持启用
+      _canStopRecording = true; // 停止录制按钮保持启用
       _canResumeRecording = true; // 恢复录制按钮启用
     });
   }
-  
+
   // 恢复录制 - 发送指令码：0x08 (CTRL_SIGNAL_RESUME)
   Future<void> _resumeRecording() async {
-    CtrlSignal signal = CtrlSignal.createResumeRecordingSignal(++_sequenceNumber);
+    CtrlSignal signal = CtrlSignal.createResumeRecordingSignal(
+      ++_sequenceNumber,
+    );
     await _sendControlSignal(signal, "恢复录制");
     setState(() {
       _isRecording = true;
       _isRecordingPaused = false;
       _canStartRecording = false; // 恢复录制后，开始录制按钮禁用
-      _canStopRecording = true;   // 停止录制按钮保持启用
+      _canStopRecording = true; // 停止录制按钮保持启用
       _canResumeRecording = false; // 恢复录制按钮禁用
     });
   }
-  
+
   // 接收数据处理
   void _onDataReceived(List<int> data) {
     try {
       if (!mounted) return;
-      
-      String hexString = data.map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase()).join(' ');
+
+      String hexString = data
+          .map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase())
+          .join(' ');
       _appendToReceiveData(hexString);
-      
+
       // 识别数据包类型
       PacketType packetType = _identifyPacketType(data);
-      
+
       switch (packetType) {
         case PacketType.ackControl:
           _handleAckControlPacket(data);
           break;
-          
+
         case PacketType.sensorData:
           // 仅在录制状态时处理传感器数据包
           if (_isRecording) {
@@ -513,7 +554,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
             _showToast("收到传感器数据包，但未在录制状态 (${data.length}字节)");
           }
           break;
-          
+
         case PacketType.unknown:
         default:
           _showToast("收到未知数据包 $hexString (${data.length}字节)");
@@ -524,14 +565,49 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       _showToast("数据处理出错: $e");
     }
   }
-  
+
   // 处理ACK控制信号包
   void _handleAckControlPacket(List<int> data) {
-    String hexString = data.map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase()).join(' ');
-    _showToast("收到ACK控制信号: $hexString");
-    print('ACK控制信号包: $hexString');
+    // 1. 转换数据类型并尝试解析出控制信号（包含ACK信息）
+    final uint8Data = Uint8List.fromList(data); // 转换为Uint8List
+    final ackSignal = CtrlSignal.fromBytes(uint8Data);
+    if (ackSignal == null) {
+      _showToast("收到无效格式的ACK包");
+      return;
+    }
+
+    // 2. 检查是否是当前等待的ACK
+    if (_waitingAckSequenceNum == null ||
+        _waitingAckControlSignal == null ||
+        _ackCompleter == null) {
+      _showToast("收到未预期的ACK包: ${ackSignal.toString()}");
+      return;
+    }
+
+    // 3. 验证ACK关键信息（匹配main.cpp中analyze_ble_ctrl的ACK逻辑）
+    final isAckValid =
+        ackSignal.sequenceNum == _waitingAckSequenceNum && // 序列号匹配（发送序列号+1）
+            (ackSignal.commFlag & CtrlSignalConstants.commFlagAck) !=
+                0 && // 包含ACK标志
+            ackSignal.controlSignal == _waitingAckControlSignal; // 控制信号类型匹配
+
+    // 4. 处理验证结果
+    if (isAckValid) {
+      _showToast("收到有效ACK: ${ackSignal.toString()}");
+      _ackCompleter!.complete(true);
+    } else {
+      _showToast(
+        "收到不匹配的ACK: 期望[seq: $_waitingAckSequenceNum, signal: 0x${_waitingAckControlSignal!.toRadixString(16)}], 实际[seq: ${ackSignal.sequenceNum}, signal: 0x${ackSignal.controlSignal.toRadixString(16)}]",
+      );
+      // 不完成Completer，等待超时或正确ACK
+    }
+
+    // 5. 验证通过后重置等待状态
+    if (isAckValid) {
+      _resetAckWaitingState();
+    }
   }
-  
+
   // 处理传感器数据包
   void _handleSensorDataPacket(List<int> data) {
     if (data.length == 32) {
@@ -546,11 +622,13 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         _showToast("传感器数据解析失败");
       }
     } else {
-      String hexString = data.map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase()).join(' ');
+      String hexString = data
+          .map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase())
+          .join(' ');
       _showToast("传感器数据包长度异常: $hexString (${data.length}字节)");
     }
   }
-  
+
   // 添加发送数据到显示区域
   void _appendToSendData(String data) {
     setState(() {
@@ -561,7 +639,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       }
     });
   }
-  
+
   // 添加接收数据到显示区域
   void _appendToReceiveData(String data) {
     setState(() {
@@ -572,7 +650,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       }
     });
   }
-  
+
   // 清除日志
   void _clearLog() {
     setState(() {
@@ -580,7 +658,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       receiveData = "显示接收的数据";
     });
   }
-  
+
   // 按传感器ID处理MPU9250数据
   void _processMPU9250DataBySensor(MPU9250Data data) {
     try {
@@ -589,91 +667,109 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         print('无效的角度数据: $data');
         return;
       }
-      
+
       setState(() {
         latestMPU9250Data = data;
-        
+
         // 只有在录制状态下才将数据添加到会话数据中
         if (_isRecording) {
           // 内存管理：限制会话数据大小
           if (sessionData.length > 10000) {
-            // 保留最近的8000条数据
             sessionData = sessionData.sublist(sessionData.length - 8000);
             print('会话数据过多，已清理旧数据');
           }
           sessionData.add(data);
-          
+
           // 按传感器ID分组存储数据
           int sensorId = data.sensorId;
           if (!sensorDataMap.containsKey(sensorId)) {
             sensorDataMap[sensorId] = [];
           }
           sensorDataMap[sensorId]!.add(data);
-          
+
           // 限制每个传感器的数据量
           if (sensorDataMap[sensorId]!.length > 5000) {
             sensorDataMap[sensorId] = sensorDataMap[sensorId]!.sublist(
-              sensorDataMap[sensorId]!.length - 4000
+              sensorDataMap[sensorId]!.length - 4000,
             );
             print('传感器$sensorId数据过多，已清理旧数据');
           }
         }
-        
+
+        // 提取15个特征值并进行预测
+        List<double> features = _extract15Features(data);
+        List<double>? prediction = _predictWithModel(features);
+        if (prediction != null) {
+          print('模型预测结果: $prediction');
+          // 可在此处添加预测结果的UI展示逻辑
+        }
+
         // 添加到图表数据点（实时显示）
         angleDataPoints.add(AngleDataPoint.fromMPU9250Data(data));
-        accelDataPoints.add(AccelDataPoint.fromMPU9250Data(data)); // 新增
+        accelDataPoints.add(AccelDataPoint.fromMPU9250Data(data));
         // 限制数据点数量，保持图表性能
         if (angleDataPoints.length > maxDataPoints) {
-          angleDataPoints.removeRange(0, angleDataPoints.length - maxDataPoints);
+          angleDataPoints.removeRange(
+            0,
+            angleDataPoints.length - maxDataPoints,
+          );
         }
-        if (accelDataPoints.length > maxDataPoints) {  // 新增
-          accelDataPoints.removeRange(0, accelDataPoints.length - maxDataPoints);
+        if (accelDataPoints.length > maxDataPoints) {
+          accelDataPoints.removeRange(
+            0,
+            accelDataPoints.length - maxDataPoints,
+          );
         }
       });
-      
+
       // 限制UI更新频率，避免过于频繁的重绘
       _throttleChartUpdate();
-      
     } catch (e) {
-      print('处理MPU9250数据时出错: $e');
+      print('处理传感器数据出错: $e');
     }
   }
-  
+
   // 数据有效性检查
   bool _isValidAngleData(MPU9250Data data) {
     // 检查角度值是否在合理范围内
-    if (data.anglePitch.abs() > 180 || data.angleRoll.abs() > 180 || data.angleYaw.abs() > 180) {
+    if (data.anglePitch.abs() > 180 ||
+        data.angleRoll.abs() > 180 ||
+        data.angleYaw.abs() > 180) {
       return false;
     }
-    
+
     // 检查是否为NaN或无穷大
-    if (data.anglePitch.isNaN || data.angleRoll.isNaN || data.angleYaw.isNaN ||
-        data.anglePitch.isInfinite || data.angleRoll.isInfinite || data.angleYaw.isInfinite) {
+    if (data.anglePitch.isNaN ||
+        data.angleRoll.isNaN ||
+        data.angleYaw.isNaN ||
+        data.anglePitch.isInfinite ||
+        data.angleRoll.isInfinite ||
+        data.angleYaw.isInfinite) {
       return false;
     }
-    
+
     return true;
   }
-  
+
   // 识别数据包类型
   PacketType _identifyPacketType(List<int> data) {
     if (data.length < 4) {
       return PacketType.unknown;
     }
-    
+
     // 检查ACK控制信号包
     if (_isAckControlPacket(data)) {
       return PacketType.ackControl;
     }
-    
+
     // 检查传感器数据包
     if (_isSensorDataPacket(data)) {
       return PacketType.sensorData;
     }
-    
+
     return PacketType.unknown;
   }
-  
+
   // 检查是否为ACK控制信号包
   bool _isAckControlPacket(List<int> data) {
     // 检查version_type字段（第3-4字节）是否为0x0100
@@ -683,15 +779,15 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         return false;
       }
     }
-    
+
     // 校验和验证（如果数据包足够长）
     if (data.length >= 8) {
       return _verifyChecksum(data);
     }
-    
+
     return true;
   }
-  
+
   // 检查是否为传感器数据包
   bool _isSensorDataPacket(List<int> data) {
     if (data.length != 32) {
@@ -715,26 +811,36 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
 
     return true;
   }
-  
+
   // 校验和验证
   bool _verifyChecksum(List<int> data) {
-    if (data.length < 8) {
+    // 1. 校验数据长度是否匹配结构体大小
+    const int totalLen = 32;
+    const int checksumOffset =
+        14; // 替换为实际的offsetof(CtrlSignalTypedef, checksum)
+    if (data.length != totalLen) {
       return false;
     }
-    
-    // 计算前6字节的校验和
-    int calculatedChecksum = 0;
-    for (int i = 0; i < 6; i++) {
-      calculatedChecksum += data[i];
+
+    // 2. 计算除checksum自身外所有字节的和
+    int sum = 0;
+    for (int i = 0; i < totalLen; i++) {
+      if (i == checksumOffset) {
+        continue; // 跳过校验和自身的字节
+      }
+      sum += data[i];
     }
-    calculatedChecksum = calculatedChecksum & 0xFFFF; // 取低16位
-    
-    // 获取数据包中的校验和（第7-8字节，小端序）
-    int packetChecksum = (data[7] << 8) | data[6];
-    
+
+    // 3. 取低8位作为计算出的校验和
+    int calculatedChecksum = sum & 0xFF;
+
+    // 4. 获取数据中存储的校验和（checksum成员对应的字节）
+    int packetChecksum = data[checksumOffset];
+
+    // 5. 对比校验
     return calculatedChecksum == packetChecksum;
   }
-  
+
   // 节流图表更新，避免过于频繁的重绘
   void _throttleChartUpdate() {
     _chartUpdateTimer?.cancel();
@@ -746,20 +852,67 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       }
     });
   }
-  
+
+  // 提取15个特征值（与训练脚本特征对应）
+  List<double> _extract15Features(MPU9250Data data) {
+    // 1-3: 加速度原始值(X,Y,Z)
+    // 4-6: 陀螺仪原始值(X,Y,Z)
+    // 7-9: 陀螺仪度数/秒(X,Y,Z)
+    // 10-12: 角度值(俯仰角,横滚角,偏航角)
+    // 13: 加速度模长
+    // 14: 陀螺仪模长
+    // 15: 角度综合值（俯仰角+横滚角）
+    return [
+      data.accelRaw[0].toDouble(),
+      data.accelRaw[1].toDouble(),
+      data.accelRaw[2].toDouble(),
+      data.gyroRaw[0].toDouble(),
+      data.gyroRaw[1].toDouble(),
+      data.gyroRaw[2].toDouble(),
+      data.gyroDps[0].toDouble(),
+      data.gyroDps[1].toDouble(),
+      data.gyroDps[2].toDouble(),
+      data.anglePitch.toDouble(),
+      data.angleRoll.toDouble(),
+      data.angleYaw.toDouble(),
+      _calculateMagnitude(data.accelRaw), // 加速度模长
+      _calculateMagnitude(data.gyroRaw), // 陀螺仪模长
+      (data.anglePitch + data.angleRoll).toDouble(), // 角度综合值
+    ];
+  }
+
+  // 计算三维向量模长（辅助函数）
+  double _calculateMagnitude(List<int> vector) {
+    return sqrt(
+      vector[0] * vector[0] + vector[1] * vector[1] + vector[2] * vector[2],
+    ).toDouble();
+  }
+
+  // 保持原有预测调用方法，确保输入为15个特征
+  List<double>? _predictWithModel(List<double> inputData) {
+    if (_modelManager == null || !_modelManager!.isModelLoaded) {
+      _showToast('模型未加载，无法预测');
+      return null;
+    }
+
+    return _modelManager!.predict(inputData);
+  }
+
   // 保存录制数据（支持多种格式）
   Future<void> _saveRecordingData() async {
     if (sensorDataMap.isEmpty) {
       _showToast('没有录制数据需要保存');
       return;
     }
-    
+
     try {
       // 创建基础文件名
       String timestamp = DateTime.now().millisecondsSinceEpoch.toString();
-      String deviceIdClean = currentDeviceId?.replaceAll(':', '').replaceAll('-', '') ?? 'unknown';
-      String baseFileName = '${timestamp}_${deviceIdClean}_multisensor_recording';
-      
+      String deviceIdClean =
+          currentDeviceId?.replaceAll(':', '').replaceAll('-', '') ?? 'unknown';
+      String baseFileName =
+          '${timestamp}_${deviceIdClean}_multisensor_recording';
+
       // 获取应用文档目录
       Directory appDocDir;
       try {
@@ -767,33 +920,32 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       } catch (e) {
         appDocDir = await getApplicationSupportDirectory();
       }
-      
+
       // 创建多传感器数据子目录
       Directory dataDir = Directory('${appDocDir.path}/multisensor_recordings');
       if (!await dataDir.exists()) {
         await dataDir.create(recursive: true);
       }
-      
+
       // 计算总数据量
       int totalDataPoints = 0;
       sensorDataMap.forEach((sensorId, dataList) {
         totalDataPoints += dataList.length;
       });
-      
+
       // 保存CSV格式
       await _saveAsCSV(dataDir, baseFileName, totalDataPoints);
-      
+
       // 保存JSON格式
       await _saveAsJSON(dataDir, baseFileName, totalDataPoints);
-      
+
       // 保存纯文本格式
       await _saveAsText(dataDir, baseFileName, totalDataPoints);
-      
+
       // 显示保存成功的提示
       if (mounted) {
         _showToast('多传感器数据已保存: $totalDataPoints条记录 (CSV/JSON/TXT)');
       }
-      
     } catch (e) {
       print('保存录制数据失败: $e');
       if (mounted) {
@@ -801,21 +953,27 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       }
     }
   }
-  
+
   // 保存为CSV格式
-  Future<void> _saveAsCSV(Directory dataDir, String baseFileName, int totalDataPoints) async {
+  Future<void> _saveAsCSV(
+    Directory dataDir,
+    String baseFileName,
+    int totalDataPoints,
+  ) async {
     File csvFile = File('${dataDir.path}/$baseFileName.csv');
     StringBuffer csvContent = StringBuffer();
-    
+
     // CSV文件头信息
     csvContent.writeln('# 多传感器MPU9250录制数据文件 (CSV格式)');
     csvContent.writeln('# 录制时间: ${DateTime.now().toIso8601String()}');
     csvContent.writeln('# 设备ID: $currentDeviceId');
     csvContent.writeln('# 传感器数量: ${sensorDataMap.length}');
     csvContent.writeln('# 总数据点数量: $totalDataPoints');
-    csvContent.writeln('# 数据格式: 传感器ID,包序号,数据标志,传感器ID,陀螺仪X,陀螺仪Y,陀螺仪Z,加速度X,加速度Y,加速度Z,俯仰角,横滚角,偏航角,时间戳,接收时间');
+    csvContent.writeln(
+      '# 数据格式: 传感器ID,包序号,数据标志,传感器ID,陀螺仪X,陀螺仪Y,陀螺仪Z,加速度X,加速度Y,加速度Z,俯仰角,横滚角,偏航角,时间戳,接收时间',
+    );
     csvContent.writeln('SensorID,${MPU9250Data.csvHeader()}');
-    
+
     // 按传感器ID排序并写入数据
     List<int> sortedSensorIds = sensorDataMap.keys.toList()..sort();
     for (int sensorId in sortedSensorIds) {
@@ -824,15 +982,19 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         csvContent.writeln('$sensorId,${data.toCsvString()}');
       }
     }
-    
+
     await csvFile.writeAsString(csvContent.toString());
     print('CSV数据已保存到: ${csvFile.path}');
   }
-  
+
   // 保存为JSON格式
-  Future<void> _saveAsJSON(Directory dataDir, String baseFileName, int totalDataPoints) async {
+  Future<void> _saveAsJSON(
+    Directory dataDir,
+    String baseFileName,
+    int totalDataPoints,
+  ) async {
     File jsonFile = File('${dataDir.path}/$baseFileName.json');
-    
+
     Map<String, dynamic> jsonData = {
       'metadata': {
         'recordingTime': DateTime.now().toIso8601String(),
@@ -840,11 +1002,11 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         'sensorCount': sensorDataMap.length,
         'totalDataPoints': totalDataPoints,
         'format': 'JSON',
-        'description': '多传感器MPU9250录制数据文件'
+        'description': '多传感器MPU9250录制数据文件',
       },
-      'sensors': {}
+      'sensors': {},
     };
-    
+
     // 按传感器ID组织数据
     sensorDataMap.forEach((sensorId, dataList) {
       List<Map<String, dynamic>> sensorDataJson = [];
@@ -854,38 +1016,42 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
           'accelerometer': {
             'x': data.accelRaw[0],
             'y': data.accelRaw[1],
-            'z': data.accelRaw[2]
+            'z': data.accelRaw[2],
           },
           'gyroscope': {
             'x': data.gyroRaw[0],
             'y': data.gyroRaw[1],
-            'z': data.gyroRaw[2]
+            'z': data.gyroRaw[2],
           },
           'angles': {
             'pitch': data.anglePitch,
             'roll': data.angleRoll,
-            'yaw': data.angleYaw
-          }
+            'yaw': data.angleYaw,
+          },
         });
       }
-      
+
       jsonData['sensors']['sensor_${sensorId.toString().padLeft(2, '0')}'] = {
         'sensorId': sensorId,
         'dataCount': dataList.length,
-        'data': sensorDataJson
+        'data': sensorDataJson,
       };
     });
-    
+
     String jsonString = const JsonEncoder.withIndent('  ').convert(jsonData);
     await jsonFile.writeAsString(jsonString);
     print('JSON数据已保存到: ${jsonFile.path}');
   }
-  
+
   // 保存为纯文本格式
-  Future<void> _saveAsText(Directory dataDir, String baseFileName, int totalDataPoints) async {
+  Future<void> _saveAsText(
+    Directory dataDir,
+    String baseFileName,
+    int totalDataPoints,
+  ) async {
     File txtFile = File('${dataDir.path}/$baseFileName.txt');
     StringBuffer txtContent = StringBuffer();
-    
+
     // 文本文件头信息
     txtContent.writeln('=== 多传感器MPU9250录制数据文件 (纯文本格式) ===');
     txtContent.writeln('录制时间: ${DateTime.now().toIso8601String()}');
@@ -893,41 +1059,53 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     txtContent.writeln('传感器数量: ${sensorDataMap.length}');
     txtContent.writeln('总数据点数量: $totalDataPoints');
     txtContent.writeln('');
-    
+
     // 按传感器ID排序并写入数据
     List<int> sortedSensorIds = sensorDataMap.keys.toList()..sort();
     for (int sensorId in sortedSensorIds) {
       List<MPU9250Data> dataList = sensorDataMap[sensorId]!;
-      txtContent.writeln('--- 传感器 ${sensorId.toString().padLeft(2, '0')} (${dataList.length}条数据) ---');
-      
+      txtContent.writeln(
+        '--- 传感器 ${sensorId.toString().padLeft(2, '0')} (${dataList.length}条数据) ---',
+      );
+
       for (int i = 0; i < dataList.length; i++) {
         MPU9250Data data = dataList[i];
         txtContent.writeln('数据点 ${(i + 1).toString().padLeft(4, '0')}:');
         txtContent.writeln('  时间戳: ${data.receivedTime.toIso8601String()}');
-        txtContent.writeln('  加速度计: X=${data.accelRaw[0]}, Y=${data.accelRaw[1]}, Z=${data.accelRaw[2]}');
-        txtContent.writeln('  陀螺仪:   X=${data.gyroRaw[0]}, Y=${data.gyroRaw[1]}, Z=${data.gyroRaw[2]}');
-        txtContent.writeln('  姿态角:   俯仰=${data.anglePitch.toStringAsFixed(1)}°, 横滚=${data.angleRoll.toStringAsFixed(1)}°, 偏航=${data.angleYaw.toStringAsFixed(1)}°');
+        txtContent.writeln(
+          '  加速度计: X=${data.accelRaw[0]}, Y=${data.accelRaw[1]}, Z=${data.accelRaw[2]}',
+        );
+        txtContent.writeln(
+          '  陀螺仪:   X=${data.gyroRaw[0]}, Y=${data.gyroRaw[1]}, Z=${data.gyroRaw[2]}',
+        );
+        txtContent.writeln(
+          '  姿态角:   俯仰=${data.anglePitch.toStringAsFixed(1)}°, 横滚=${data.angleRoll.toStringAsFixed(1)}°, 偏航=${data.angleYaw.toStringAsFixed(1)}°',
+        );
         txtContent.writeln('');
       }
       txtContent.writeln('');
     }
-    
+
     await txtFile.writeAsString(txtContent.toString());
     print('TXT数据已保存到: ${txtFile.path}');
   }
 
   // 保存会话数据
   Future<void> _saveSessionData() async {
-    if (sessionData.isEmpty || connectionStartTime == null || currentDeviceId == null) {
+    if (sessionData.isEmpty ||
+        connectionStartTime == null ||
+        currentDeviceId == null) {
       return;
     }
-    
+
     try {
       // 创建文件名：连接时间戳_设备ID.dat
       String timestamp = connectionStartTime!.millisecondsSinceEpoch.toString();
-      String deviceIdClean = currentDeviceId!.replaceAll(':', '').replaceAll('-', '');
+      String deviceIdClean = currentDeviceId!
+          .replaceAll(':', '')
+          .replaceAll('-', '');
       String fileName = '${timestamp}_$deviceIdClean.dat';
-      
+
       // 获取应用文档目录
       Directory appDocDir;
       try {
@@ -937,15 +1115,15 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         // 如果失败，使用应用私有目录
         appDocDir = await getApplicationSupportDirectory();
       }
-      
+
       // 创建MPU9250数据子目录
       Directory dataDir = Directory('${appDocDir.path}/mpu9250_data');
       if (!await dataDir.exists()) {
         await dataDir.create(recursive: true);
       }
-      
+
       File file = File('${dataDir.path}/$fileName');
-      
+
       // 写入CSV格式数据
       StringBuffer csvContent = StringBuffer();
       csvContent.writeln('# MPU9250传感器数据文件');
@@ -954,19 +1132,18 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       csvContent.writeln('# 数据点数量: ${sessionData.length}');
       csvContent.writeln('# 数据格式: CSV');
       csvContent.writeln(MPU9250Data.csvHeader());
-      
+
       for (MPU9250Data data in sessionData) {
         csvContent.writeln(data.toCsvString());
       }
-      
+
       await file.writeAsString(csvContent.toString());
       print('数据已保存到: ${file.path}');
-      
+
       // 显示保存成功的提示
       if (mounted) {
         _showToast('数据已保存: ${sessionData.length}条记录');
       }
-      
     } catch (e) {
       print('保存数据失败: $e');
       if (mounted) {
@@ -1040,11 +1217,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       zSpots.add(FlSpot(x, recentData[i].accelMg[2]));
     }
 
-
-
-
-
-  // 获取传感器颜色
+    // 获取传感器颜色
     Color sensorColor = _getSensorColor(sensorId);
 
     return Container(
@@ -1152,7 +1325,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                 minX: 0,
                 maxX: (recentData.length - 1).toDouble(),
                 minY: -2000, // -2g in mg
-                maxY: 2000,  // +2g in mg
+                maxY: 2000, // +2g in mg
                 lineBarsData: [
                   // X轴加速度
                   LineChartBarData(
@@ -1190,12 +1363,14 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
           ),
           const SizedBox(height: 8),
           // 传感器图例
-          _buildAccelLegend(sensorId, dataList.isNotEmpty ? dataList.last : null),
+          _buildAccelLegend(
+            sensorId,
+            dataList.isNotEmpty ? dataList.last : null,
+          ),
         ],
       ),
     );
   }
-
 
   // 构建陀螺仪图例
   Widget _buildGyroLegend(int sensorId, MPU9250Data? latestData) {
@@ -1206,12 +1381,25 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
-        _buildLegendItem('X轴', '${latestData.gyroDps[0].toStringAsFixed(1)}°/s', Colors.red),
-        _buildLegendItem('Y轴', '${latestData.gyroDps[1].toStringAsFixed(1)}°/s', Colors.green),
-        _buildLegendItem('Z轴', '${latestData.gyroDps[2].toStringAsFixed(1)}°/s', Colors.blue),
+        _buildLegendItem(
+          'X轴',
+          '${latestData.gyroDps[0].toStringAsFixed(1)}°/s',
+          Colors.red,
+        ),
+        _buildLegendItem(
+          'Y轴',
+          '${latestData.gyroDps[1].toStringAsFixed(1)}°/s',
+          Colors.green,
+        ),
+        _buildLegendItem(
+          'Z轴',
+          '${latestData.gyroDps[2].toStringAsFixed(1)}°/s',
+          Colors.blue,
+        ),
       ],
     );
   }
+
   // 构建陀螺仪图表
   Widget _buildGyroChart(int sensorId, List<MPU9250Data> dataList) {
     // 准备图表数据，只显示最近的数据点
@@ -1346,7 +1534,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                 minX: 0,
                 maxX: (recentData.length - 1).toDouble(),
                 minY: -500, // -500°/s
-                maxY: 500,  // +500°/s
+                maxY: 500, // +500°/s
                 lineBarsData: [
                   // X轴陀螺仪
                   LineChartBarData(
@@ -1384,12 +1572,16 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
           ),
           const SizedBox(height: 8),
           // 传感器图例
-          _buildGyroLegend(sensorId, dataList.isNotEmpty ? dataList.last : null),
+          _buildGyroLegend(
+            sensorId,
+            dataList.isNotEmpty ? dataList.last : null,
+          ),
         ],
       ),
     );
   }
-// 构建加速度图例
+
+  // 构建加速度图例
   Widget _buildAccelLegend(int sensorId, MPU9250Data? latestData) {
     if (latestData == null) {
       return const SizedBox.shrink();
@@ -1398,14 +1590,26 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
-        _buildLegendItem('X轴', '${latestData.accelMg[0].toStringAsFixed(1)}mg', Colors.red),
-        _buildLegendItem('Y轴', '${latestData.accelMg[1].toStringAsFixed(1)}mg', Colors.green),
-        _buildLegendItem('Z轴', '${latestData.accelMg[2].toStringAsFixed(1)}mg', Colors.blue),
+        _buildLegendItem(
+          'X轴',
+          '${latestData.accelMg[0].toStringAsFixed(1)}mg',
+          Colors.red,
+        ),
+        _buildLegendItem(
+          'Y轴',
+          '${latestData.accelMg[1].toStringAsFixed(1)}mg',
+          Colors.green,
+        ),
+        _buildLegendItem(
+          'Z轴',
+          '${latestData.accelMg[2].toStringAsFixed(1)}mg',
+          Colors.blue,
+        ),
       ],
     );
   }
 
-// 更新 _buildMultiSensorCharts 方法
+  // 更新 _buildMultiSensorCharts 方法
   Widget _buildMultiSensorCharts() {
     if (sensorDataMap.isEmpty) {
       return Container(
@@ -1450,14 +1654,13 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     return Column(children: charts);
   }
 
-  
   // 构建单个传感器的图表
   Widget _buildSensorChart(int sensorId, List<MPU9250Data> dataList) {
     // 准备图表数据，只显示最近的数据点
-    List<MPU9250Data> recentData = dataList.length > maxDataPoints 
-        ? dataList.sublist(dataList.length - maxDataPoints) 
+    List<MPU9250Data> recentData = dataList.length > maxDataPoints
+        ? dataList.sublist(dataList.length - maxDataPoints)
         : dataList;
-    
+
     List<FlSpot> pitchSpots = [];
     List<FlSpot> rollSpots = [];
     List<FlSpot> yawSpots = [];
@@ -1468,7 +1671,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       rollSpots.add(FlSpot(x, recentData[i].angleRoll));
       yawSpots.add(FlSpot(x, recentData[i].angleYaw));
     }
-    
+
     // 获取传感器颜色
     Color sensorColor = _getSensorColor(sensorId);
 
@@ -1615,12 +1818,15 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
           ),
           const SizedBox(height: 8),
           // 传感器图例
-          _buildSensorLegend(sensorId, dataList.isNotEmpty ? dataList.last : null),
+          _buildSensorLegend(
+            sensorId,
+            dataList.isNotEmpty ? dataList.last : null,
+          ),
         ],
       ),
     );
   }
-  
+
   // 获取传感器颜色
   Color _getSensorColor(int sensorId) {
     List<Color> colors = [
@@ -1653,7 +1859,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: _isRecording ? Colors.red.withOpacity(0.1) : Colors.amber.withOpacity(0.1),
+                color: _isRecording
+                    ? Colors.red.withOpacity(0.1)
+                    : Colors.amber.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
                   color: _isRecording ? Colors.red : Colors.amber,
@@ -1664,13 +1872,17 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    _isRecording ? Icons.fiber_manual_record : Icons.pause_circle,
+                    _isRecording
+                        ? Icons.fiber_manual_record
+                        : Icons.pause_circle,
                     color: _isRecording ? Colors.red : Colors.amber,
                     size: 16,
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    _isRecording ? '正在录制 (${sessionData.length}条数据)' : '录制已暂停 (${sessionData.length}条数据)',
+                    _isRecording
+                        ? '正在录制 (${sessionData.length}条数据)'
+                        : '录制已暂停 (${sessionData.length}条数据)',
                     style: TextStyle(
                       color: _isRecording ? Colors.red : Colors.amber[800],
                       fontWeight: FontWeight.bold,
@@ -1718,16 +1930,19 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
             children: [
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: _canStartRecording && !_isRecording && !_isRecordingPaused 
-                      ? _startRecording 
+                  onPressed:
+                      _canStartRecording && !_isRecording && !_isRecordingPaused
+                      ? _startRecording
                       : (_isRecording ? _pauseRecording : null),
                   icon: Icon(
-                    _isRecording ? Icons.pause : Icons.fiber_manual_record, 
-                    size: 18
+                    _isRecording ? Icons.pause : Icons.fiber_manual_record,
+                    size: 18,
                   ),
                   label: Text(_isRecording ? '暂停录制' : '开始录制'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _isRecording ? Colors.amber : Colors.orange,
+                    backgroundColor: _isRecording
+                        ? Colors.amber
+                        : Colors.orange,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
@@ -1767,23 +1982,35 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       ),
     );
   }
-  
+
   // 构建传感器图例
   Widget _buildSensorLegend(int sensorId, MPU9250Data? latestData) {
     if (latestData == null) {
       return const SizedBox.shrink();
     }
-    
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
-        _buildLegendItem('俯仰角', '${latestData.anglePitch.toStringAsFixed(1)}°', Colors.red),
-        _buildLegendItem('横滚角', '${latestData.angleRoll.toStringAsFixed(1)}°', Colors.green),
-        _buildLegendItem('偏航角', '${latestData.angleYaw.toStringAsFixed(1)}°', Colors.blue),
+        _buildLegendItem(
+          '俯仰角',
+          '${latestData.anglePitch.toStringAsFixed(1)}°',
+          Colors.red,
+        ),
+        _buildLegendItem(
+          '横滚角',
+          '${latestData.angleRoll.toStringAsFixed(1)}°',
+          Colors.green,
+        ),
+        _buildLegendItem(
+          '偏航角',
+          '${latestData.angleYaw.toStringAsFixed(1)}°',
+          Colors.blue,
+        ),
       ],
     );
   }
-  
+
   // 构建图例
   Widget _buildChartLegend() {
     if (sensorDataMap.isEmpty) {
@@ -1792,7 +2019,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
 
     List<Widget> legendItems = [];
     int totalDataPoints = 0;
-    
+
     sensorDataMap.forEach((sensorId, dataList) {
       totalDataPoints += dataList.length;
       if (dataList.isNotEmpty) {
@@ -1825,7 +2052,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         );
       }
     });
-    
+
     return Container(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -1854,16 +2081,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 12,
-              height: 2,
-              color: color,
-            ),
+            Container(width: 12, height: 2, color: color),
             const SizedBox(width: 4),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 12),
-            ),
+            Text(label, style: const TextStyle(fontSize: 12)),
           ],
         ),
         const SizedBox(height: 2),
@@ -1883,14 +2103,11 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   void _showToast(String message) {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          duration: const Duration(seconds: 2),
-        ),
+        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
       );
     }
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1911,7 +2128,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          
+
           // 输入框
           Padding(
             padding: const EdgeInsets.all(16.0),
@@ -1924,7 +2141,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
               ),
             ),
           ),
-          
+
           // 按钮组
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -1946,9 +2163,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
               ],
             ),
           ),
-          
+
           const SizedBox(height: 16),
-          
+
           // 可滚动内容区域
           Expanded(
             child: SingleChildScrollView(
@@ -1973,21 +2190,26 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                                 : null,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: Colors.grey.shade300),
+                              borderSide: BorderSide(
+                                color: Colors.grey.shade300,
+                              ),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(8),
                               borderSide: const BorderSide(color: Colors.blue),
                             ),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
                           ),
                         );
                       },
                     ),
                   ),
-                  
+
                   const SizedBox(height: 12),
-                  
+
                   // 设备列表
                   Container(
                     height: isConnected ? 120 : 200,
@@ -2002,7 +2224,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
                             color: Colors.grey[100],
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(8),
+                            ),
                           ),
                           child: Row(
                             children: [
@@ -2010,7 +2234,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                               const SizedBox(width: 8),
                               Text(
                                 '蓝牙设备列表 (${filteredDeviceList.length}/${deviceList.length})',
-                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ],
                           ),
@@ -2019,7 +2245,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                           child: filteredDeviceList.isEmpty
                               ? Center(
                                   child: Text(
-                                    deviceList.isEmpty 
+                                    deviceList.isEmpty
                                         ? '暂无设备\n点击"开始搜索"查找设备'
                                         : '未找到匹配的设备\n请尝试其他关键字',
                                     textAlign: TextAlign.center,
@@ -2029,11 +2255,14 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                               : ListView.builder(
                                   itemCount: filteredDeviceList.length,
                                   itemBuilder: (context, index) {
-                                    BluetoothDevice device = filteredDeviceList[index];
+                                    BluetoothDevice device =
+                                        filteredDeviceList[index];
                                     return ListTile(
                                       dense: true,
                                       title: Text(
-                                        device.platformName.isNotEmpty ? device.platformName : "未知设备",
+                                        device.platformName.isNotEmpty
+                                            ? device.platformName
+                                            : "未知设备",
                                         style: const TextStyle(fontSize: 14),
                                       ),
                                       subtitle: Text(
@@ -2041,9 +2270,17 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                                         style: const TextStyle(fontSize: 12),
                                       ),
                                       onTap: () => _connectToDevice(device),
-                                      trailing: connectedDevice == device 
-                                          ? const Icon(Icons.check_circle, color: Colors.green, size: 20)
-                                          : const Icon(Icons.bluetooth_disabled, size: 16, color: Colors.grey),
+                                      trailing: connectedDevice == device
+                                          ? const Icon(
+                                              Icons.check_circle,
+                                              color: Colors.green,
+                                              size: 20,
+                                            )
+                                          : const Icon(
+                                              Icons.bluetooth_disabled,
+                                              size: 16,
+                                              color: Colors.grey,
+                                            ),
                                     );
                                   },
                                 ),
@@ -2051,9 +2288,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                       ],
                     ),
                   ),
-                  
+
                   const SizedBox(height: 16),
-                  
+
                   // 数据传输区域
                   Row(
                     children: [
@@ -2072,11 +2309,18 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.send, size: 14, color: Colors.blue),
+                                  const Icon(
+                                    Icons.send,
+                                    size: 14,
+                                    color: Colors.blue,
+                                  ),
                                   const SizedBox(width: 4),
                                   const Text(
                                     '发送数据',
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -2093,7 +2337,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                           ),
                         ),
                       ),
-                      
+
                       // 接收数据显示区域
                       Expanded(
                         child: Container(
@@ -2109,11 +2353,18 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.download, size: 14, color: Colors.green),
+                                  const Icon(
+                                    Icons.download,
+                                    size: 14,
+                                    color: Colors.green,
+                                  ),
                                   const SizedBox(width: 4),
                                   const Text(
                                     '接收数据',
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -2132,9 +2383,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                       ),
                     ],
                   ),
-                  
+
                   const SizedBox(height: 16),
-                  
+
                   // 清除日志按钮
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -2150,7 +2401,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                       ),
                     ),
                   ),
-                  
+
                   // 功能按钮组（设备连接后显示）
                   if (isConnected) ...[
                     const SizedBox(height: 16),
@@ -2176,7 +2427,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                     _buildControlButtons(),
                     const SizedBox(height: 20),
                   ],
-                  
+
                   // 角度数据图表区域
                   if (isConnected) ...[
                     const SizedBox(height: 16),
