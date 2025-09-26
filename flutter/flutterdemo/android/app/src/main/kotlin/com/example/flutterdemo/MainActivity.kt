@@ -1,4 +1,4 @@
-package com.example.flutterdemo
+package com.project.vibrantmotion
 
 import io.flutter.embedding.android.FlutterActivity
 
