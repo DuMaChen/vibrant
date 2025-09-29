@@ -44,6 +44,7 @@ dependencies:
   tflite_flutter: ^0.11.0 # 添加TensorFlow Lite库依赖
   file_picker: ^8.1.6 # 添加文件选择器库依赖, 更新到兼容版本
   shared_preferences: ^2.2.2 # 添加本地存储库依赖
+  http: ^1.1.0 # 添加HTTP请求库依赖，用于AI聊天API调用
 
 dev_dependencies:
   flutter_test:
@@ -105,6 +106,13 @@ flutter:
 flutter_icons:
     android: true
     ios: true
-    image_path: "assets/images/Vibrant Motion Logo.png"
+    image_path: "assets/images/vibrant_motion_logo.png"
+
+
+flutter_native_splash:
+  #color: "#42a5f5"                  # 启动画面的背景颜色
+  background_image: assets/images/splash.png   # 启动画面的图像路径
+  android: true
+  ios: true
 
 

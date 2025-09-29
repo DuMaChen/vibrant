@@ -615,7 +615,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       if (mpu9250Data != null) {
         _processMPU9250DataBySensor(mpu9250Data);
         // 减少Toast频率，避免UI卡顿，只在录制状态下显示录制数据计数
-        if (sessionData.length % 10 == 0) {
+        if (sessionData.length % 100 == 0) {
           _showToast("已录制${sessionData.length}条运动数据");
         }
       } else {
@@ -1262,7 +1262,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                 gridData: FlGridData(
                   show: true,
                   drawVerticalLine: true,
-                  horizontalInterval: 500, // mg单位
+                  horizontalInterval: 300, // mg单位
                   verticalInterval: 10,
                   getDrawingHorizontalLine: (value) {
                     return FlLine(
@@ -1304,7 +1304,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      interval: 500,
+                      interval: 100,
                       reservedSize: 45,
                       getTitlesWidget: (double value, TitleMeta meta) {
                         return SideTitleWidget(
@@ -1324,8 +1324,8 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                 ),
                 minX: 0,
                 maxX: (recentData.length - 1).toDouble(),
-                minY: -2000, // -2g in mg
-                maxY: 2000, // +2g in mg
+                minY: -300, // -300mg
+                maxY: 300, // +300mg
                 lineBarsData: [
                   // X轴加速度
                   LineChartBarData(
@@ -1463,7 +1463,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                 gridData: FlGridData(
                   show: true,
                   drawVerticalLine: true,
-                  horizontalInterval: 100,
+                  horizontalInterval: 300,
                   verticalInterval: 10,
                   getDrawingHorizontalLine: (value) {
                     return FlLine(
@@ -1509,7 +1509,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      interval: 200,
+                      interval: 300,
                       reservedSize: 42,
                       getTitlesWidget: (value, meta) {
                         return SideTitleWidget(
@@ -1533,8 +1533,8 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                 ),
                 minX: 0,
                 maxX: (recentData.length - 1).toDouble(),
-                minY: -500, // -500°/s
-                maxY: 500, // +500°/s
+                minY: -1500, // -1500°/s
+                maxY: 1500, // +1500°/s
                 lineBarsData: [
                   // X轴陀螺仪
                   LineChartBarData(
