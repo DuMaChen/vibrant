@@ -73,6 +73,9 @@ flutter:
     - assets/models/activity_model.tflite
     - assets/images/splash.png
     - assets/images/Vibrant Motion Logo.png
+    - assets/models/lightweight_activity_model.tflite
+    - assets/models/scaler_info.json
+    - assets/models/label_map.txt
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

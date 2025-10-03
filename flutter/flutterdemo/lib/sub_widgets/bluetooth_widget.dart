@@ -47,6 +47,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   MPU9250Data? latestMPU9250Data;
   List<MPU9250Data> sessionData = [];
   Map<int, List<MPU9250Data>> sensorDataMap = {}; // 按传感器ID分组存储数据
+  Map<int, MPU9250Data> _latestSensorData = {};
+  Timer? _predictionTimer;
+  int _requiredSensorCount = 2; // 需要的传感器数量，根据实际情况调整
   DateTime? connectionStartTime;
   String? currentDeviceId;
 
@@ -73,6 +76,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
 
   // 模型管理器
   ModelManager? _modelManager;
+
+  String? _currentActivityType; // 当前运动类别
+  double? _currentActivityProb; // 当前运动类别概率
 
   @override
   void initState() {
@@ -109,6 +115,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     // 清理数据
     sessionData.clear();
     angleDataPoints.clear();
+    _predictionTimer?.cancel();
 
     super.dispose();
   }
@@ -664,68 +671,90 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     try {
       // 数据有效性检查
       if (!_isValidAngleData(data)) {
-        print('无效的角度数据: $data');
+        print('无效的传感器数据: $data');
         return;
       }
 
       setState(() {
         latestMPU9250Data = data;
-
-        // 只有在录制状态下才将数据添加到会话数据中
+        // 录制状态下保存数据
         if (_isRecording) {
-          // 内存管理：限制会话数据大小
           if (sessionData.length > 10000) {
             sessionData = sessionData.sublist(sessionData.length - 8000);
             print('会话数据过多，已清理旧数据');
           }
           sessionData.add(data);
-
-          // 按传感器ID分组存储数据
+          // 按传感器ID分组存储
           int sensorId = data.sensorId;
           if (!sensorDataMap.containsKey(sensorId)) {
             sensorDataMap[sensorId] = [];
           }
           sensorDataMap[sensorId]!.add(data);
-
-          // 限制每个传感器的数据量
           if (sensorDataMap[sensorId]!.length > 5000) {
-            sensorDataMap[sensorId] = sensorDataMap[sensorId]!.sublist(
-              sensorDataMap[sensorId]!.length - 4000,
-            );
-            print('传感器$sensorId数据过多，已清理旧数据');
+            sensorDataMap[sensorId] = sensorDataMap[sensorId]!.sublist(sensorDataMap[sensorId]!.length - 4000);
           }
         }
 
-        // 提取15个特征值并进行预测
-        List<double> features = _extract15Features(data);
-        List<double>? prediction = _predictWithModel(features);
-        if (prediction != null) {
-          print('模型预测结果: $prediction');
-          // 可在此处添加预测结果的UI展示逻辑
-        }
+        // 缓存最新的传感器数据
+        _latestSensorData[data.sensorId] = data;
 
-        // 添加到图表数据点（实时显示）
+        // 取消之前的定时器，避免重复预测
+        _predictionTimer?.cancel();
+
+        // 启动新的定时器，等待其他传感器数据
+        _predictionTimer = Timer(const Duration(milliseconds: 50), () {
+          // 检查是否收集到了所有必要传感器的数据
+          if (_latestSensorData.length >= _requiredSensorCount) {
+            _performPredictionWithAllSensors();
+          }
+        });
+
+        // 图表数据处理
         angleDataPoints.add(AngleDataPoint.fromMPU9250Data(data));
         accelDataPoints.add(AccelDataPoint.fromMPU9250Data(data));
-        // 限制数据点数量，保持图表性能
         if (angleDataPoints.length > maxDataPoints) {
-          angleDataPoints.removeRange(
-            0,
-            angleDataPoints.length - maxDataPoints,
-          );
+          angleDataPoints.removeRange(0, angleDataPoints.length - maxDataPoints);
         }
         if (accelDataPoints.length > maxDataPoints) {
-          accelDataPoints.removeRange(
-            0,
-            accelDataPoints.length - maxDataPoints,
-          );
+          accelDataPoints.removeRange(0, accelDataPoints.length - maxDataPoints);
         }
       });
 
-      // 限制UI更新频率，避免过于频繁的重绘
       _throttleChartUpdate();
     } catch (e) {
       print('处理传感器数据出错: $e');
+    }
+  }
+
+  void _performPredictionWithAllSensors() {
+    if (_latestSensorData.isEmpty || _latestSensorData.length != 2) {
+      // 确保只有2个传感器且数据同步（由下位机保证）
+      return;
+    }
+
+    Map<String, dynamic>? finalPrediction;
+    // 按传感器ID排序，确保推理顺序固定（下位机保证同序号同步）
+    List<int> sortedSensorIds = _latestSensorData.keys.toList()..sort();
+
+    for (int sensorId in sortedSensorIds) {
+      MPU9250Data data = _latestSensorData[sensorId]!;
+      // 提取单个传感器的6特征（陀螺仪3轴+加速度3轴）
+      List<double> singleSensorFeatures = _extract6AxisFeatures(data);
+
+      // 逐个传感器送入模型推理
+      Map<String, dynamic>? predictionResult = _predictWithModel(singleSensorFeatures);
+      if (predictionResult != null) {
+        // 保存当前推理结果，最后一个传感器的结果会覆盖前面的
+        finalPrediction = predictionResult;
+        print('传感器$sensorId 推理结果：${predictionResult['predicted_class']}（概率：${(predictionResult['max_probability'] * 100).toStringAsFixed(1)}%）');
+      }
+    }
+
+    // 仅使用最后一个传感器的推理结果更新UI
+    if (finalPrediction != null) {
+      final className = finalPrediction['predicted_class'];
+      final probability = finalPrediction['max_probability'];
+      _updatePredictionUI(className, probability);
     }
   }
 
@@ -750,6 +779,18 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
 
     return true;
   }
+
+  void _updatePredictionUI(String className, double probability) {
+    // 仅当概率>0.5或类别变化时更新UI（避免频繁刷新）
+    if ((_currentActivityType != className) || (probability > 0.5 && ( _currentActivityProb == null || (probability - _currentActivityProb!).abs() > 0.1))) {
+      setState(() {
+        _currentActivityType = className;
+        _currentActivityProb = probability;
+      });
+    }
+  }
+
+
 
   // 识别数据包类型
   PacketType _identifyPacketType(List<int> data) {
@@ -853,31 +894,15 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     });
   }
 
-  // 提取15个特征值（与训练脚本特征对应）
-  List<double> _extract15Features(MPU9250Data data) {
-    // 1-3: 加速度原始值(X,Y,Z)
-    // 4-6: 陀螺仪原始值(X,Y,Z)
-    // 7-9: 陀螺仪度数/秒(X,Y,Z)
-    // 10-12: 角度值(俯仰角,横滚角,偏航角)
-    // 13: 加速度模长
-    // 14: 陀螺仪模长
-    // 15: 角度综合值（俯仰角+横滚角）
+  List<double> _extract6AxisFeatures(MPU9250Data data) {
+    // 特征顺序严格匹配scaler_info.json：gyroX_dps → gyroY_dps → gyroZ_dps → accelX_mg → accelY_mg → accelZ_mg
     return [
-      data.accelRaw[0].toDouble(),
-      data.accelRaw[1].toDouble(),
-      data.accelRaw[2].toDouble(),
-      data.gyroRaw[0].toDouble(),
-      data.gyroRaw[1].toDouble(),
-      data.gyroRaw[2].toDouble(),
-      data.gyroDps[0].toDouble(),
-      data.gyroDps[1].toDouble(),
-      data.gyroDps[2].toDouble(),
-      data.anglePitch.toDouble(),
-      data.angleRoll.toDouble(),
-      data.angleYaw.toDouble(),
-      _calculateMagnitude(data.accelRaw), // 加速度模长
-      _calculateMagnitude(data.gyroRaw), // 陀螺仪模长
-      (data.anglePitch + data.angleRoll).toDouble(), // 角度综合值
+      data.gyroDps[0].toDouble(),  // 陀螺仪X轴（°/s）
+      data.gyroDps[1].toDouble(),  // 陀螺仪Y轴（°/s）
+      data.gyroDps[2].toDouble(),  // 陀螺仪Z轴（°/s）
+      data.accelMg[0].toDouble(),  // 加速度X轴（mg）
+      data.accelMg[1].toDouble(),  // 加速度Y轴（mg）
+      data.accelMg[2].toDouble()   // 加速度Z轴（mg）
     ];
   }
 
@@ -888,13 +913,13 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     ).toDouble();
   }
 
-  // 保持原有预测调用方法，确保输入为15个特征
-  List<double>? _predictWithModel(List<double> inputData) {
+  // 保持原有预测调用方法，确保输入为特征
+  Map<String, dynamic>? _predictWithModel(List<double> inputData) {
     if (_modelManager == null || !_modelManager!.isModelLoaded) {
       _showToast('模型未加载，无法预测');
       return null;
     }
-
+    // 调用修改后的predict方法，返回结构化结果
     return _modelManager!.predict(inputData);
   }
 
@@ -1893,6 +1918,34 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
               ),
             ),
             const SizedBox(height: 12),
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.blue.withOpacity(0.05),
+                border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.run_circle, color: Colors.blue, size: 20),
+                  const SizedBox(width: 8),
+                  Text(
+                    _currentActivityType != null
+                        ? '当前运动类别：$_currentActivityType（可信度：${(_currentActivityProb! * 100).toStringAsFixed(1)}%）'
+                        : '等待模型推理...',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: _currentActivityType != null ? Colors.blue : Colors.grey,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
           ],
           // 第一行：启动设备和停止设备
           Row(
@@ -1978,6 +2031,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
               ),
             ),
           ),
+
         ],
       ),
     );

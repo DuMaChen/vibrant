@@ -1,0 +1,5 @@
+0,downstairs
+1,sitting
+2,stepping
+3,upstairs
+4,walking
