@@ -106,6 +106,10 @@ typedef struct {
   volatile uint8_t count; // 当前元素数量
 } CtrlQueue;
 
+#define CACHE_SIZE 24  // 每个设备缓存的数据包数量
+#define SEQ_DIFF_THRESHOLD 2  // 序号差阈值
+#define MAX_DEVICES 10
+
 void ctrl_queue_init(CtrlQueue *queue);
 bool ctrl_queue_enqueue(CtrlQueue *queue, const CtrlSignalTypedef *signal);
 bool ctrl_queue_dequeue(CtrlQueue *queue, CtrlSignalTypedef *signal);
@@ -124,7 +128,7 @@ uint8_t calibrate_icm(void);
 uint8_t emergency_stop(void);
 uint8_t analyze_ble_ctrl(uint8_t *ack_data);
 uint8_t send_ble_ack(uint8_t target_id, uint8_t comm_flag, uint8_t ctrl_signal,
-                     uint32_t sequence_num, uint32_t timestamp);
+                     uint32_t sequence_num, uint32_t timestamp, uint8_t optional_alloc_id);
 uint8_t analyze_ack_from_sensor(uint8_t *ack_data);
 uint8_t listening_ack_from_sensor(uint8_t expected_seq_num,
                                   uint8_t expected_comm_flag = 0x00,
@@ -132,5 +136,7 @@ uint8_t listening_ack_from_sensor(uint8_t expected_seq_num,
                                   uint32_t timeout_ms = 2000,
                                   void (*callback)() = nullptr);
 void sensor_task(void *param);
+bool check_device_cache_has_seq(uint8_t device_idx, uint16_t target_seq);
+bool get_data_from_cache(uint8_t device_idx, uint16_t target_seq, uint8_t *out_data);
 
 #endif // _COMM_TYPEDEF_HPP_

@@ -21,13 +21,17 @@
 static_assert(PAYLOAD_SIZE == sizeof(CtrlSignalTypedef),
               "PAYLOAD_SIZE must match CtrlSignalTypedef size!");
 
-// 设备信息结构体
+// 扩展设备信息结构体（替换原有结构体定义）
 typedef struct {
   uint8_t device_id;                 // 设备ID
   uint32_t last_seq;                 // 最后接收的序列号
   bool is_connected;                 // 设备是否已连接
   uint8_t latest_data[PAYLOAD_SIZE]; // 最新数据包
-  uint8_t unicast_addr[5];           // 新增：单播地址（Si24R1地址为5字节）
+  uint8_t unicast_addr[5];           // 单播地址
+  // 新增缓存字段
+  uint8_t data_cache[CACHE_SIZE][PAYLOAD_SIZE]; // 数据包缓存
+  uint16_t seq_cache[CACHE_SIZE];               // 序列号缓存
+  uint8_t cache_index;                          // 缓存索引（循环使用）
 } DeviceInfo;
 
 // 事件标志定义
@@ -38,6 +42,7 @@ TaskHandle_t sensor_task_handle = NULL;
 // 全局变量
 uint8_t rx_buffer[PAYLOAD_SIZE];
 uint32_t last_tx_time = 0;
+uint32_t start_sync_cd = 0;
 uint32_t received_count = 0;
 uint32_t current_seq = 1;
 CtrlQueue g_ctrl_queue;
@@ -45,8 +50,6 @@ CtrlQueue g_ctrl_queue;
 // 串口复位命令检测相关变量
 char serialResetCmd[4] = {0}; // 存储接收的"RST"命令
 uint8_t serialCmdIndex = 0;   // 命令字符索引
-
-#define MAX_DEVICES 10
 
 DeviceInfo connected_devices[MAX_DEVICES]; // 设备列表
 uint8_t device_count = 0;                  // 已连接设备数量
@@ -254,9 +257,9 @@ void loop() {
       // 解析数据包（假设IMU数据包包头包含设备ID和序列号）
       uint8_t device_id = imu->sensor_id;
       uint32_t imu_seq = imu->pkt_seq;
-      if (unordered) {
-        current_seq = imu_seq;
-      }
+      // if (unordered) {
+      //   current_seq = imu_seq;
+      // }
 
       // 原始数据或角度数据、序列号有效才更新设备数据
       if (is_raw_valid && is_angle_valid) {
@@ -270,64 +273,125 @@ void loop() {
         USBSerial.print(", from device: [");
         USBSerial.print(device_id);
         USBSerial.println("] ");
-        // for (int i = 0; i < PAYLOAD_SIZE; i++) {
-        //   if (rx_buffer[i] < 0x10)
-        //     USBSerial.print("0");
-        //   USBSerial.print(rx_buffer[i], HEX);
-        //   USBSerial.print(" ");
-        // }
+
       } else {
-        USBSerial.println("Not valid sensor data");
-        // 清除接收标志并跳过处理
-        // SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
+        // 无效数据：使用缓存的上一个有效数据包替代
+        USBSerial.println("Invalid sensor data, using last cached data");
+        add_device(device_id); // 确保设备已在列表中
+        int dev_idx = find_device_index(device_id);
+        
+        if (dev_idx != -1) {
+          // 获取缓存索引（当前索引的前一个位置为最近有效数据）
+          uint8_t cache_idx = connected_devices[dev_idx].cache_index;
+          uint8_t last_valid_idx = (cache_idx - 1 + CACHE_SIZE) % CACHE_SIZE;
+          uint16_t last_valid_seq = connected_devices[dev_idx].seq_cache[last_valid_idx];
+          
+          // 检查缓存中是否有有效数据（假设初始序列号不为0）
+          if (last_valid_seq != 0) {
+            uint8_t *last_valid_data = connected_devices[dev_idx].data_cache[last_valid_idx];
+            // 使用缓存数据更新设备（保持序列号连续性）
+            update_device_data(device_id, last_valid_seq, last_valid_data);
+            USBSerial.printf("Replaced with device %d's last valid data (seq: %u)\n", 
+                           device_id, last_valid_seq);
+          } else {
+            USBSerial.println("No valid cached data available for replacement");
+          }
+        } else {
+          USBSerial.println("Device not found in cache, cannot replace data");
+        }
       }
     }
 
     SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR); // 清除接收标志
   }
 
-  // 检查所有设备是否同步到当前序列号
-  if (check_all_devices_synced(current_seq)) {
-    USBSerial.printf("\nAll devices synced at seq: %u, sending via BLE\n",
-                     current_seq);
-    current_seq++;
+  static uint32_t last_sync_send_time = 0; // 记录上次发送SYNC的时间
+  const uint32_t SYNC_INTERVAL_MS = 500;   // SYNC信号最小发送间隔（500ms）
 
-    if (deviceConnected) {
-      // 蓝牙连接，依次发送所有设备的数据包
-      for (int i = 0; i < device_count; i++) {
-        uint8_t ble_data[PAYLOAD_SIZE];
-        memcpy(&ble_data[0], connected_devices[i].latest_data, PAYLOAD_SIZE);
+  bool all_devices_have_current_seq = true;
+  int32_t min_sub_seq = INT32_MAX;
+  bool all_sub_ahead = true;
 
-        rfDataCharacteristic.setValue(ble_data, PAYLOAD_SIZE);
-        rfDataCharacteristic.notify();
-        delay(10); // 给BLE一点处理时间
-      }
-      USBSerial.println("\nAll synced data sent via BLE");
-    } else {
-      USBSerial.println("\nBLE not connected, synced data not sent");
+  // 收集从机序列号信息
+  for (int i = 0; i < device_count; i++) {
+    if (!check_device_cache_has_seq(i, current_seq)) {
+      all_devices_have_current_seq = false;
     }
 
-  } else {
+    // 判断从机是否都领先主机（从机序号 > 主机序号）
+    if (connected_devices[i].last_seq <= current_seq) {
+      all_sub_ahead = false;
+    }
+    // 记录从机最小序列号（仅考虑领先的从机）
+    if (connected_devices[i].last_seq > current_seq &&
+        connected_devices[i].last_seq < min_sub_seq) {
+      min_sub_seq = connected_devices[i].last_seq;
+    }
+  }
 
-    // 要求未同步设备重新发送数据包
-    // for (int i = 0; i < device_count; i++) {
-    //   if (connected_devices[i].last_seq < current_seq) {
-    //     // 向未同步设备发出请求包
-    //     CtrlSignalTypedef request_signal;
-    //     request_signal.main_id = CONTROLLER_ID;
-    //     request_signal.target_id = connected_devices[i].device_id;
-    //     request_signal.comm_flag = COMM_FLAG_URG;
-    //     request_signal.control_signal = 0x00;
-    //     request_signal.checksum = 0x00;
+  // 情况1：所有设备都有当前序号，正常递增
+  if (all_devices_have_current_seq && device_count > 0) {
+    USBSerial.printf("\nAll devices have seq: %u, sending via BLE\n",
+                     current_seq);
+    if (deviceConnected) {
+      for (int i = 0; i < device_count; i++) {
+        uint8_t ble_data[PAYLOAD_SIZE];
+        if (get_data_from_cache(i, current_seq, ble_data)) {
+          rfDataCharacteristic.setValue(ble_data, PAYLOAD_SIZE);
+          rfDataCharacteristic.notify();
+          delay(10);
+        }
+      }
+      USBSerial.println("Synced data sent via BLE");
+    } else {
+      USBSerial.println("BLE not connected, data not sent");
+    }
+    current_seq++;
+  }
+  // 情况2：主机落后所有从机，主动追赶
+  else if (all_sub_ahead && device_count > 0 && min_sub_seq != INT32_MAX) {
+    int32_t seq_diff = min_sub_seq - current_seq;
+    if (seq_diff > SEQ_DIFF_THRESHOLD) {
+      USBSerial.printf(
+          "Host is behind all subs. Syncing current_seq from %u to %u\n",
+          current_seq, min_sub_seq);
+      current_seq = min_sub_seq; // 直接同步到从机最小序号
+    }
+  }
+  // 情况3：部分从机领先过多，发送SYNC（带频率限制）
+  else {
+    uint32_t now = millis();
+    // 检查是否超过最小发送间隔
+    if (now - last_sync_send_time > SYNC_INTERVAL_MS) {
+      for (int i = 0; i < device_count; i++) {
+        int32_t seq_diff = connected_devices[i].last_seq - current_seq;
+        // 仅在从机序号 > 主机序号，且差异超阈值时发送SYNC
+        if (seq_diff > SEQ_DIFF_THRESHOLD) {
+          USBSerial.printf("Device %d seq diff %d > %d, sending sync signal\n",
+                           connected_devices[i].device_id, seq_diff,
+                           SEQ_DIFF_THRESHOLD);
 
-    //     send_ctrl_signal(&request_signal,
-    //                      "Requesting unsynced device data");
-    //   }
-    // }
+          CtrlSignalTypedef sync_signal;
+          memset(&sync_signal, 0, sizeof(sync_signal));
+          sync_signal.main_id = CONTROLLER_ID;
+          sync_signal.target_id = connected_devices[i].device_id;
+          sync_signal.control_signal = CTRL_SIGNAL_SYNC;
+          sync_signal.comm_flag = COMM_FLAG_URG; // 标记紧急同步
+          sync_signal.sequence_num = current_seq;
+          sync_signal.timestamp = micros();
+          sync_signal.checksum = calc_checksum(&sync_signal);
+
+          send_ctrl_signal(&sync_signal, "URG+SYNC signal",
+                           connected_devices[i].unicast_addr);
+        }
+      }
+      last_sync_send_time = now; // 更新最后发送时间
+    }
   }
 
   // 短延时平衡CPU负载和响应速度
   delay(10);
+  start_sync_cd = start_sync_cd > 0 ? start_sync_cd - 1 : 0;
 }
 
 uint8_t SPIx_ReadWriteByte(uint8_t data) { return hspi.transfer(data); }
@@ -572,7 +636,7 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal, const char *extra_info,
       USBSerial.print("TX Timeout! ");
       break;
     }
-    delayMicroseconds(100);
+    delayMicroseconds(80);
   }
 
   // 清空发送FIFO并切回接收模式（保持原有逻辑）
@@ -591,12 +655,21 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal, const char *extra_info,
   }
 }
 
-// 添加新设备
+// 添加新设备（初始化缓存）
 void add_device(uint8_t device_id) {
   if (device_count < MAX_DEVICES && find_device_index(device_id) == -1) {
     connected_devices[device_count].device_id = device_id;
     connected_devices[device_count].last_seq = 0;
     connected_devices[device_count].is_connected = true;
+    memset(connected_devices[device_count].latest_data, 0, PAYLOAD_SIZE);
+    memset(connected_devices[device_count].unicast_addr, 0, 5);
+    // 初始化缓存
+    memset(connected_devices[device_count].seq_cache, 0,
+           sizeof(uint16_t) * CACHE_SIZE);
+    memset(connected_devices[device_count].data_cache, 0,
+           sizeof(uint8_t) * CACHE_SIZE * PAYLOAD_SIZE);
+    connected_devices[device_count].cache_index = 0;
+
     device_count++;
     USBSerial.printf("Added new device: 0x%02X, total: %d\n", device_id,
                      device_count);
@@ -624,7 +697,7 @@ uint8_t boot_sensors() {
   const uint32_t syn_seq = syn_signal.sequence_num; // 记录SYN序列号
 
   // 2. 初始化ACK收集变量
-  const uint32_t HANDSHAKE_TIMEOUT = 1000; // 1秒超时时间
+  const uint32_t HANDSHAKE_TIMEOUT = 600; // 超时时间
   const uint32_t start_time = millis();
   uint8_t next_available_id = 1; // 从1开始分配ID（0为广播/未分配）
 
@@ -648,7 +721,7 @@ uint8_t boot_sensors() {
       }
     }
   }
-  delay(600);
+  delay(100);
 
   // 4. 处理第二次握手包，提取单播地址并发送第三次握手
   CtrlSignalTypedef rx_signal;
@@ -728,7 +801,7 @@ uint8_t boot_sensors() {
   USBSerial.printf("\nHandshake completed. Total %d subsensors responded.\n",
                    valid_ack_count);
   is_initialized = true;
-  return valid_ack_count > 0 ? 0 : 1; // 0表示至少有一个从机响应，1表示无响应
+  return valid_ack_count;
 }
 
 // 查找设备在列表中的索引
@@ -741,13 +814,51 @@ int find_device_index(uint8_t device_id) {
   return -1;
 }
 
-// 更新设备数据
+// 更新设备数据（包含缓存逻辑）
 void update_device_data(uint8_t device_id, uint16_t seq, uint8_t *data) {
   int index = find_device_index(device_id);
   if (index != -1) {
+    // 更新最新序列号和数据
     connected_devices[index].last_seq = seq;
     memcpy(connected_devices[index].latest_data, data, PAYLOAD_SIZE);
+
+    // 更新缓存（循环覆盖旧数据）
+    uint8_t cache_idx = connected_devices[index].cache_index;
+    connected_devices[index].seq_cache[cache_idx] = seq;
+    memcpy(connected_devices[index].data_cache[cache_idx], data, PAYLOAD_SIZE);
+
+    // 更新缓存索引（循环递增）
+    connected_devices[index].cache_index = (cache_idx + 1) % CACHE_SIZE;
   }
+}
+
+// 检查设备缓存中是否包含目标序列号
+bool check_device_cache_has_seq(uint8_t device_idx, uint16_t target_seq) {
+  if (device_idx < 0 || device_idx >= device_count)
+    return false;
+
+  for (uint8_t i = 0; i < CACHE_SIZE; i++) {
+    if (connected_devices[device_idx].seq_cache[i] == target_seq) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// 从设备缓存中获取目标序列号的数据包
+bool get_data_from_cache(uint8_t device_idx, uint16_t target_seq,
+                         uint8_t *out_data) {
+  if (device_idx < 0 || device_idx >= device_count)
+    return false;
+
+  for (uint8_t i = 0; i < CACHE_SIZE; i++) {
+    if (connected_devices[device_idx].seq_cache[i] == target_seq) {
+      memcpy(out_data, connected_devices[device_idx].data_cache[i],
+             PAYLOAD_SIZE);
+      return true;
+    }
+  }
+  return false;
 }
 
 // 检查所有设备是否都有相同的序列号
@@ -809,12 +920,8 @@ uint8_t start_recoring(void) {
   start_signal.alloc_id = 0;
   memset(start_signal.reserved, 0, sizeof(start_signal.reserved));
   start_signal.checksum = 0; // 临时清零，发送时计算
-
+  start_sync_cd = 5000;      // 启动同步CD计时器
   send_ctrl_signal(&start_signal, "Start signal");
-
-  current_seq++;
-
-  unordered = true;
 
   auto acked_sub_sensors = listening_ack_from_sensor(
       start_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_START, 2000,
@@ -823,6 +930,13 @@ uint8_t start_recoring(void) {
   if (acked_sub_sensors < device_count || device_count == 0) {
     return 1; // 超时或未收到任何ACK
   }
+  uint32_t min_base_seq = 0xFFFF;
+  for (int i = 0; i < device_count; i++) {
+    if (min_base_seq > connected_devices[i].last_seq) // 从ACK中提取从机初始序号
+      min_base_seq = connected_devices[i].last_seq;
+  }
+  current_seq = min_base_seq + 3; // 以从机最小序号为起点
+
   // 打印结果
   USBSerial.printf(
       "\nStart recording completed. Total %d subsensors started.\n",
@@ -986,6 +1100,19 @@ uint8_t listening_ack_from_sensor(uint8_t expected_seq_num,
     delay(10);
   }
   while (ctrl_queue_dequeue(&g_ctrl_queue, &rx_signal)) {
+    if (rx_signal.control_signal & CTRL_SIGNAL_SYNC) {
+      USBSerial.println("[FRAMEWORK] Sync response detected");
+      // 从机返回的序列号可能是其当前序号，主机可据此调整
+      uint32_t sub_current_seq = rx_signal.sequence_num;
+      // 如果从机序号 > 主机序号，且差异较大，更新主机序号
+      if (sub_current_seq > current_seq &&
+          (sub_current_seq - current_seq) > SEQ_DIFF_THRESHOLD) {
+        USBSerial.printf("Update current_seq from %u to sub seq %u\n",
+                         current_seq, sub_current_seq);
+        current_seq = sub_current_seq;
+      }
+      return 1;
+    }
     // 验证是否符合预期的ACK条件
     bool comm_flag_match =
         (expected_comm_flag == 0x00) ||
@@ -1028,7 +1155,8 @@ uint8_t listening_ack_from_sensor(uint8_t expected_seq_num,
 }
 
 uint8_t send_ble_ack(uint8_t target_id, uint8_t comm_flag, uint8_t ctrl_signal,
-                     uint32_t sequence_num, uint32_t timestamp) {
+                     uint32_t sequence_num, uint32_t timestamp,
+                     uint8_t optional_alloc_id = 0x00) {
   // 发送BLE ACK
   CtrlSignalTypedef ack_signal;
   memset(&ack_signal, 0, sizeof(ack_signal)); // 先整体清零
@@ -1039,7 +1167,7 @@ uint8_t send_ble_ack(uint8_t target_id, uint8_t comm_flag, uint8_t ctrl_signal,
   ack_signal.comm_flag = comm_flag;
   ack_signal.sequence_num = sequence_num;
   ack_signal.timestamp = timestamp;
-  ack_signal.alloc_id = 0;
+  ack_signal.alloc_id = optional_alloc_id;
   memset(ack_signal.reserved, 0, sizeof(ack_signal.reserved));
   ack_signal.checksum = 0;
   ack_signal.checksum = calc_checksum(&ack_signal); // 计算校验和

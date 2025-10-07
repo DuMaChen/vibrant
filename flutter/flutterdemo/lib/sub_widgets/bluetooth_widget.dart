@@ -406,7 +406,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       _waitingAckControlSignal = sentControlSignal;
 
       Timer(const Duration(seconds: 1), () {
-        // 先判断_ackCompleter是否为null，再检查是否完成
+        // 安全检查：先判断_ackCompleter是否为null，再检查是否完成
         if (_ackCompleter != null && !_ackCompleter!.isCompleted) {
           _ackCompleter!.complete(false);
           _showToast("$description 超时未收到ACK");
@@ -1933,10 +1933,10 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                   const SizedBox(width: 8),
                   Text(
                     _currentActivityType != null
-                        ? '当前运动类别：$_currentActivityType（可信度：${(_currentActivityProb! * 100).toStringAsFixed(1)}%）'
+                        ? '$_currentActivityType（可信度：${(_currentActivityProb! * 100).toStringAsFixed(1)}%）'
                         : '等待模型推理...',
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 10,
                       fontWeight: FontWeight.bold,
                       color: _currentActivityType != null ? Colors.blue : Colors.grey,
                     ),
@@ -2156,9 +2156,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   // 显示提示信息
   void _showToast(String message) {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
-      );
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(content: Text(message), duration: const Duration(seconds: 1)),
+      // );
     }
   }
 
