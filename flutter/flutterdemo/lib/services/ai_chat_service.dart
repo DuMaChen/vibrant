@@ -2,37 +2,40 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class AiChatService {
-  // 使用阿里云百炼API Key
-  static const String _apiKey = 'sk-09c77b5baeb34449abe807d74a5c9545';
-  // 使用阿里云百炼北京地域的API端点
+  static const String _apiKey = String.fromEnvironment('ALIYUN_DASHSCOPE_API_KEY');
   static const String _baseUrl = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
 
   static Future<String> sendMessage(String message) async {
     try {
-      final response = await http.post(
-        Uri.parse(_baseUrl),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $_apiKey',
-        },
-        body: jsonEncode({
-          // 使用通义千问模型
-          'model': 'qwen-plus',
-          'messages': [
-            {
-              'role': 'system',
-              'content': '你是一个专业的运动健身助手，专门为用户提供运动建议、健身指导和健康咨询。请用简洁友好的语言回答用户问题。'
+      if (_apiKey.isEmpty) {
+        return '未配置AI服务密钥，请通过 --dart-define=ALIYUN_DASHSCOPE_API_KEY=... 设置密钥后重试。';
+      }
+
+      final response = await http
+          .post(
+            Uri.parse(_baseUrl),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $_apiKey',
             },
-            {
-              'role': 'user',
-              'content': message,
-            }
-          ],
-          'max_tokens': 2500,
-          'temperature': 0.7,
-          'top_p': 0.8,
-        }),
-      );
+            body: jsonEncode({
+              'model': 'qwen-plus',
+              'messages': [
+                {
+                  'role': 'system',
+                  'content': '你是一个专业的运动健身助手，专门为用户提供运动建议、健身指导和健康咨询。请用简洁友好的语言回答用户问题。'
+                },
+                {
+                  'role': 'user',
+                  'content': message,
+                }
+              ],
+              'max_tokens': 2500,
+              'temperature': 0.7,
+              'top_p': 0.8,
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -96,6 +99,11 @@ class AiChatService {
   // 流式调用方法（可选实现）
   static Stream<String> sendMessageStream(String message) async* {
     try {
+      if (_apiKey.isEmpty) {
+        yield '未配置AI服务密钥，请通过 --dart-define=ALIYUN_DASHSCOPE_API_KEY=... 设置密钥后重试。';
+        return;
+      }
+
       final request = http.Request('POST', Uri.parse(_baseUrl));
       request.headers.addAll({
         'Content-Type': 'application/json',
@@ -120,7 +128,7 @@ class AiChatService {
         'stream': true,
       });
 
-      final streamedResponse = await request.send();
+      final streamedResponse = await request.send().timeout(const Duration(seconds: 20));
       
       if (streamedResponse.statusCode == 200) {
         await for (String chunk in streamedResponse.stream.transform(utf8.decoder)) {

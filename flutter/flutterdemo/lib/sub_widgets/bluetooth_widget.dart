@@ -52,6 +52,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   int _requiredSensorCount = 2; // 需要的传感器数量，根据实际情况调整
   DateTime? connectionStartTime;
   String? currentDeviceId;
+  StreamSubscription<List<ScanResult>>? _scanSubscription;
 
   // 图表显示控制
   static const int maxDataPoints = 50; // 最多显示50个数据点
@@ -101,6 +102,8 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     _inputController.dispose();
     _searchController.dispose();
     _chartUpdateTimer?.cancel();
+
+    _scanSubscription?.cancel();
 
     // 清理模型管理器
     _modelManager?.dispose();
@@ -200,6 +203,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       // 停止扫描
       try {
         await FlutterBluePlus.stopScan();
+        await _scanSubscription?.cancel();
         setState(() {
           isScanning = false;
         });
@@ -227,7 +231,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         await FlutterBluePlus.startScan(timeout: const Duration(seconds: 10));
 
         // 监听扫描结果
-        FlutterBluePlus.scanResults.listen(
+        _scanSubscription = FlutterBluePlus.scanResults.listen(
           (results) {
             for (ScanResult result in results) {
               if (!deviceList.contains(result.device) &&
@@ -705,7 +709,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         _predictionTimer = Timer(const Duration(milliseconds: 50), () {
           // 检查是否收集到了所有必要传感器的数据
           if (_latestSensorData.length >= _requiredSensorCount) {
-            _performPredictionWithAllSensors();
+            _performPredictionWithAllSensors().catchError((error) {
+              print('预测过程中发生错误: $error');
+            });
           }
         });
 
@@ -726,7 +732,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     }
   }
 
-  void _performPredictionWithAllSensors() {
+  Future<void> _performPredictionWithAllSensors() async {
     if (_latestSensorData.isEmpty || _latestSensorData.length != 2) {
       // 确保只有2个传感器且数据同步（由下位机保证）
       return;
@@ -742,7 +748,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       List<double> singleSensorFeatures = _extract6AxisFeatures(data);
 
       // 逐个传感器送入模型推理
-      Map<String, dynamic>? predictionResult = _predictWithModel(singleSensorFeatures);
+      Map<String, dynamic>? predictionResult = await _predictWithModel(singleSensorFeatures);
       if (predictionResult != null) {
         // 保存当前推理结果，最后一个传感器的结果会覆盖前面的
         finalPrediction = predictionResult;
@@ -914,13 +920,13 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   }
 
   // 保持原有预测调用方法，确保输入为特征
-  Map<String, dynamic>? _predictWithModel(List<double> inputData) {
+  Future<Map<String, dynamic>?> _predictWithModel(List<double> inputData) async {
     if (_modelManager == null || !_modelManager!.isModelLoaded) {
       _showToast('模型未加载，无法预测');
       return null;
     }
     // 调用修改后的predict方法，返回结构化结果
-    return _modelManager!.predict(inputData);
+    return await _modelManager!.predict(inputData);
   }
 
   // 保存录制数据（支持多种格式）
@@ -2518,3 +2524,4 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     );
   }
 }
+

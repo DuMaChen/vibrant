@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutterdemo/my_sports_record_page.dart';
 import 'package:flutterdemo/services/model_manager.dart';
+import 'package:flutterdemo/services/user_data_service.dart';
+import 'package:flutterdemo/services/auth_service.dart';
+import 'package:flutterdemo/pages/favorites_page.dart';
+import 'package:flutterdemo/pages/history_page.dart';
+import 'package:flutterdemo/pages/about_page.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 
@@ -23,8 +28,26 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
-    _nameController.text = userName;
+    _loadUserData();
     _initializeModel();
+  }
+
+  // 加载用户数据
+  Future<void> _loadUserData() async {
+    try {
+      final userData = await UserDataService.getUserData();
+      setState(() {
+        userName = userData['userName'] ?? '张三';
+        _nameController.text = userName;
+        // 如果有头像路径，可以在这里加载
+        final avatarPath = userData['avatar'];
+        if (avatarPath != null && avatarPath.isNotEmpty) {
+          _image = File(avatarPath);
+        }
+      });
+    } catch (e) {
+      print('加载用户数据失败: $e');
+    }
   }
 
   // 初始化模型管理器
@@ -33,7 +56,7 @@ class _ProfilePageState extends State<ProfilePage> {
       await _modelManager.initialize();
       if (mounted) {
         setState(() {
-          _modelInfo = _modelManager.getModelInfo();
+           // _modelInfo = _modelManager.getModelInfo();
         });
       }
     } catch (e) {
@@ -57,6 +80,10 @@ class _ProfilePageState extends State<ProfilePage> {
       setState(() {
         _image = File(pickedFile.path);
       });
+      
+      // 保存头像路径到用户数据
+      await UserDataService.updateAvatar(pickedFile.path);
+      _showToast('头像更新成功');
     }
   }
 
@@ -78,15 +105,34 @@ class _ProfilePageState extends State<ProfilePage> {
             child: const Text('取消'),
           ),
           TextButton(
-            onPressed: () {
-              setState(() {
-                userName = _nameController.text;
-              });
+            onPressed: () async {
+              final newName = _nameController.text.trim();
+              if (newName.isNotEmpty) {
+                final success = await UserDataService.updateUserName(newName);
+                if (success) {
+                  setState(() {
+                    userName = newName;
+                  });
+                  _showToast('用户名更新成功');
+                } else {
+                  _showToast('用户名更新失败');
+                }
+              }
               Navigator.pop(context);
             },
             child: const Text('确定'),
           ),
         ],
+      ),
+    );
+  }
+
+  // 显示提示信息
+  void _showToast(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -187,11 +233,27 @@ class _ProfilePageState extends State<ProfilePage> {
                 margin: const EdgeInsets.symmetric(horizontal: 15),
                 child: Column(
                   children: [
-                    _buildMenuItem(Icons.favorite, "我的收藏", () {}),
+                    _buildMenuItem(Icons.favorite, "我的收藏", () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const FavoritesPage()),
+                      );
+                    }),
                     const Divider(height: 1),
-                    _buildMenuItem(Icons.history, "浏览历史", () {}),
+                    _buildMenuItem(Icons.history, "浏览历史", () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const HistoryPage()),
+                      );
+                    }),
                     const Divider(height: 1),
-                    // 导航到我的运动页面
+                    // 导航到我的运动页面 - 注释掉原功能，跳转到提示页面
+                    // _buildMenuItem(Icons.fitness_center, "我的运动", () {
+                    //   Navigator.push(
+                    //     context,
+                    //     MaterialPageRoute(builder: (context) => const MySportsRecordPage()),
+                    //   );
+                    // }),
                     _buildMenuItem(Icons.fitness_center, "我的运动", () {
                       Navigator.push(
                         context,
@@ -228,7 +290,16 @@ class _ProfilePageState extends State<ProfilePage> {
                     const Divider(height: 1),
                     _buildMenuItem(Icons.feedback, "意见反馈", () {}),
                     const Divider(height: 1),
-                    _buildMenuItem(Icons.info_outline, "关于我们", () {}),
+                    _buildMenuItem(Icons.info_outline, "关于我们", () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const AboutPage()),
+                      );
+                    }),
+                    const Divider(height: 1),
+                    _buildMenuItem(Icons.logout, "退出登录", () {
+                      _showLogoutDialog();
+                    }),
                   ],
                 ),
               ),
@@ -287,16 +358,6 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  // 显示Toast消息
-  void _showToast(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -392,55 +453,89 @@ class _ProfilePageState extends State<ProfilePage> {
 
   // 选择外部模型
   Future<void> _selectExternalModel() async {
-    try {
-      _showToast('正在选择模型文件...\n请选择 .tflite 格式的文件');
-      bool success = await _modelManager.selectAndLoadExternalModel();
-
-      if (success) {
-        if (mounted) {
-          setState(() {
-            _modelInfo = _modelManager.getModelInfo();
-          });
-          _showToast('模型加载成功！');
-          Navigator.pop(context); // 关闭对话框
-        }
-      } else {
-        if (mounted) {
-          _showToast('未选择模型文件');
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        String errorMessage = e.toString();
-        if (errorMessage.contains('无效的文件格式')) {
-          _showToast('请选择 .tflite 格式的模型文件');
-        } else if (errorMessage.contains('无效的 TensorFlow Lite 模型')) {
-          _showToast('所选文件不是有效的 TFLite 模型');
-        } else {
-          _showToast('模型加载失败: ${e.toString().replaceAll('Exception: ', '')}');
-        }
-      }
-    }
+    // try {
+    //   _showToast('正在选择模型文件...\n请选择 .tflite 格式的文件');
+    //   bool success = await _modelManager.selectAndLoadExternalModel();
+    //
+    //   if (success) {
+    //     if (mounted) {
+    //       setState(() {
+    //         _modelInfo = _modelManager.getModelInfo();
+    //       });
+    //       _showToast('模型加载成功！');
+    //       Navigator.pop(context); // 关闭对话框
+    //     }
+    //   } else {
+    //     if (mounted) {
+    //       _showToast('未选择模型文件');
+    //     }
+    //   }
+    // } catch (e) {
+    //   if (mounted) {
+    //     String errorMessage = e.toString();
+    //     if (errorMessage.contains('无效的文件格式')) {
+    //       _showToast('请选择 .tflite 格式的模型文件');
+    //     } else if (errorMessage.contains('无效的 TensorFlow Lite 模型')) {
+    //       _showToast('所选文件不是有效的 TFLite 模型');
+    //     } else {
+    //       _showToast('模型加载失败: ${e.toString().replaceAll('Exception: ', '')}');
+    //     }
+    //   }
+    // }
   }
 
   // 重置为默认模型
   Future<void> _resetToDefaultModel() async {
-    try {
-      _showToast('正在重置为默认模型...');
-      await _modelManager.resetToDefaultModel();
-      
-      if (mounted) {
-        setState(() {
-          _modelInfo = _modelManager.getModelInfo();
-        });
-        _showToast('已重置为默认模型！');
-        Navigator.pop(context); // 关闭对话框
-      }
-    } catch (e) {
-      if (mounted) {
-        _showToast('重置失败: $e');
-      }
-    }
+    // try {
+    //   _showToast('正在重置为默认模型...');
+    //   await _modelManager.resetToDefaultModel();
+    //
+    //   if (mounted) {
+    //     setState(() {
+    //       _modelInfo = _modelManager.getModelInfo();
+    //     });
+    //     _showToast('已重置为默认模型！');
+    //     Navigator.pop(context); // 关闭对话框
+    //   }
+    // } catch (e) {
+    //   if (mounted) {
+    //     _showToast('重置失败: $e');
+    //   }
+    // }
+  }
+
+  // 显示登出确认对话框
+  void _showLogoutDialog() {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('确认退出'),
+          content: const Text('您确定要退出登录吗？'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(context); // 关闭对话框
+                final authService = AuthService();
+                await authService.logout();
+                if (mounted) {
+                  Navigator.pushNamedAndRemoveUntil(
+                    context,
+                    '/login',
+                    (route) => false,
+                  );
+                }
+              },
+              child: const Text('确定'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   // 构建菜单项

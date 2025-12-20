@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'widgets/ai_chat_fab.dart';
+import 'models/sport_model.dart';
+import 'services/sports_data_service.dart';
+import 'pages/sport_detail_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -12,48 +15,46 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   // 运动数据
   final List<SportData> sportsList = [
-    SportData('运动名称', 35, Colors.blue),
-    SportData('运动名称', 25, Colors.green),
-    SportData('运动名称', 20, Colors.orange),
-    SportData('运动名称', 15, Colors.purple),
-    SportData('运动名称', 5, Colors.grey),
+    SportData('跑步', 35, Colors.blue),
+    SportData('游泳', 25, Colors.green),
+    SportData('骑行', 20, Colors.orange),
+    SportData('瑜伽', 15, Colors.purple),
+    SportData('徒步', 5, Colors.grey),
   ];
 
-  // 推荐运动数据
-  final List<RecommendedSport> recommendedSports = [
-    RecommendedSport(
-      name: '跑步',
-      description: '运动作用',
-      icon: Icons.directions_run,
-      color: Colors.blue,
-      calories: 300,
-      duration: 30,
-    ),
-    RecommendedSport(
-      name: '游泳',
-      description: '运动作用',
-      icon: Icons.pool,
-      color: Colors.green,
-      calories: 400,
-      duration: 45,
-    ),
-    RecommendedSport(
-      name: '骑行',
-      description: '运动作用',
-      icon: Icons.directions_bike,
-      color: Colors.orange,
-      calories: 500,
-      duration: 60,
-    ),
-    RecommendedSport(
-      name: '健身',
-      description: '运动作用',
-      icon: Icons.fitness_center,
-      color: Colors.purple,
-      calories: 350,
-      duration: 50,
-    ),
-  ];
+  // 推荐运动数据 - 从外部数据源加载
+  List<SportModel> recommendedSports = [];
+  bool isLoading = true;
+  String? errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSportsData();
+  }
+
+  // 加载运动数据
+  Future<void> _loadSportsData() async {
+    try {
+      setState(() {
+        isLoading = true;
+        errorMessage = null;
+      });
+
+      final sportsData = await SportsDataService.instance.getRecommendedSports();
+      
+      setState(() {
+        recommendedSports = sportsData;
+        isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        errorMessage = '加载运动数据失败: $e';
+        isLoading = false;
+      });
+    }
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -143,59 +144,104 @@ class _HomePageState extends State<HomePage> {
                 const SizedBox(height: 16),
                 
                 // 推荐运动卡片列表
-                ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: recommendedSports.length,
-                  itemBuilder: (context, index) {
-                    final sport = recommendedSports[index];
-                    return Card(
-                      elevation: 3,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.all(16),
-                        leading: CircleAvatar(
-                          backgroundColor: sport.color.withOpacity(0.2),
-                          radius: 28,
-                          child: Icon(sport.icon, color: sport.color, size: 28),
-                        ),
-                        title: Text(
-                          sport.name,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SizedBox(height: 8),
-                            Text(sport.description),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Icon(Icons.local_fire_department, color: Colors.red[400], size: 16),
-                                const SizedBox(width: 4),
-                                Expanded(child: Text('${sport.calories} 卡路里')),
-                                const SizedBox(width: 16),
-                                Icon(Icons.timer, color: Colors.blue[400], size: 16),
-                                const SizedBox(width: 4),
-                                Expanded(child: Text('${sport.duration} 分钟')),
-                              ],
-                            ),
-                          ],
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.arrow_forward_ios, size: 16),
-                          onPressed: () {
-                            // 点击查看详情
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('查看${sport.name}详情')),
-                            );
-                          },
-                        ),
+                if (isLoading)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(32.0),
+                      child: CircularProgressIndicator(),
+                    ),
+                  )
+                else if (errorMessage != null)
+                  Card(
+                    elevation: 3,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        children: [
+                          Icon(Icons.error_outline, color: Colors.red, size: 48),
+                          const SizedBox(height: 8),
+                          Text(
+                            errorMessage!,
+                            style: const TextStyle(color: Colors.red),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: _loadSportsData,
+                            child: const Text('重试'),
+                          ),
+                        ],
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  )
+                else
+                  ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: recommendedSports.length,
+                    itemBuilder: (context, index) {
+                      final sport = recommendedSports[index];
+                      return Card(
+                        elevation: 3,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.all(16),
+                          leading: CircleAvatar(
+                            backgroundColor: sport.color.withOpacity(0.2),
+                            radius: 28,
+                            child: Icon(sport.iconData, color: sport.color, size: 28),
+                          ),
+                          title: Text(
+                            sport.name,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 8),
+                              Text(sport.description),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Icon(Icons.local_fire_department, color: Colors.red[400], size: 16),
+                                  const SizedBox(width: 4),
+                                  Expanded(child: Text('${sport.calories} 卡路里')),
+                                  const SizedBox(width: 16),
+                                  Icon(Icons.timer, color: Colors.blue[400], size: 16),
+                                  const SizedBox(width: 4),
+                                  Expanded(child: Text('${sport.duration} 分钟')),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Icon(Icons.fitness_center, color: sport.difficultyColor, size: 16),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    sport.difficulty,
+                                    style: TextStyle(
+                                      color: sport.difficultyColor,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.arrow_forward_ios, size: 16),
+                            onPressed: () {
+                              // 导航到详情页面
+                              _navigateToSportDetail(sport);
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 // 添加底部间距，避免被悬浮按钮遮挡
                 const SizedBox(height: 80),
               ],
@@ -209,6 +255,16 @@ class _HomePageState extends State<HomePage> {
           child: const AiChatFab(),
         ),
       ],
+    );
+  }
+
+  // 导航到运动详情页面
+  void _navigateToSportDetail(SportModel sport) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SportDetailPage(sport: sport),
+      ),
     );
   }
 
@@ -226,30 +282,11 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-// 运动数据模型
+// 运动数据模型（用于饼图）
 class SportData {
   final String name;
   final int percentage;
   final Color color;
 
   SportData(this.name, this.percentage, this.color);
-}
-
-// 推荐运动数据模型
-class RecommendedSport {
-  final String name;
-  final String description;
-  final IconData icon;
-  final Color color;
-  final int calories;
-  final int duration;
-
-  RecommendedSport({
-    required this.name,
-    required this.description,
-    required this.icon,
-    required this.color,
-    required this.calories,
-    required this.duration,
-  });
 }

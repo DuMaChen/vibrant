@@ -1,0 +1,200 @@
+{
+  "recommended_sports": [
+    {
+      "id": "running",
+      "name": "跑步",
+      "description": "有氧运动，增强心肺功能，燃烧脂肪",
+      "icon": "directions_run",
+      "color": "0xFF2196F3",
+      "calories": 300,
+      "duration": 30,
+      "difficulty": "初级",
+      "equipment": "跑鞋",
+      "benefits": [
+        "增强心肺功能",
+        "燃烧脂肪",
+        "提高耐力",
+        "释放压力"
+      ],
+      "instructions": [
+        "选择合适的跑鞋和运动服装",
+        "进行5-10分钟热身运动",
+        "保持匀速跑步，注意呼吸节奏",
+        "跑步结束后进行拉伸放松"
+      ],
+      "tips": [
+        "初学者建议从慢跑开始",
+        "保持正确的跑步姿势",
+        "选择合适的跑步路线",
+        "注意补充水分"
+      ]
+    },
+    {
+      "id": "swimming",
+      "name": "游泳",
+      "description": "全身运动，低冲击，适合各年龄段",
+      "icon": "pool",
+      "color": "0xFF4CAF50",
+      "calories": 400,
+      "duration": 45,
+      "difficulty": "中级",
+      "equipment": "泳衣、泳镜、泳帽",
+      "benefits": [
+        "全身肌肉锻炼",
+        "低关节冲击",
+        "提高肺活量",
+        "塑造体型"
+      ],
+      "instructions": [
+        "准备合适的游泳装备",
+        "进行岸上热身运动",
+        "下水前适应水温",
+        "选择适合的泳姿进行练习",
+        "游泳结束后进行放松"
+      ],
+      "tips": [
+        "初学者可从浅水区开始",
+        "注意游泳安全",
+        "保持正确的呼吸节奏",
+        "循序渐进增加游泳距离"
+      ]
+    },
+    {
+      "id": "cycling",
+      "name": "骑行",
+      "description": "户外运动，锻炼腿部肌肉，享受自然",
+      "icon": "directions_bike",
+      "color": "0xFFFF9800",
+      "calories": 500,
+      "duration": 60,
+      "difficulty": "初级",
+      "equipment": "自行车、头盔、护具",
+      "benefits": [
+        "锻炼腿部肌肉",
+        "提高心肺功能",
+        "环保出行",
+        "欣赏风景"
+      ],
+      "instructions": [
+        "检查自行车状态",
+        "佩戴安全装备",
+        "选择合适的骑行路线",
+        "保持适当的骑行速度",
+        "注意交通安全"
+      ],
+      "tips": [
+        "选择平坦路段开始",
+        "保持正确的骑行姿势",
+        "定期检查自行车",
+        "携带必要的修理工具"
+      ]
+    },
+    {
+      "id": "fitness",
+      "name": "健身",
+      "description": "力量训练，塑造肌肉线条，提高基础代谢",
+      "icon": "fitness_center",
+      "color": "0xFF9C27B0",
+      "calories": 350,
+      "duration": 50,
+      "difficulty": "中级",
+      "equipment": "哑铃、杠铃、健身器械",
+      "benefits": [
+        "增强肌肉力量",
+        "塑造身材",
+        "提高基础代谢",
+        "改善体态"
+      ],
+      "instructions": [
+        "制定合理的训练计划",
+        "进行充分的热身运动",
+        "选择适当的重量",
+        "保持正确的动作姿势",
+        "训练后进行拉伸放松"
+      ],
+      "tips": [
+        "初学者建议寻求专业指导",
+        "循序渐进增加训练强度",
+        "注意动作标准性",
+        "合理安排休息时间"
+      ]
+    },
+    {
+      "id": "yoga",
+      "name": "瑜伽",
+      "description": "身心平衡，提高柔韧性，缓解压力",
+      "icon": "self_improvement",
+      "color": "0xFFE91E63",
+      "calories": 200,
+      "duration": 60,
+      "difficulty": "初级",
+      "equipment": "瑜伽垫、瑜伽砖、拉伸带",
+      "benefits": [
+        "提高柔韧性",
+        "改善体态",
+        "缓解压力",
+        "增强平衡感"
+      ],
+      "instructions": [
+        "选择安静的练习环境",
+        "准备瑜伽垫和道具",
+        "从基础体式开始",
+        "注意呼吸配合",
+        "保持动作的稳定性"
+      ],
+      "tips": [
+        "不要勉强做高难度动作",
+        "保持深长的呼吸",
+        "专注于当下的感受",
+        "定期参加瑜伽课程"
+      ]
+    },
+    {
+      "id": "hiking",
+      "name": "徒步",
+      "description": "户外探索，亲近自然，锻炼耐力",
+      "icon": "hiking",
+      "color": "0xFF795548",
+      "calories": 250,
+      "duration": 120,
+      "difficulty": "初级",
+      "equipment": "登山鞋、背包、登山杖",
+      "benefits": [
+        "锻炼耐力",
+        "亲近自然",
+        "释放压力",
+        "增强腿部力量"
+      ],
+      "instructions": [
+        "选择合适的徒步路线",
+        "准备必要的装备",
+        "检查天气情况",
+        "保持稳定的步伐",
+        "注意安全和环保"
+      ],
+      "tips": [
+        "从短距离开始",
+        "携带足够的水和食物",
+        "告知他人行程计划",
+        "尊重自然环境"
+      ]
+    }
+  ],
+  "sport_categories": [
+    {
+      "id": "cardio",
+      "name": "有氧运动",
+      "sports": ["running", "swimming", "cycling", "hiking"]
+    },
+    {
+      "id": "strength",
+      "name": "力量训练",
+      "sports": ["fitness"]
+    },
+    {
+      "id": "flexibility",
+      "name": "柔韧性训练",
+      "sports": ["yoga"]
+    }
+  ]
+}

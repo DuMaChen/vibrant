@@ -16,7 +16,7 @@ description: "Project Vibrant Motion: App."
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.1.0+1
+version: 0.1.2+1
 
 environment:
   sdk: ^3.9.0
@@ -39,12 +39,20 @@ dependencies:
   flutter_blue_plus: ^1.32.12  # 添加蓝牙连接库依赖
   permission_handler: ^11.3.1  # 添加权限处理库依赖
   path_provider: ^2.1.1  # 添加文件路径获取库依赖
-  share_plus: ^7.2.1
   intl: ^0.18.1
-  tflite_flutter: ^0.11.0 # 添加TensorFlow Lite库依赖
   file_picker: ^8.1.6 # 添加文件选择器库依赖, 更新到兼容版本
   shared_preferences: ^2.2.2 # 添加本地存储库依赖
   http: ^1.1.0 # 添加HTTP请求库依赖，用于AI聊天API调用
+  js_interop: ^0.0.1
+  js_interop_utils: ^1.0.8
+  dio: ^5.4.3  # 最新稳定版
+  json_annotation: ^4.8.1  # 可选，用于 JSON 模型序列化（推荐）
+  crypto: ^3.0.3  # 用于密码哈希处理
+  tflite_flutter: ^0.10.1
+  share_plus: ^7.2.2  # 用于分享功能
+
+
+
 
 dev_dependencies:
   flutter_test:
@@ -69,13 +77,18 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # 添加资源文件
   assets:
+    - assets/data/
     - assets/models/activity_model.tflite
     - assets/images/splash.png
     - assets/images/Vibrant Motion Logo.png
     - assets/models/lightweight_activity_model.tflite
     - assets/models/scaler_info.json
     - assets/models/label_map.txt
+    - assets/models/final_tfjs_model/group1-shard1of1.bin
+    - assets/models/final_tfjs_model/model.json
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
