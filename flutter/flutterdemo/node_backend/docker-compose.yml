@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  # PostgreSQL 数据库服务
+  db:
+    image: postgres:latest
+    container_name: flutter_sports_db
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: sports_db
+    ports:
+      - "5432:5432"
+    volumes:
+      # 将数据库数据持久化到本地 ./pgdata 目录，防止容器删除后数据丢失
+      - ./pgdata:/var/lib/postgresql/data
+
+  # Node.js 后端服务 (可选，让朋友连后端也一起 Docker 启动)
+  # app:
+  #   build: .
+  #   ports:
+  #     - "3000:3000"
+  #   depends_on:
+  #     - db
+  #   environment:
+  #     - DB_HOST=db
