@@ -1,3 +1,16 @@
+/*
+  ESP32-S3 Main Controller for Vibrant Motion Program
+  with:
+  Si24R1 2.4GHz Wireless Module
+  ESP32-S3 Microcontroller
+
+        Version 1.1.1, 260128
+
+        main.cpp
+
+  Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
+*/
+
 #include "Si24R1.h"
 #include "common.h"
 #include "control.h"
@@ -9,6 +22,7 @@
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 #include <assert.h>
@@ -45,7 +59,14 @@ uint32_t last_tx_time = 0;
 uint32_t start_sync_cd = 0;
 uint32_t received_count = 0;
 uint32_t current_seq = 1;
-CtrlQueue g_ctrl_queue;
+
+TxQueue g_tx_queue;                          // ESP32发送缓冲区
+CtrlQueue g_ctrl_queue;                      // ESP32接收缓冲区
+AckWaitCondition g_ack_waiters[MAX_DEVICES]; // 每个设备一个等待槽位
+SemaphoreHandle_t g_ack_mutex;               // 保护ack_waiters
+QueueHandle_t g_nak_queue;                   // NAK请求队列（用于延迟处理）
+TaskHandle_t g_ack_processor_task;           // ACK处理任务句柄
+TaskHandle_t g_nak_handler_task;             // NAK处理任务句柄
 
 // 串口复位命令检测相关变量
 char serialResetCmd[4] = {0}; // 存储接收的"RST"命令
@@ -74,7 +95,7 @@ BLECharacteristic
 class MyServerCallbacks : public BLEServerCallbacks {
   void onConnect(BLEServer *pServer) {
     deviceConnected = true;
-    USBSerial.println("BLE client connected");
+    USBSerial.println("BLE CONNECTED");
     // 连接后禁用广告，减少资源占用
     delay(200);
     pServer->getAdvertising()->stop();
@@ -82,7 +103,7 @@ class MyServerCallbacks : public BLEServerCallbacks {
 
   void onDisconnect(BLEServer *pServer) {
     deviceConnected = false;
-    USBSerial.println("BLE client disconnected");
+    USBSerial.println("BLE DISCONNECTED");
     // 断开后重新开始广告
     delay(200);
     pServer->getAdvertising()->start();
@@ -101,9 +122,7 @@ class MyCharacteristicCallbacks : public BLECharacteristicCallbacks {
 
 void setup() {
   USBSerial.begin(115200);
-  // while (!USBSerial)
-  //   ;
-  USBSerial.println("ESP32-S3 Si24R1 + BLE Combined Test");
+  USBSerial.printf("P.VibrantMotion, ESP32-S3 Unit, Ver %02X", VERSION_TYPE);
 
   // 初始化Si24R1
   pinMode(CE_PIN, OUTPUT);
@@ -125,7 +144,7 @@ void setup() {
 
   // 创建传感器处理任务
   xTaskCreatePinnedToCore(sensor_task,         // 任务函数
-                          "sensor_task",       // 任务名称
+                          "boot_sensor_task",  // 任务名称
                           4096,                // 栈大小（增大到4096字节）
                           NULL,                // 任务参数
                           5,                   // 优先级（低于蓝牙任务）
@@ -145,9 +164,28 @@ void setup() {
   }
   SI24R1_Config();
   SI24R1_RX_Mode();
-  USBSerial.println("Si24R1 initialized.");
+  USBSerial.println("Si24R1 initialized");
 
+  // 初始化发送缓冲区
+  tx_queue_init(&g_tx_queue);
   ctrl_queue_init(&g_ctrl_queue);
+  // 初始化ACK等待条件
+  memset(g_ack_waiters, 0, sizeof(g_ack_waiters));
+  g_ack_mutex = xSemaphoreCreateMutex();
+
+  // 创建NAK请求队列（长度16，每个元素大小为NakRetransmitReq）
+  g_nak_queue = xQueueCreate(16, sizeof(NakRetransmitReq));
+
+  // 创建ACK处理任务（高优先级，处理接收到的ACK分发）
+  xTaskCreatePinnedToCore(ack_processor_task, "ack_processor", 4096, NULL,
+                          6, // 高于sensor_task
+                          &g_ack_processor_task,
+                          0 // 核心0
+  );
+
+  // 创建NAK处理任务（处理重传逻辑）
+  xTaskCreatePinnedToCore(nak_handler_task, "nak_handler", 4096, NULL, 5,
+                          &g_nak_handler_task, 0);
 
   srand(millis());
 
@@ -173,7 +211,7 @@ void setup() {
   pAdvertising->setScanResponse(true);
   pAdvertising->setMinPreferred(0x06); // 广告间隔配置
   pServer->getAdvertising()->start();
-  USBSerial.println("BLE initialized. Waiting for BLE connections...");
+  USBSerial.println("BLE initialized.");
 }
 
 void loop() {
@@ -229,24 +267,24 @@ void loop() {
     }
     if (!is_control_packet) {
       // 若不是控制信号包，则判断是否为IMU数据包
-      IMU45686_DataTypedef *imu = (IMU45686_DataTypedef *)rx_buffer;
-      // 新增：检查数据包结构正确性（高4位是否为全1）
-      if ((imu->data_flag & 0xF0) != 0xF0) {
-        USBSerial.println("Malformed packet, skipping update");
+      IMU45686_DataTypedef imu;
+      memcpy(&imu, rx_buffer, sizeof(IMU45686_DataTypedef));
+      // 检查数据包结构正确性（高4位是否为全1）
+      if ((imu.data_flag & 0xF0) != 0xF0) {
+        // USBSerial.println("Malformed packet, skipped");
         // 清除接收标志并跳过处理
-        // SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
+        SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
       } else {
         is_data_packet = true;
       }
     }
 
     if (is_control_packet) {
-      // USBSerial.println("Received control:");
-      // 处理控制信号
+      // 处理从机应答信号
       ctrl_queue_enqueue(&g_ctrl_queue, ctrl_signal);
     } else if (is_data_packet) {
       IMU45686_DataTypedef *imu = (IMU45686_DataTypedef *)rx_buffer;
-      // 新增：解析数据有效性标志（低3位）
+      // 解析数据有效性标志（低3位）
       bool is_raw_valid = (imu->data_flag & 0x01) !=
                           0; // 原始数据有效（对应ICM_RAW_DATA_VALID的低3位）
       bool is_angle_valid =
@@ -257,9 +295,6 @@ void loop() {
       // 解析数据包（假设IMU数据包包头包含设备ID和序列号）
       uint8_t device_id = imu->sensor_id;
       uint32_t imu_seq = imu->pkt_seq;
-      // if (unordered) {
-      //   current_seq = imu_seq;
-      // }
 
       // 原始数据或角度数据、序列号有效才更新设备数据
       if (is_raw_valid && is_angle_valid) {
@@ -279,20 +314,23 @@ void loop() {
         USBSerial.println("Invalid sensor data, using last cached data");
         add_device(device_id); // 确保设备已在列表中
         int dev_idx = find_device_index(device_id);
-        
+
         if (dev_idx != -1) {
           // 获取缓存索引（当前索引的前一个位置为最近有效数据）
           uint8_t cache_idx = connected_devices[dev_idx].cache_index;
           uint8_t last_valid_idx = (cache_idx - 1 + CACHE_SIZE) % CACHE_SIZE;
-          uint16_t last_valid_seq = connected_devices[dev_idx].seq_cache[last_valid_idx];
-          
+          uint16_t last_valid_seq =
+              connected_devices[dev_idx].seq_cache[last_valid_idx];
+
           // 检查缓存中是否有有效数据（假设初始序列号不为0）
           if (last_valid_seq != 0) {
-            uint8_t *last_valid_data = connected_devices[dev_idx].data_cache[last_valid_idx];
+            uint8_t *last_valid_data =
+                connected_devices[dev_idx].data_cache[last_valid_idx];
             // 使用缓存数据更新设备（保持序列号连续性）
             update_device_data(device_id, last_valid_seq, last_valid_data);
-            USBSerial.printf("Replaced with device %d's last valid data (seq: %u)\n", 
-                           device_id, last_valid_seq);
+            USBSerial.printf(
+                "Replaced with device %d's last valid data (seq: %u)\n",
+                device_id, last_valid_seq);
           } else {
             USBSerial.println("No valid cached data available for replacement");
           }
@@ -353,7 +391,7 @@ void loop() {
     int32_t seq_diff = min_sub_seq - current_seq;
     if (seq_diff > SEQ_DIFF_THRESHOLD) {
       USBSerial.printf(
-          "Host is behind all subs. Syncing current_seq from %u to %u\n",
+          "Host is behind all subs. Syncing current_seq from %u to %u \n",
           current_seq, min_sub_seq);
       current_seq = min_sub_seq; // 直接同步到从机最小序号
     }
@@ -518,7 +556,6 @@ void SI24R1_TxPacket(uint8_t *txbuf) {
   delayMicroseconds(100); // 延长CE高电平时间确保发送启动
 }
 
-// main.cpp 新增单播发送模式配置函数
 // 设置为发送模式并指定目标单播地址（5字节）
 void SI24R1_TX_Unicast_Mode(uint8_t *unicast_addr) {
   digitalWrite(CE_PIN, LOW);
@@ -605,14 +642,25 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal, const char *extra_info,
                          uint8_t *unicast_addr = NULL) {
   // 计算校验和
   ctrl_signal->version_type = VERSION_TYPE;
+  ctrl_signal->ttl = 3;
+  ctrl_signal->packet_type = 0x00;
   uint8_t checksum = calc_checksum(ctrl_signal);
   ctrl_signal->checksum = checksum;
 
   uint8_t tx_data[PAYLOAD_SIZE] = {0};
-  auto p = (uint8_t *)ctrl_signal;
-  for (int i = 0; i < sizeof(CtrlSignalTypedef); i++) {
-    tx_data[i] = p[i];
-  }
+  memcpy(tx_data, ctrl_signal, sizeof(CtrlSignalTypedef));
+
+  // 【关键】存入发送缓冲区，用于可能的NAK重传
+  // 确定目标ID：如果是广播用0xFF，否则用target_id
+  uint8_t store_target =
+      (unicast_addr == NULL) ? TARGET_BROADCAST : ctrl_signal->target_id;
+  tx_queue_put(&g_tx_queue, tx_data, ctrl_signal->sequence_num,
+               ctrl_signal->timestamp, store_target);
+
+  // 调试：打印发送的数据包
+  // USBSerial.printf("\r\n  Pkt to be sent:");
+  // print_rf_packet((uint8_t *)ctrl_signal);
+  // delayMicroseconds(40);
 
   // 根据地址类型选择发送模式（单播/广播）
   if (unicast_addr != NULL) {
@@ -621,11 +669,16 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal, const char *extra_info,
     SI24R1_TX_Mode(); // 原广播模式
   }
 
+  // USBSerial.printf("\r\n  Before Sending:");
+  // SI24R1_Print_Registers();
+
   SI24R1_TxPacket(tx_data);
 
   // 等待发送完成（保持原有逻辑）
   uint32_t tx_start = millis();
   uint8_t tx_status = 0;
+  // USBSerial.printf("\r\n  After Sending:");
+  // SI24R1_Print_Registers();
   while (1) {
     tx_status = SI24R1_Read_Reg(STATUS);
     if (tx_status & (TX_DS | MAX_RT)) {
@@ -651,12 +704,23 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal, const char *extra_info,
     return 0;
   } else {
     USBSerial.printf("Send RF failed [%d]: %s\n", current_seq++, extra_info);
+    // 【新增】发送失败也触发NAK机制（通过队列）
+    NakRetransmitReq nak_req = {.original_seq = ctrl_signal->sequence_num,
+                                .target_id = store_target,
+                                .retry_count = 0,
+                                .nak_sent_time = 0,
+                                .active = true};
+    xQueueSend(g_nak_queue, &nak_req, 0);
     return 1;
   }
 }
 
 // 添加新设备（初始化缓存）
 void add_device(uint8_t device_id) {
+  if (device_count >= MAX_DEVICES) {
+    USBSerial.println("Error: Max devices limit reached!");
+    return;
+  }
   if (device_count < MAX_DEVICES && find_device_index(device_id) == -1) {
     connected_devices[device_count].device_id = device_id;
     connected_devices[device_count].last_seq = 0;
@@ -730,6 +794,7 @@ uint8_t boot_sensors() {
     if (rx_checksum != rx_signal.checksum) {
       USBSerial.printf("Invalid checksum: Expected 0x%02X, Got 0x%02X\n",
                        rx_checksum, rx_signal.checksum);
+      USBSerial.println();
       continue;
     }
 
@@ -752,7 +817,7 @@ uint8_t boot_sensors() {
       // 分配设备ID并记录
       uint8_t assigned_id = next_available_id++;
       valid_ack_count++;
-      USBSerial.printf("Assigning ID 0x%02X to device 0x%02X\n", assigned_id,
+      USBSerial.printf("Assigning ID 0x%02X to device 0x%02X \n", assigned_id,
                        rx_signal.main_id);
 
       // 5. 发送第三次握手包（按提取的单播地址发送）
@@ -779,12 +844,13 @@ uint8_t boot_sensors() {
       if (dev_idx != -1) {
         memcpy(connected_devices[dev_idx].unicast_addr, stm32_unicast_addr,
                5); // 保存单播地址
-        USBSerial.printf("Saved unicast addr for device 0x%02X\n", assigned_id);
+        USBSerial.printf("Saved unicast addr for device 0x%02X \n",
+                         assigned_id);
       }
 
       memset(&rx_signal, 0, sizeof(rx_signal));
     } else {
-      USBSerial.println("Invalid ACK packet, skipped.");
+      USBSerial.println("Invalid ACK packet, skipped");
     }
   }
 
@@ -869,7 +935,7 @@ bool check_all_devices_synced(uint16_t target_seq) {
   for (int i = 0; i < device_count; i++) {
     if (!connected_devices[i].is_connected ||
         connected_devices[i].last_seq != target_seq) {
-      // USBSerial.printf("\n Error seq found: %u, current seq: %u\n",
+      // USBSerial.println("\n Error seq found: %u, current seq: %u\n",
       //                  connected_devices[i].last_seq, target_seq);
       return false;
     }
@@ -895,16 +961,27 @@ uint8_t reset_sensors(void) {
   // 发送复位信号
   send_ctrl_signal(&reset_signal, "Reset signal");
 
-  auto acked_sub_sensors = listening_ack_from_sensor(
-      reset_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_RESET, 2000,
-      []() { USBSerial.println("Reset ACK received"); });
+  // auto acked_sub_sensors = listening_ack_from_sensor(
+  //     reset_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_RESET, 2000,
+  //     []() { USBSerial.println("Reset ACK received"); }, false);
 
-  if (acked_sub_sensors < device_count || device_count == 0) {
-    return 1; // 超时或未收到任何ACK
+  // if (acked_sub_sensors < device_count || device_count == 0) {
+  //   return 1; // 超时或未收到任何ACK
+  // }
+    uint8_t registered_count = 0;
+  for (int i = 0; i < device_count; i++) {
+    if (register_ack_waiter(
+            i, reset_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_RESET,
+            1500, // 1.5秒超时
+            []() { USBSerial.println("Armed ACK received"); },
+            true)) { // 使用三次握手
+      registered_count++;
+    }
   }
   // 打印结果
   USBSerial.printf("\nReset completed. Total %d subsensors reset.\n",
-                   acked_sub_sensors);
+                   registered_count);
+  USBSerial.println();
   return 0; // 成功
 }
 
@@ -920,16 +997,43 @@ uint8_t start_recoring(void) {
   start_signal.alloc_id = 0;
   memset(start_signal.reserved, 0, sizeof(start_signal.reserved));
   start_signal.checksum = 0; // 临时清零，发送时计算
-  start_sync_cd = 5000;      // 启动同步CD计时器
   send_ctrl_signal(&start_signal, "Start signal");
 
-  auto acked_sub_sensors = listening_ack_from_sensor(
-      start_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_START, 2000,
-      []() { USBSerial.println("Start ACK received"); });
+  // auto acked_sub_sensors = listening_ack_from_sensor(
+  //     start_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_START, 1500,
+  //     []() { USBSerial.println("Armed ACK received"); }, true);
 
-  if (acked_sub_sensors < device_count || device_count == 0) {
-    return 1; // 超时或未收到任何ACK
+  // if (acked_sub_sensors < device_count || device_count == 0) {
+  //   USBSerial.printf("Failed to arm all devices. Expected %d, got %d\n",
+  //                    device_count, acked_sub_sensors);
+  //   return 1; // 超时或未收到足够ACK
+  // }
+  // 【修改】为每个已连接设备注册ACK等待，而非阻塞轮询
+  uint8_t registered_count = 0;
+  for (int i = 0; i < device_count; i++) {
+    if (register_ack_waiter(
+            i, start_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_START,
+            1500, // 1.5秒超时
+            []() { USBSerial.println("Armed ACK received"); },
+            true)) { // 使用三次握手
+      registered_count++;
+    }
   }
+
+  if (registered_count == 0) {
+    USBSerial.println("No devices available for start");
+    return 1;
+  }
+
+  USBSerial.printf("Registered %d devices for ACK waiting\n", registered_count);
+
+  USBSerial.printf("\nAll %d devices armed. Sending final start command...\n",
+                   registered_count);
+
+  // 【关键新增】短暂延时确保所有设备都处理完第三次握手
+  delay(10);
+  send_final_command(CTRL_SIGNAL_START, "START");
+  // 4. 同步序列号起点
   uint32_t min_base_seq = 0xFFFF;
   for (int i = 0; i < device_count; i++) {
     if (min_base_seq > connected_devices[i].last_seq) // 从ACK中提取从机初始序号
@@ -940,7 +1044,8 @@ uint8_t start_recoring(void) {
   // 打印结果
   USBSerial.printf(
       "\nStart recording completed. Total %d subsensors started.\n",
-      acked_sub_sensors);
+      registered_count);
+  USBSerial.println();
   return 0; // 成功
 }
 
@@ -957,18 +1062,38 @@ uint8_t stop_recoring(void) {
   memset(stop_signal.reserved, 0, sizeof(stop_signal.reserved));
   stop_signal.checksum = 0; // 临时清零，发送时计算
 
-  send_ctrl_signal(&stop_signal, "Stop signal");
+  send_ctrl_signal(&stop_signal, "stop signal");
 
-  auto acked_sub_sensors = listening_ack_from_sensor(
-      stop_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_STOP, 2000,
-      []() { USBSerial.println("Stop ACK received"); });
+  // auto acked_sub_sensors = listening_ack_from_sensor(
+  //     stop_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_STOP, 800,
+  //     []() { USBSerial.println("Stop ACK received"); }, false);
 
-  if (acked_sub_sensors < device_count || device_count == 0) {
-    return 1; // 超时或未收到任何ACK
+  // if (acked_sub_sensors < device_count || device_count == 0) {
+  //   return 1; // 超时或未收到任何ACK
+  // }
+  // 【修改】为每个已连接设备注册ACK等待，而非阻塞轮询
+  uint8_t registered_count = 0;
+  for (int i = 0; i < device_count; i++) {
+    if (register_ack_waiter(
+            i, stop_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_STOP,
+            1500, // 1.5秒超时
+            []() { USBSerial.println("Armed ACK received"); },
+            true)) { // 使用三次握手
+      registered_count++;
+    }
   }
+
+  if (registered_count == 0) {
+    USBSerial.println("No devices available for start");
+    return 1;
+  }
+
+  USBSerial.printf("Registered %d devices for ACK waiting\n", registered_count);
   // 打印结果
-  USBSerial.printf("\nStop recording completed. Total %d subsensors stopped.\n",
-                   acked_sub_sensors);
+  USBSerial.printf(
+      "\nStop recording completed. Total %d subsensors stopped.\r\n",
+      registered_count);
+  USBSerial.println();
   return 0; // 成功
 }
 
@@ -987,16 +1112,35 @@ uint8_t pause_recording(void) {
 
   send_ctrl_signal(&pause_signal, "Pause signal");
 
-  auto acked_sub_sensors = listening_ack_from_sensor(
-      pause_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_PAUSE, 2000,
-      []() { USBSerial.println("Pause ACK received"); });
+  // auto acked_sub_sensors = listening_ack_from_sensor(
+  //     pause_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_PAUSE, 800,
+  //     []() { USBSerial.println("Pause ACK received"); }, false);
 
-  if (acked_sub_sensors < device_count || device_count == 0) {
-    return 1; // 超时或未收到任何ACK
+  // if (acked_sub_sensors < device_count || device_count == 0) {
+  //   return 1; // 超时或未收到任何ACK
+  // }
+  // 【修改】为每个已连接设备注册ACK等待，而非阻塞轮询
+  uint8_t registered_count = 0;
+  for (int i = 0; i < device_count; i++) {
+    if (register_ack_waiter(
+            i, pause_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_PAUSE,
+            1500, // 1.5秒超时
+            []() { USBSerial.println("Armed ACK received"); },
+            true)) { // 使用三次握手
+      registered_count++;
+    }
   }
+
+  if (registered_count == 0) {
+    USBSerial.println("No devices available for start");
+    return 1;
+  }
+
+  USBSerial.printf("Registered %d devices for ACK waiting\n", registered_count);
   // 打印结果
   USBSerial.printf("\nPause recording completed. Total %d subsensors paused.\n",
-                   acked_sub_sensors);
+                   registered_count);
+  USBSerial.println();
   return 0; // 成功
 }
 
@@ -1015,17 +1159,47 @@ uint8_t resume_recording(void) {
 
   send_ctrl_signal(&resume_signal, "Resume signal");
 
-  auto acked_sub_sensors = listening_ack_from_sensor(
-      resume_signal.sequence_num, COMM_FLAG_PSH, CTRL_SIGNAL_RESUME, 2000,
-      []() { USBSerial.println("Resume ACK received"); });
+  // auto acked_sub_sensors = listening_ack_from_sensor(
+  //     resume_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_RESUME, 1500,
+  //     []() { USBSerial.println("Armed ACK received"); }, true);
 
-  if (acked_sub_sensors < device_count || device_count == 0) {
-    return 1; // 超时或未收到任何ACK
+  // if (acked_sub_sensors < device_count || device_count == 0) {
+  //   USBSerial.printf("Failed to arm all devices. Expected %d, got %d\n",
+  //                    device_count, acked_sub_sensors);
+  //   return 1; // 超时或未收到足够ACK
+  // }
+  // 【修改】为每个已连接设备注册ACK等待，而非阻塞轮询
+  uint8_t registered_count = 0;
+  for (int i = 0; i < device_count; i++) {
+    if (register_ack_waiter(
+            i, resume_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_RESUME,
+            1500, // 1.5秒超时
+            []() { USBSerial.println("Armed ACK received"); },
+            true)) { // 使用三次握手
+      registered_count++;
+    }
   }
+
+  if (registered_count == 0) {
+    USBSerial.println("No devices available for start");
+    return 1;
+  }
+
+  USBSerial.printf("Registered %d devices for ACK waiting\n", registered_count);
+
+  // USBSerial.printf("\nAll %d devices armed. Sending final resume
+  // command...\n",
+  //                  acked_sub_sensors);
+  USBSerial.printf("\nAll %d devices armed. Sending final resume command...\n",
+                   registered_count);
+
+  // 【短暂延时确保所有设备都处理完第三次握手
+  delay(10);
+  send_final_command(CTRL_SIGNAL_RESUME, "RESUME");
   // 打印结果
-  USBSerial.printf(
-      "\nResume recording completed. Total %d subsensors resumed.\n",
-      acked_sub_sensors);
+  USBSerial.printf("Resume recording completed. Total %d subsensors resumed.\n",
+                   registered_count);
+  USBSerial.println();
   return 0; // 成功
 }
 
@@ -1044,16 +1218,36 @@ uint8_t calibrate_icm(void) {
 
   send_ctrl_signal(&calibrate_signal, "Calibrate signal");
 
-  auto acked_sub_sensors = listening_ack_from_sensor(
-      calibrate_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_CALIBRATE, 2000,
-      []() { USBSerial.println("Calibrate ACK received"); });
+  // auto acked_sub_sensors = listening_ack_from_sensor(
+  //     calibrate_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_CALIBRATE,
+  //     2000,
+  //     []() { USBSerial.println("Calibrate ACK received"); });
 
-  if (acked_sub_sensors < device_count || device_count == 0) {
-    return 1; // 超时或未收到任何ACK
+  // if (acked_sub_sensors < device_count || device_count == 0) {
+  //   return 1; // 超时或未收到任何ACK
+  // }
+  // 【修改】为每个已连接设备注册ACK等待，而非阻塞轮询
+  uint8_t registered_count = 0;
+  for (int i = 0; i < device_count; i++) {
+    if (register_ack_waiter(
+            i, calibrate_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_CALIBRATE,
+            1500, // 1.5秒超时
+            []() { USBSerial.println("Armed ACK received"); },
+            true)) { // 使用三次握手
+      registered_count++;
+    }
   }
+
+  if (registered_count == 0) {
+    USBSerial.println("No devices available for start");
+    return 1;
+  }
+
+  USBSerial.printf("Registered %d devices for ACK waiting\n", registered_count);
   // 打印结果
   USBSerial.printf("\nCalibrate completed. Total %d subsensors calibrated.\n",
-                   acked_sub_sensors);
+                   registered_count);
+  USBSerial.println();
   return 0; // 成功
 }
 
@@ -1072,86 +1266,345 @@ uint8_t emergency_stop(void) {
 
   send_ctrl_signal(&emergency_signal, "Emergency stop signal");
 
-  auto acked_sub_sensors = listening_ack_from_sensor(
-      emergency_signal.sequence_num, COMM_FLAG_ACK, CTRL_SIGNAL_EMERGENCY_STOP,
-      2000, []() { USBSerial.println("Emergency stop ACK received"); });
+  // auto acked_sub_sensors = listening_ack_from_sensor(
+  //     emergency_signal.sequence_num, COMM_FLAG_ACK,
+  //     CTRL_SIGNAL_EMERGENCY_STOP, 2000, []() { USBSerial.println("Emergency
+  //     STOP ACK received"); });
 
-  if (acked_sub_sensors < device_count || device_count == 0) {
-    return 1; // 超时或未收到任何ACK
+  // if (acked_sub_sensors < device_count || device_count == 0) {
+  //   return 1; // 超时或未收到任何ACK
+  // }
+  // 【修改】为每个已连接设备注册ACK等待，而非阻塞轮询
+  uint8_t registered_count = 0;
+  for (int i = 0; i < device_count; i++) {
+    if (register_ack_waiter(
+            i, emergency_signal.sequence_num, COMM_FLAG_ACK,
+            CTRL_SIGNAL_EMERGENCY_STOP,
+            1500, // 1.5秒超时
+            []() { USBSerial.println("Armed ACK received"); },
+            true)) { // 使用三次握手
+      registered_count++;
+    }
   }
+
+  if (registered_count == 0) {
+    USBSerial.println("No devices available for start");
+    return 1;
+  }
+
+  USBSerial.printf("Registered %d devices for ACK waiting\n", registered_count);
   // 打印结果
   USBSerial.printf("\nEmergency stop completed. Total %d subsensors stopped.\n",
-                   acked_sub_sensors);
+                   registered_count);
+  USBSerial.println();
   return 0; // 成功
 }
 
-uint8_t listening_ack_from_sensor(uint8_t expected_seq_num,
-                                  uint8_t expected_comm_flag,
-                                  uint8_t expected_ctrl_signal,
-                                  uint32_t timeout_ms, void (*callback)()) {
-  // 等待从机ACK
-  const uint32_t start_time = millis();
-  uint8_t acked_sub_sensors = 0;
-  CtrlSignalTypedef rx_signal;
+uint8_t send_final_command(uint8_t ctrl_signal, const char *msg) {
+  // 3. 发送最终启动命令（Phase 2）
+  for (int i = 0; i < device_count; i++) {
+    CtrlSignalTypedef final_start;
+    memset(&final_start, 0, sizeof(final_start));
+    final_start.main_id = CONTROLLER_ID;
+    final_start.target_id = connected_devices[i].device_id; // 单播目标
+    final_start.control_signal = ctrl_signal;
+    final_start.comm_flag = COMM_FLAG_PSH; // 保持PSH标志
+    final_start.sequence_num = current_seq++;
+    final_start.timestamp = micros();
+    final_start.checksum = calc_checksum(&final_start);
+    // 【关键】使用设备的单播地址发送
+    send_ctrl_signal(&final_start, "Final Command",
+                     connected_devices[i].unicast_addr);
 
-  while (millis() - start_time < timeout_ms) {
-    // 从队列中读取控制信号（非阻塞）
-    // 短暂延迟降低CPU占用
-    delay(10);
+    USBSerial.printf("Sent final %s to device 0x%02X via unicast\n", msg,
+                     connected_devices[i].device_id);
+    delay(3); // 设备间发送间隔，避免冲突
   }
-  while (ctrl_queue_dequeue(&g_ctrl_queue, &rx_signal)) {
-    if (rx_signal.control_signal & CTRL_SIGNAL_SYNC) {
-      USBSerial.println("[FRAMEWORK] Sync response detected");
-      // 从机返回的序列号可能是其当前序号，主机可据此调整
-      uint32_t sub_current_seq = rx_signal.sequence_num;
-      // 如果从机序号 > 主机序号，且差异较大，更新主机序号
-      if (sub_current_seq > current_seq &&
-          (sub_current_seq - current_seq) > SEQ_DIFF_THRESHOLD) {
-        USBSerial.printf("Update current_seq from %u to sub seq %u\n",
-                         current_seq, sub_current_seq);
-        current_seq = sub_current_seq;
+  return 1;
+}
+
+// ==================== 新的非阻塞ACK等待注册 ====================
+
+/**
+ * @brief 注册一个ACK等待条件（非阻塞）
+ * @param device_idx 设备索引（0-MAX_DEVICES-1）
+ * @param expected_seq 期望的序列号
+ * @param expected_comm_flag 期望的通信标志
+ * @param expected_ctrl_signal 期望的控制信号
+ * @param timeout_ms 超时时间
+ * @param callback 收到ACK时的回调
+ * @param use_handshake 是否处理三次握手
+ * @return true 注册成功，false 该设备已有等待任务
+ */
+bool register_ack_waiter(uint8_t device_idx, uint8_t expected_seq,
+                         uint8_t expected_comm_flag,
+                         uint8_t expected_ctrl_signal, uint32_t timeout_ms,
+                         void (*callback)(), bool use_handshake) {
+  if (device_idx >= MAX_DEVICES)
+    return false;
+
+  xSemaphoreTake(g_ack_mutex, portMAX_DELAY);
+
+  if (g_ack_waiters[device_idx].is_active) {
+    xSemaphoreGive(g_ack_mutex);
+    return false; // 该设备正忙
+  }
+
+  g_ack_waiters[device_idx].expected_seq_num = expected_seq;
+  g_ack_waiters[device_idx].expected_comm_flag = expected_comm_flag;
+  g_ack_waiters[device_idx].expected_ctrl_signal = expected_ctrl_signal;
+  g_ack_waiters[device_idx].timeout_ms = timeout_ms;
+  g_ack_waiters[device_idx].start_time = millis();
+  g_ack_waiters[device_idx].is_active = true;
+  g_ack_waiters[device_idx].callback = callback;
+  g_ack_waiters[device_idx].use_handshake = use_handshake;
+  g_ack_waiters[device_idx].target_device_id =
+      connected_devices[device_idx].device_id;
+  g_ack_waiters[device_idx].received = false;
+  g_ack_waiters[device_idx].received_count = 0;
+
+  xSemaphoreGive(g_ack_mutex);
+  return true;
+}
+
+/**
+ * @brief 取消ACK等待（通常不需要，超时自动清理）
+ */
+void cancel_ack_waiter(uint8_t device_idx) {
+  if (device_idx >= MAX_DEVICES)
+    return;
+  xSemaphoreTake(g_ack_mutex, portMAX_DELAY);
+  g_ack_waiters[device_idx].is_active = false;
+  xSemaphoreGive(g_ack_mutex);
+}
+
+// ==================== ACK处理任务（核心分离逻辑）====================
+
+void ack_processor_task(void *param) {
+  while (1) {
+    // 从全局控制队列取出接收到的包（由主循环或中断放入）
+    CtrlSignalTypedef rx_signal;
+    bool has_packet = false;
+
+    // 非阻塞检查控制队列
+    noInterrupts();
+    has_packet = ctrl_queue_dequeue(&g_ctrl_queue, &rx_signal);
+    interrupts();
+
+    if (!has_packet) {
+      delay(1); // 无数据时短暂休眠
+      continue;
+    }
+
+    // 验证校验和
+    if (calc_checksum(&rx_signal) != rx_signal.checksum) {
+      USBSerial.println("ACK processor: Invalid checksum");
+      continue;
+    }
+
+    // 检查是否是ACK包（COMM_FLAG_ACK置位）
+    if (!(rx_signal.comm_flag & COMM_FLAG_ACK)) {
+      // 不是ACK，可能是其他控制信号，放回队列或单独处理
+      // 这里简化处理：如果是广播查询等，单独处理
+      continue;
+    }
+
+    // 分发给等待者
+    bool matched = false;
+    xSemaphoreTake(g_ack_mutex, portMAX_DELAY);
+
+    for (int i = 0; i < device_count; i++) {
+      AckWaitCondition *waiter = &g_ack_waiters[i];
+      if (!waiter->is_active)
+        continue;
+
+      // 检查是否匹配该等待者的条件
+      bool comm_match = (waiter->expected_comm_flag == 0x00) ||
+                        ((rx_signal.comm_flag & waiter->expected_comm_flag) ==
+                         waiter->expected_comm_flag);
+      bool ctrl_match =
+          (waiter->expected_ctrl_signal == 0x00) ||
+          ((rx_signal.control_signal & waiter->expected_ctrl_signal) ==
+           waiter->expected_ctrl_signal);
+      bool seq_match =
+          (rx_signal.sequence_num == waiter->expected_seq_num + 1) ||
+          (rx_signal.sequence_num == waiter->expected_seq_num);
+      bool id_match = (rx_signal.main_id == waiter->target_device_id) ||
+                      (waiter->target_device_id == TARGET_BROADCAST);
+
+      if (comm_match && ctrl_match && seq_match && id_match) {
+        // 匹配成功
+        waiter->received = true;
+        waiter->received_count++;
+        matched = true;
+
+        USBSerial.printf("ACK matched for device %d, seq %u\n", i,
+                         rx_signal.sequence_num);
+
+        // 如果是三次握手模式，处理第二次握手并发送第三次
+        if (waiter->use_handshake && (rx_signal.comm_flag & COMM_FLAG_SYN) &&
+            (rx_signal.comm_flag & COMM_FLAG_ACK)) {
+
+          // 提取单播地址
+          uint8_t stm32_unicast_addr[5];
+          memcpy(stm32_unicast_addr, rx_signal.unicast_addr, 5);
+
+          // 更新设备单播地址
+          memcpy(connected_devices[i].unicast_addr, stm32_unicast_addr, 5);
+
+          // 确定分配的ID（如果是新设备）
+          uint8_t assigned_id = connected_devices[i].device_id;
+
+          // 构建第三次握手
+          CtrlSignalTypedef third_ack;
+          memset(&third_ack, 0, sizeof(third_ack));
+          third_ack.main_id = CONTROLLER_ID;
+          third_ack.target_id = rx_signal.main_id;
+          third_ack.version_type = VERSION_TYPE;
+          third_ack.control_signal = waiter->expected_ctrl_signal;
+          third_ack.comm_flag = COMM_FLAG_ACK;
+          third_ack.sequence_num = rx_signal.sequence_num + 1;
+          third_ack.timestamp = micros();
+          third_ack.alloc_id = assigned_id;
+
+          // 发送第三次握手（这会再次存入tx_queue）
+          send_ctrl_signal(&third_ack, "ACK (3rd handshake)",
+                           stm32_unicast_addr);
+
+          USBSerial.printf("3rd handshake sent to device %d\n", assigned_id);
+        }
+
+        // 执行回调
+        if (waiter->callback) {
+          waiter->callback();
+        }
+
+        // 如果收到足够数量的ACK（对于广播），标记为完成
+        // 这里简化：单设备匹配即标记完成，实际可能需要计数
+        waiter->is_active = false;
+        break; // 一个包只匹配一个等待者
       }
-      return 1;
     }
-    // 验证是否符合预期的ACK条件
-    bool comm_flag_match =
-        (expected_comm_flag == 0x00) ||
-        ((rx_signal.comm_flag & expected_comm_flag) == expected_comm_flag);
-    bool ctrl_signal_match = (expected_ctrl_signal == 0x00) ||
-                             ((rx_signal.control_signal &
-                               expected_ctrl_signal) == expected_ctrl_signal);
 
-    if (comm_flag_match && ctrl_signal_match) {
-      acked_sub_sensors++;
-      USBSerial.printf("Valid ACK from 0x%02X\n", rx_signal.main_id);
+    xSemaphoreGive(g_ack_mutex);
 
-    } else {
-      USBSerial.printf("Mismatched ACK from 0x%02X (expected flag:0x%02X, "
-                       "signal:0x%02X\n received flag:0x%02X, signal:0x%02X)\n",
-                       rx_signal.main_id, expected_comm_flag,
-                       expected_ctrl_signal, rx_signal.comm_flag,
-                       rx_signal.control_signal);
+    if (!matched) {
+      USBSerial.printf("Unmatched ACK from 0x%02X, seq %u\n", rx_signal.main_id,
+                       rx_signal.sequence_num);
     }
   }
-  // 复位结束后强制重置接收模式，确保寄存器状态正确
-  SI24R1_RX_Mode();
-  // 清除所有可能残留的中断标志
-  SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR | TX_DS | MAX_RT);
-  // 清空接收FIFO
-  digitalWrite(CSN_PIN, LOW);
-  SPIx_ReadWriteByte(FLUSH_RX);
-  digitalWrite(CSN_PIN, HIGH);
+}
 
-  if (acked_sub_sensors < device_count || device_count == 0) {
-    USBSerial.printf("\nACK received less than expected (%d/%d).\n",
-                     acked_sub_sensors, device_count);
-    return 0x00; // 超时或未收到任何ACK
+// ==================== NAK处理任务 ====================
+
+void nak_handler_task(void *param) {
+  NakRetransmitReq nak_req;
+
+  while (1) {
+    // 等待NAK请求（阻塞）
+    if (xQueueReceive(g_nak_queue, &nak_req, portMAX_DELAY) == pdTRUE) {
+      if (!nak_req.active)
+        continue;
+
+      USBSerial.printf("\nPreparing NAK for seq %u, target 0x%02X, retry %d\n",
+                       nak_req.original_seq, nak_req.target_id,
+                       nak_req.retry_count);
+
+      // 从发送缓冲区查找原包
+      uint8_t original_data[PAYLOAD_SIZE];
+      uint32_t original_timestamp;
+      uint8_t original_target;
+
+      if (!tx_queue_get_by_seq(&g_tx_queue, nak_req.original_seq, original_data,
+                               &original_timestamp, &original_target)) {
+        USBSerial.println("\nNAK: Original packet not found in tx_queue");
+        continue;
+      }
+
+      // 解析原包
+      CtrlSignalTypedef *orig_pkt = (CtrlSignalTypedef *)original_data;
+
+      // 构造NAK包（复制原包信息，修改标志）
+      CtrlSignalTypedef nak_packet;
+      memcpy(&nak_packet, orig_pkt, sizeof(CtrlSignalTypedef));
+
+      // 设置NAK标志：TIMEOUT或ERROR + RESET控制信号
+      nak_packet.comm_flag |= COMM_FLAG_TIMEOUT; // 或 COMM_FLAG_ERROR
+      nak_packet.control_signal = CTRL_SIGNAL_RESET;
+      nak_packet.timestamp = micros();
+      nak_packet.sequence_num = current_seq++; // 新序列号
+
+      // 重新计算校验和
+      nak_packet.checksum = 0;
+      nak_packet.checksum = calc_checksum(&nak_packet);
+
+      // 确定发送地址
+      uint8_t *send_addr = NULL;
+      uint8_t unicast_addr[5];
+
+      if (original_target == TARGET_BROADCAST) {
+        send_addr = NULL; // 广播
+      } else {
+        // 查找设备的单播地址
+        int dev_idx = find_device_index(original_target);
+        if (dev_idx != -1) {
+          memcpy(unicast_addr, connected_devices[dev_idx].unicast_addr, 5);
+          send_addr = unicast_addr;
+        } else {
+          send_addr = NULL; // 回退到广播
+        }
+      }
+
+      // 发送NAK
+      USBSerial.printf("Sending NAK for seq %u\n", nak_req.original_seq);
+      send_ctrl_signal(&nak_packet, "NAK retransmit", send_addr);
+
+      // 更新重试计数
+      nak_req.retry_count++;
+      nak_req.nak_sent_time = millis();
+
+      // 如果重试次数未达上限，重新加入队列等待下次（简化：这里只处理一次）
+      if (nak_req.retry_count < 3) {
+        // 实际应该设置定时器检查是否收到对NAK的响应
+        // 简化：延迟后检查，如果没有收到响应再次重试
+        delay(5); // 等待响应
+                  // 检查是否收到响应的逻辑...
+      }
+    }
+  }
+}
+
+// ==================== 超时检测（可在单独任务或主循环）====================
+
+void check_ack_timeouts() {
+  uint32_t now = millis();
+
+  xSemaphoreTake(g_ack_mutex, portMAX_DELAY);
+
+  for (int i = 0; i < MAX_DEVICES; i++) {
+    AckWaitCondition *waiter = &g_ack_waiters[i];
+    if (!waiter->is_active)
+      continue;
+
+    if (now - waiter->start_time > waiter->timeout_ms) {
+      // 超时
+      USBSerial.printf("ACK timeout for device %d, expected seq %u\n", i,
+                       waiter->expected_seq_num);
+
+      // 标记为非活跃
+      waiter->is_active = false;
+
+      // 发送NAK请求
+      NakRetransmitReq nak_req = {.original_seq = waiter->expected_seq_num,
+                                  .target_id = waiter->target_device_id,
+                                  .retry_count = 0,
+                                  .nak_sent_time = now,
+                                  .active = true};
+      xQueueSend(g_nak_queue, &nak_req, 0);
+    }
   }
 
-  if (callback)
-    callback(); // 执行回调函数
-  current_seq++;
-  return acked_sub_sensors; // 成功
+  xSemaphoreGive(g_ack_mutex);
 }
 
 uint8_t send_ble_ack(uint8_t target_id, uint8_t comm_flag, uint8_t ctrl_signal,
@@ -1234,7 +1687,8 @@ uint8_t analyze_ble_ctrl(uint8_t *ack_data) {
 
   // 解析控制信号（框架）
   if (ctrl_signal->control_signal & CTRL_SIGNAL_EMERGENCY_STOP) {
-    USBSerial.println("[FRAMEWORK] Emergency stop signal detected");
+    USBSerial.println("[BLESignal] Emergency resume signal detected");
+    start_sync_cd = 5000; // 启动同步CD计时器
     if (is_initialized &&
         send_ble_ack(CONTROLLER_ID, COMM_FLAG_ACK, CTRL_SIGNAL_EMERGENCY_STOP,
                      last_sequence_num, micros())) {
@@ -1243,12 +1697,10 @@ uint8_t analyze_ble_ctrl(uint8_t *ack_data) {
       }
     }
   } else if (ctrl_signal->control_signal & CTRL_SIGNAL_RESET) {
-    USBSerial.println("[FRAMEWORK] Reset signal detected");
+    USBSerial.println("[BLESignal] RESET");
+    start_sync_cd = 5000; // 启动同步CD计时器
     if (send_ble_ack(CONTROLLER_ID, COMM_FLAG_ACK, CTRL_SIGNAL_RESET,
                      last_sequence_num, micros())) {
-      // if (reset_sensors() == 0) {
-      //   return 0; // 成功
-      // }
       // 初始化：唤醒传感器
       // 发送事件给传感器任务，避免直接调用
       xEventGroupSetBits(sensor_event_group, BOOT_SENSORS_EVENT);
@@ -1257,7 +1709,8 @@ uint8_t analyze_ble_ctrl(uint8_t *ack_data) {
                    ctrl_signal->sequence_num, micros());
     }
   } else if (ctrl_signal->control_signal & CTRL_SIGNAL_STOP) {
-    USBSerial.println("[FRAMEWORK] Stop signal detected");
+    USBSerial.println("[BLESignal] STOP");
+    start_sync_cd = 5000; // 启动同步CD计时器
     if (is_initialized &&
         send_ble_ack(CONTROLLER_ID, COMM_FLAG_ACK, CTRL_SIGNAL_STOP,
                      last_sequence_num, micros())) {
@@ -1266,7 +1719,8 @@ uint8_t analyze_ble_ctrl(uint8_t *ack_data) {
       }
     }
   } else if (ctrl_signal->control_signal & CTRL_SIGNAL_PAUSE) {
-    USBSerial.println("[FRAMEWORK] Pause signal detected");
+    USBSerial.println("[BLESignal] PAUSE");
+    start_sync_cd = 5000; // 启动同步CD计时器
     if (is_initialized &&
         send_ble_ack(CONTROLLER_ID, COMM_FLAG_ACK, CTRL_SIGNAL_PAUSE,
                      last_sequence_num, micros())) {
@@ -1275,7 +1729,8 @@ uint8_t analyze_ble_ctrl(uint8_t *ack_data) {
       }
     }
   } else if (ctrl_signal->control_signal & CTRL_SIGNAL_RESUME) {
-    USBSerial.println("[FRAMEWORK] Resume signal detected");
+    USBSerial.println("[BLESignal] RESUME");
+    start_sync_cd = 5000; // 启动同步CD计时器
     if (is_initialized &&
         send_ble_ack(CONTROLLER_ID, COMM_FLAG_ACK, CTRL_SIGNAL_RESUME,
                      last_sequence_num, micros())) {
@@ -1284,7 +1739,7 @@ uint8_t analyze_ble_ctrl(uint8_t *ack_data) {
       }
     }
   } else if (ctrl_signal->control_signal & CTRL_SIGNAL_START) {
-    USBSerial.println("[FRAMEWORK] Start signal detected");
+    USBSerial.println("[BLESignal] START");
     if (is_initialized &&
         send_ble_ack(CONTROLLER_ID, COMM_FLAG_ACK, CTRL_SIGNAL_START,
                      last_sequence_num, micros())) {
@@ -1293,7 +1748,8 @@ uint8_t analyze_ble_ctrl(uint8_t *ack_data) {
       }
     }
   } else if (ctrl_signal->control_signal & CTRL_SIGNAL_CALIBRATE) {
-    USBSerial.println("[FRAMEWORK] Calibrate signal detected");
+    USBSerial.println("[BLESignal] CALIBRATE");
+    start_sync_cd = 5000; // 启动同步CD计时器
     if (is_initialized &&
         send_ble_ack(CONTROLLER_ID, COMM_FLAG_ACK, CTRL_SIGNAL_CALIBRATE,
                      last_sequence_num, micros())) {
@@ -1302,11 +1758,61 @@ uint8_t analyze_ble_ctrl(uint8_t *ack_data) {
       }
     }
   } else if (ctrl_signal->control_signal & CTRL_SIGNAL_SYNC) {
-    USBSerial.println("[FRAMEWORK] Sync signal detected");
+    start_sync_cd = 5000; // 启动同步CD计时器
+    USBSerial.println("[BLESignal] SYNC");
     // TODO: 实现同步逻辑
   }
 
   return 0; // 解析成功
+}
+
+// ==================== 发送缓冲区操作函数 ====================
+
+void tx_queue_init(TxQueue *q) {
+  q->head = 0;
+  q->tail = 0;
+  q->count = 0;
+}
+
+bool tx_queue_put(TxQueue *q, const uint8_t *data, uint32_t seq,
+                  uint32_t timestamp, uint8_t target_id) {
+  if (q->count >= TX_QUEUE_SIZE) {
+    // 队列满，移除最旧的
+    q->tail = (q->tail + 1) % TX_QUEUE_SIZE;
+    q->count--;
+  }
+  uint16_t idx = q->head;
+  memcpy(q->data[idx], data, PAYLOAD_SIZE);
+  q->seq_num[idx] = seq;
+  q->timestamp[idx] = timestamp;
+  q->target_id[idx] = target_id;
+  q->head = (q->head + 1) % TX_QUEUE_SIZE;
+  q->count++;
+  return true;
+}
+
+bool tx_queue_get_by_seq(TxQueue *q, uint32_t seq, uint8_t *out_data,
+                         uint32_t *out_timestamp, uint8_t *out_target_id) {
+  uint16_t idx = q->tail;
+  while (idx != q->head) {
+    if (q->seq_num[idx] == seq) {
+      memcpy(out_data, q->data[idx], PAYLOAD_SIZE);
+      if (out_timestamp)
+        *out_timestamp = q->timestamp[idx];
+      if (out_target_id)
+        *out_target_id = q->target_id[idx];
+      return true;
+    }
+    idx = (idx + 1) % TX_QUEUE_SIZE;
+  }
+  return false;
+}
+
+void tx_queue_remove_oldest(TxQueue *q) {
+  if (q->count > 0) {
+    q->tail = (q->tail + 1) % TX_QUEUE_SIZE;
+    q->count--;
+  }
 }
 
 // 初始化队列
@@ -1339,6 +1845,51 @@ bool ctrl_queue_dequeue(CtrlQueue *queue, CtrlSignalTypedef *signal) {
   queue->count--;
   interrupts();
   return true;
+}
+
+// 打印32字节的数据包，辅助方法
+void print_rf_packet(const uint8_t *signal) {
+  noInterrupts();
+  for (int i = 0; i < PAYLOAD_SIZE; i++) {
+    USBSerial.printf("%02X ", signal[i]);
+  }
+  USBSerial.println(); // 加上换行便于阅读
+  interrupts();
+  // SmartLocker smartLocker(&shared_var_mutex, portMAX_DELAY);
+  // if (smartLocker.IsLocked()) {
+
+  // }
+}
+
+void SI24R1_Print_Status(uint8_t status) {
+  USBSerial.printf("RX_DR:%s TX_DS:%s MAX_RT:%s RX_P_NO:%d TX_FULL:%s\r\n",
+                   (status & RX_DR) ? "1" : "0", (status & TX_DS) ? "1" : "0",
+                   (status & MAX_RT) ? "1" : "0", (status >> 1) & 0x07,
+                   (status & 0x01) ? "1" : "0");
+}
+
+// FOR TEST: 打印所有寄存器
+void SI24R1_Print_Registers(void) {
+  USBSerial.printf("CONFIG: 0x%02X\n", SI24R1_Read_Reg(CONFIG));
+  USBSerial.printf("EN_AA: 0x%02X\n", SI24R1_Read_Reg(EN_AA));
+  USBSerial.printf("EN_RXADDR: 0x%02X\n", SI24R1_Read_Reg(EN_RXADDR));
+  USBSerial.printf("SETUP_RETR: 0x%02X\n", SI24R1_Read_Reg(SETUP_RETR));
+  USBSerial.printf("RF_CH: 0x%02X\n", SI24R1_Read_Reg(RF_CH));
+  USBSerial.printf("RF_SETUP: 0x%02X\n", SI24R1_Read_Reg(RF_SETUP));
+  USBSerial.printf("STATUS: 0x%02X\n", SI24R1_Read_Reg(STATUS));
+  USBSerial.printf("OBSERVE_TX: 0x%02X\n", SI24R1_Read_Reg(OBSERVE_TX));
+  USBSerial.printf("FIFO_STATUS: 0x%02X\n", SI24R1_Read_Reg(FIFO_STATUS));
+
+  uint8_t addr[5];
+  SI24R1_Read_Buf(R_REGISTER | RX_ADDR_P0, addr, 5);
+  USBSerial.printf("RX_ADDR_P0: %02X %02X %02X %02X %02X\n", addr[0], addr[1],
+                   addr[2], addr[3], addr[4]);
+
+  SI24R1_Read_Buf(R_REGISTER | TX_ADDR, addr, 5);
+  USBSerial.printf("TX_ADDR: %02X %02X %02X %02X %02X\n", addr[0], addr[1],
+                   addr[2], addr[3], addr[4]);
+
+  USBSerial.printf("RX_PW_P0: 0x%02X\n", SI24R1_Read_Reg(RX_PW_P0));
 }
 
 // 新增传感器处理任务函数

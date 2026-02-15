@@ -1,3 +1,17 @@
+/*
+  STM32F103C8T6 Sensor Unit for Vibrant Motion Program
+  with:
+  Si24R1 2.4GHz Wireless Module
+  ICM45686 9-Axis IMU Sensor
+  STM32F103C8T6 ARM Cortex-M3 Microcontroller
+
+  Version 1.1.2, 260214
+
+  ctrl_signal.c
+
+  Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
+*/
+
 #include "ctrl_signal.h"
 #include "ICM45686.h"
 #include "Si24R1.h"
@@ -19,11 +33,13 @@ extern uint8_t allocated_device_id;
 extern uint32_t current_seq;
 extern uint32_t last_tx_time;
 
-
 extern rx_queue_t rx_queue;
+extern tx_queue_t tx_queue;
+extern tx_queue_t tx_ctrl_queue;
 extern uint8_t local_unicast_addr[5];
 extern const uint8_t RX_ADDRESS[5]; // 引用Si24R1中的广播地址
 
+extern DeviceState dev_state;
 
 volatile CtrlSignalTypedef send_ctrl_packet;
 volatile uint32_t main_timestamp;
@@ -60,14 +76,15 @@ uint8_t send_ack(uint32_t *last_seq_num, uint8_t target_id, uint8_t comm_flag,
   send_ctrl_packet.timestamp = nowtime;
   send_ctrl_packet.sequence_num = (*last_seq_num); // 序列号
 
-  // 填充单播地址（仅在握手阶段且地址已生成）
-  if (handshaking &&
-      memcmp(local_unicast_addr, "\x00\x00\x00\x00\x00", 5) != 0) {
+  // 填充单播地址（仅在地址已生成时）
+  if (memcmp(local_unicast_addr, "\x00\x00\x00\x00\x00", 5) != 0) {
     memcpy((uint8_t *)send_ctrl_packet.unicast_addr, local_unicast_addr, 5);
   }
 
-  uint32_t random_delay = rand() % 15 + 10; // 5-30ms随机延时
-  delay_ms(random_delay);
+    // 使用随机退避避免冲突
+    uint32_t random_delay = rand() % 10 + 5; // 10-25ms随机延时
+    delay_ms(random_delay);
+  
   // 发送数据
   return send_ctrl_signal((CtrlSignalTypedef *)&send_ctrl_packet, extra_info);
 }
@@ -90,6 +107,7 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal,
     printf("%02X ", ctrl_signal_ptr[i]);
   }
   printf("\r\n");
+	tx_queue_put(&tx_ctrl_queue, (uint8_t*)ctrl_signal, ctrl_signal->sequence_num, ctrl_signal->timestamp);
   uint8_t status;
   uint32_t tx_timeout = 0;
 
@@ -124,6 +142,8 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal,
   if (!(fifo_status & TX_EMPTY)) {
     SI24R1_Write_Reg(FLUSH_TX, NOP); // 再次清理FIFO
   }
+	
+	  SI24R1_RX_Mode();
 
   // 打印发送结果
   if (status & TX_DS) {
@@ -137,7 +157,7 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal,
            extra_info, status);
   }
 
-  SI24R1_RX_Mode();
+
   // 发送完成后重新使能中断
   NVIC_EnableIRQ(EXTI0_IRQn);
   return 0;
@@ -164,7 +184,7 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
 
   // 1. 校验和验证
   if (calc_checksum(&ctrl_signal) != ctrl_signal.checksum) {
-    printf("Invalid checksum: received 0x%X, calculated 0x%X\r\n",
+    printf("Invalid checksum: received 0x%X, expected 0x%X\r\n",
            ctrl_signal.checksum, calc_checksum(&ctrl_signal));
     return 0;
   }
@@ -180,7 +200,7 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
   if (ctrl_signal.target_id != allocated_device_id &&
       ctrl_signal.target_id != TARGET_BROADCAST) // 未分配ID时，接受自身ID或广播
   {
-    printf("Ctrl not match (target_id: 0x%X, self: 0x%X)\r\n",
+    printf("Ctrl not match (target: 0x%X, self: 0x%X)\r\n",
            ctrl_signal.target_id, allocated_device_id);
     return 0;
   }
@@ -191,7 +211,7 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
       CTRL_SIGNAL_PAUSE | CTRL_SIGNAL_RESUME | CTRL_SIGNAL_START |
       CTRL_SIGNAL_CALIBRATE | CTRL_SIGNAL_SYNC;
   if ((ctrl_signal.control_signal & ~VALID_CTRL_MASK) != 0) {
-    printf("Invalid control signal bits: 0x%X\r\n", ctrl_signal.control_signal);
+    printf("Invalid ctrl signal bits: 0x%X\r\n", ctrl_signal.control_signal);
     return 0;
   }
 
@@ -213,12 +233,11 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
     printf("Emergency stop signal received (seq: %u)\r\n",
            ctrl_signal.sequence_num);
     // 强制重置设备状态
-    device_active = 0;
-    data_recording = 0;
+    dev_state = DEV_STATE_IDLE;
+    confirm_timeout = nowtime;
     emergency_stopped = 1;
     emergency_stop(); // 调用紧急停止
     delay_ms(100);
-    data_recording = 0;
     // 执行硬件复位（Si24R1、ICM45686）
     peripheral_reset();
     // 无论当前状态，强制复位
@@ -234,7 +253,8 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
       (ctrl_signal.control_signal & CTRL_SIGNAL_RESET)) {
     printf("Reset signal received (seq: %u)\r\n", ctrl_signal.sequence_num);
 
-    data_recording = 0;
+    dev_state = DEV_STATE_IDLE;
+    confirm_timeout = nowtime;
     // 执行硬件复位（Si24R1、ICM45686）
     if (emergency_stopped) {
       peripheral_wakeup();
@@ -249,6 +269,17 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
 
     return 1;
   }
+  // 优先级2：处理超时重传：RST + TIMEOUT
+	if ((ctrl_signal.comm_flag & COMM_FLAG_TIMEOUT) &&
+      (ctrl_signal.control_signal & CTRL_SIGNAL_RESET)) {
+		printf("NAK signal(TIMEOUT) received (seq: %u)\r\n", ctrl_signal.sequence_num);
+    uint8_t * retransmit_packet;
+		tx_queue_get_by_seq(&tx_queue, ctrl_signal.sequence_num, retransmit_packet);
+    
+    send_ack(&current_seq, last_target_id, COMM_FLAG_ACK, CTRL_SIGNAL_RESET,
+             "Retransmit for NAK");
+    return 1;
+	}
 
   // 优先级3：数据记录控制（PSH标志下，按控制信号优先级处理）
   if (ctrl_signal.comm_flag & COMM_FLAG_PSH) {
@@ -256,93 +287,107 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
     if (ctrl_signal.control_signal & CTRL_SIGNAL_STOP) {
       printf("Stop recording signal received (seq: %u)\r\n",
              ctrl_signal.sequence_num);
-      data_recording = 0;
-      device_active = 0; // 停止录制
-      // 置ICM45686为低功耗模式
-      ICM45686_EnterLowPower();
-      send_ack(&current_seq, last_target_id, COMM_FLAG_ACK, CTRL_SIGNAL_STOP,
-               "Stop recording confirmed");
-      return 1;
+			delay_ms(2);
+      send_ack(&current_seq, last_target_id, COMM_FLAG_ACK,
+             CTRL_SIGNAL_STOP, "ACK for Stop signal");
+        // 进入停止录制状态
+        dev_state = DEV_STATE_IDLE;
+        ICM45686_EnterLowPower();
+        device_active = 0;
+        delay_ms(20);
+        return 1;
     }
     // 3.2 暂停录制 CTRL_SIGNAL_PAUSE
     else if (ctrl_signal.control_signal & CTRL_SIGNAL_PAUSE) {
       printf("Pause signal received (seq: %u)\r\n", ctrl_signal.sequence_num);
-      device_active = 1;
-      data_recording = 0;
+			delay_ms(2);
+			send_ack(&current_seq, last_target_id, COMM_FLAG_ACK,
+             CTRL_SIGNAL_PAUSE, "ACK for Pause signal");
+      // 暂停录制
       delay_ms(20);
-
-      // 不需要置低功耗模式
-      send_ack(&current_seq, last_target_id, COMM_FLAG_ACK, CTRL_SIGNAL_PAUSE,
-               "Pause confirmed");
-
+      dev_state = DEV_STATE_PAUSED;
       return 1;
     }
     // 3.3 恢复录制 CTRL_SIGNAL_RESUME
     else if (ctrl_signal.control_signal & CTRL_SIGNAL_RESUME) {
       printf("Resume signal received (seq: %u)\r\n", ctrl_signal.sequence_num);
-      send_ack(&current_seq, last_target_id, COMM_FLAG_ACK, CTRL_SIGNAL_RESUME,
-               "Resume confirmed");
-      delay_ms(20);
-      device_active = 1;
-      data_recording = 1;
+      // 已收到最终确认，恢复录制
+      if (handshake_for_control_signal(&ctrl_signal, CTRL_SIGNAL_RESUME,
+                                       "RESUME") == 1) {
+        // 恢复录制状态
+        delay_ms(40 + allocated_device_id * 20);
+        dev_state = DEV_STATE_RECORDING;
+        return 1;
+      }
+		  else
+			{
+				 confirm_timeout = nowtime;
+			}
       return 1;
+
     }
     // 3.4 开始录制 CTRL_SIGNAL_START
     else if (ctrl_signal.control_signal & CTRL_SIGNAL_START) {
       printf("Start recording signal received (seq: %u)\r\n",
              ctrl_signal.sequence_num);
-      if (device_active == 0) {
-        ICM45686_EnterNormalMode(); // 切换到正常模式
-        delay_ms(20);
+      // 已收到最终确认，开始录制
+      uint8_t start_recording_result =
+          handshake_for_control_signal(&ctrl_signal, CTRL_SIGNAL_START, "START");
+      if (start_recording_result == 1) {
+				time_sync(ctrl_signal.timestamp);
+				// 【关键】在 time_sync 之后立即设置 confirm_timeout，确保不会被中断穿插
+				// 禁用中断瞬间保证原子性
+				NVIC_DisableIRQ(EXTI0_IRQn);
+				confirm_timeout = nowtime;
+				NVIC_EnableIRQ(EXTI0_IRQn);
+        // 开始录制
+        if (device_active == 0) {
+          ICM45686_EnterNormalMode();
+          device_active = 1;
+        }
+        delay_ms(40 + allocated_device_id * 20);
+        dev_state = DEV_STATE_RECORDING;
+      } else if (start_recording_result == 0) {
+        delay_ms(5);
+				confirm_timeout = nowtime;
+				last_tx_time = nowtime;
+      } else {
+        return 0;
       }
-      send_ack(&current_seq, last_target_id, COMM_FLAG_ACK, CTRL_SIGNAL_START,
-               "Start recording confirmed");
-      delay_ms(50);
-      time_sync(ctrl_signal.timestamp);
-			
-			delay_ms(allocated_device_id);
-		  last_tx_time = nowtime;
-			
-      device_active = 1;
-      data_recording = 1;
       return 1;
     }
-    // 3.5 其他PSH信号（数据请求）
+    // 3.5 其他PSH信号（TODO）
     else {
-      printf("Data request received (seq: %u)\r\n", ctrl_signal.sequence_num);
-      if (device_active) {
-        send_ack(&current_seq, last_target_id, COMM_FLAG_ACK | COMM_FLAG_URG,
-                 0x00, "Data request acknowledged");
-        // TODO: 立即发送一次IMU数据
-
-      } else {
-        send_ack(&current_seq, last_target_id, COMM_FLAG_ERROR, 0x00,
-                 "Device inactive, cannot respond");
-      }
+ 
       return 1;
     }
   }
 
   // 优先级4：SYN同步信号（三次握手初始化）
   if (ctrl_signal.comm_flag & COMM_FLAG_SYN) {
-    printf("SYN signal received (seq: %u)\r\n", ctrl_signal.sequence_num);
+    printf("Pairing: 1st SYN handshake received (seq: %u)\r\n",
+           ctrl_signal.sequence_num);
     handshaking = 1;
-    srand((unsigned int)(nowtime + ctrl_signal.timestamp + ctrl_signal.sequence_num));
+    srand((unsigned int)(nowtime + ctrl_signal.timestamp +
+                         ctrl_signal.sequence_num));
 
-		allocated_device_id = rand() % 0xFC + 0x01;
+    // 生成随机设备ID（1-254）
+    allocated_device_id = rand() % 0xFC + 0x01;
 
     // 1. 生成本机单播地址
     SI24R1_GenerateUnicastAddr(local_unicast_addr);
-    printf("Generated unicast address: %02X %02X %02X %02X %02X\r\n",
+    printf("Generated uniaddr: %02X %02X %02X %02X %02X\r\n",
            local_unicast_addr[0], local_unicast_addr[1], local_unicast_addr[2],
            local_unicast_addr[3], local_unicast_addr[4]);
 
     // 2. 立即启用双地址监听
     SI24R1_EnableDualAddressListening(local_unicast_addr, RX_ADDRESS);
-    printf("Dual address listening enabled (unicast + broadcast)\r\n");
+    printf("Dual address listening\r\n");
 
     // 3. 同步时间戳
     time_sync(ctrl_signal.timestamp);
+
+    dev_state = DEV_STATE_HANDSHAKE;
 
     // 4. 发送第二次握手包（携带单播地址）
     send_ack(&current_seq, last_target_id, COMM_FLAG_ACK | COMM_FLAG_SYN,
@@ -351,20 +396,51 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
     return 1;
   }
 
-  // 优先级5：ACK确认信号，三次握手的一部分
+  // 优先级5：ACK确认信号，三次握手
   if (ctrl_signal.comm_flag & COMM_FLAG_ACK) {
-    if (ctrl_signal.control_signal & CTRL_SIGNAL_START && handshaking == 1) {
-      printf("Third handshake received (seq: %d, ID: %u)\r\n",
+    // 处理SYN三次握手的第三次ACK
+    if (ctrl_signal.control_signal & CTRL_SIGNAL_START &&
+        dev_state == DEV_STATE_HANDSHAKE) {
+      printf("3rd handshake received (seq: %d, ID: %u)\r\n",
              ctrl_signal.sequence_num, ctrl_signal.alloc_id);
       allocated_device_id = ctrl_signal.alloc_id;
-
-      // 无需重复配置监听（已在第二次握手前启用）
       send_ack(&current_seq, last_target_id, COMM_FLAG_ACK, 0x00,
-               "Handshake completed, dual address active");
+					"Pairing: Handshake completed");
       printf("Connection established\r\n");
       device_active = 1;
       initialize();
       handshaking = 0;
+      dev_state = DEV_STATE_IDLE; // 握手完成，回到空闲
+      return 1;
+    }
+    // 处理其他信号的二次确认（第三次握手）
+    else if (dev_state == DEV_STATE_WAIT_CONFIRM) {
+			// 【修改】不再立即启动操作，而是进入ARMED状态
+			dev_state = DEV_STATE_ARMED;
+      confirm_timeout = 0;
+      
+      
+      // STOP：停止录制
+      if (ctrl_signal.control_signal & CTRL_SIGNAL_STOP) {
+        printf("3rd Confirm for Stop recoring received (seq: %u)\r\n",
+               ctrl_signal.sequence_num);
+      }
+      // PAUSE：暂停录制
+      if (ctrl_signal.control_signal & CTRL_SIGNAL_PAUSE) {
+        printf("3rd Confirm for Pause recoring received (seq: %u)\r\n",
+               ctrl_signal.sequence_num);
+      }
+      // RESUME：恢复录制
+      if (ctrl_signal.control_signal & CTRL_SIGNAL_RESUME) {
+        printf("Confirm for Resume recoring received (seq: %u)\r\n",
+               ctrl_signal.sequence_num);
+      }
+      // START：启动录制
+      if (ctrl_signal.control_signal & CTRL_SIGNAL_START) {
+        printf("3rd Confirm for Start recoring received (seq: %u)\r\n",
+               ctrl_signal.sequence_num);
+      }
+			SI24R1_RX_Mode(); // 强制置位
       return 1;
     }
     return 1;
@@ -381,15 +457,15 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
   // 优先级7：校准信号（仅在非录制状态有效）
   if (ctrl_signal.comm_flag & 0x00 &&
       ctrl_signal.control_signal & CTRL_SIGNAL_CALIBRATE) {
-    if (data_recording == 0) {
+    if (dev_state == DEV_STATE_RECORDING) {
       printf("Calibration signal received (seq: %u)\r\n",
              ctrl_signal.sequence_num);
-      send_ack(&current_seq, last_target_id, COMM_FLAG_ACK,
-               CTRL_SIGNAL_CALIBRATE, "Calibration started");
       ICM45686_CalibrateGyro();
       delay_ms(20);
+      send_ack(&current_seq, last_target_id, COMM_FLAG_ACK,
+               CTRL_SIGNAL_CALIBRATE, "Calibration started");
     } else {
-      printf("Calibration ignored - device is recording (seq: %u)\r\n",
+      printf("Calibration ignored, device is not recording (seq: %u)\r\n",
              ctrl_signal.sequence_num);
       send_ack(&current_seq, last_target_id, COMM_FLAG_ERROR,
                CTRL_SIGNAL_CALIBRATE, "Calibration invalid in recording state");
@@ -415,4 +491,22 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
   send_ack(&current_seq, last_target_id, COMM_FLAG_ERROR, 0x00,
            "Unrecognized signal");
   return 0;
+}
+
+// 收到PSH控制信号后的三次握手通用处理程序
+uint8_t handshake_for_control_signal(const CtrlSignalTypedef *ctrl_signal,
+                                     uint8_t ctrl_flag, const char *msg) {
+  // 【关键逻辑】根据当前状态判断是第一次请求还是最终启动
+  if (dev_state == DEV_STATE_ARMED) {
+    // 第二阶段：最终启动命令
+    printf("Final %s command confirmed.\r\n", msg);
+    return 1;
+  } else{
+    printf("1st %s signal received (seq: %u)\r\n", msg,
+           ctrl_signal->sequence_num);
+    send_ack(&current_seq, last_target_id, COMM_FLAG_SYN | COMM_FLAG_ACK,
+             ctrl_flag, "2nd Handshake for control signal");
+		dev_state = DEV_STATE_WAIT_CONFIRM;
+    return 0;
+  }
 }

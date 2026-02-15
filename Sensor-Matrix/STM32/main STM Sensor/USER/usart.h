@@ -1,3 +1,17 @@
+/*
+  STM32F103C8T6 Sensor Unit for Vibrant Motion Program
+  with:
+  Si24R1 2.4GHz Wireless Module
+  ICM45686 9-Axis IMU Sensor
+  STM32F103C8T6 ARM Cortex-M3 Microcontroller
+	
+	Version 1.1.0, 260128 
+	
+	usart.h
+
+  Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
+*/
+
 #ifndef __USART_H
 #define __USART_H
 

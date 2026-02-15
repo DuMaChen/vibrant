@@ -1,4 +1,12 @@
 /*
+  STM32F103C8T6 Sensor Unit for Vibrant Motion Program
+  with:
+  Si24R1 2.4GHz Wireless Module
+  ICM45686 9-Axis IMU Sensor
+  STM32F103C8T6 ARM Cortex-M3 Microcontroller
+	
+	Version 1.1.0, 260128 
+	
     Si24R1.c - Si24R1 Wireless Transceiver Library
     This library provides functions to interface with the Si24R1 wireless
    transceiver module. It includes register definitions, SPI communication
@@ -222,6 +230,7 @@ void SI24R1_EnterPowerDown(void) {
   GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
 }
 
+// 配置Si24R1使用的GPIO引脚
 void GPIO_Configuration(void) {
   GPIO_InitTypeDef GPIO_InitStructure;
   EXTI_InitTypeDef EXTI_InitStructure;

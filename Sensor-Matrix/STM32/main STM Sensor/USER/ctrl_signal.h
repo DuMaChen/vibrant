@@ -1,3 +1,17 @@
+/*
+  STM32F103C8T6 Sensor Unit for Vibrant Motion Program
+  with:
+  Si24R1 2.4GHz Wireless Module
+  ICM45686 9-Axis IMU Sensor
+  STM32F103C8T6 ARM Cortex-M3 Microcontroller
+	
+	Version 1.1.0, 260128 
+	
+	ctrl_signal.h
+
+  Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
+*/
+
 #ifndef __CTRL_SIGNAL_H__
 #define __CTRL_SIGNAL_H__
 
@@ -74,5 +88,7 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal,
 uint8_t send_ack(uint32_t *last_seq_num, uint8_t target_id, uint8_t comm_flag,
                  uint8_t control_signal, const char *extra_info);
 uint8_t analyze_control_signal(const uint8_t *data, uint16_t len);
+uint8_t handshake_for_control_signal(const CtrlSignalTypedef *ctrl_signal,
+                                     uint8_t ctrl_flag, const char *msg);
 
 #endif /* __CTRL_SIGNAL_H__ */

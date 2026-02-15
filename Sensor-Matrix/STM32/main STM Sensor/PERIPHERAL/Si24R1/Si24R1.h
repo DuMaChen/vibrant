@@ -1,10 +1,18 @@
 /*
-    Si24R1.h - Header file for Si24R1 library.
-    This library provides functions to interface with the Si24R1 wireless
-   transceiver module. It includes register definitions, SPI communication
-   methods, and configuration functions.
+  STM32F103C8T6 Sensor Unit for Vibrant Motion Program
+  with:
+  Si24R1 2.4GHz Wireless Module
+  ICM45686 9-Axis IMU Sensor
+  STM32F103C8T6 ARM Cortex-M3 Microcontroller
+	
+	Version 1.1.0, 260128 
 
-    Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
+  Si24R1.h - Header file for Si24R1 library.
+  This library provides functions to interface with the Si24R1 wireless
+  transceiver module. It includes register definitions, SPI communication
+  methods, and configuration functions.
+
+  Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
 */
 
 #ifndef SI24R1_H

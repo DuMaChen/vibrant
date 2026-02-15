@@ -1,3 +1,16 @@
+/*
+  ESP32-S3 Main Controller for Vibrant Motion Program
+  with:
+  Si24R1 2.4GHz Wireless Module
+  ESP32-S3 Microcontroller
+	
+	Version 1.1.1, 260128 
+	
+	Si24R1.h
+
+  Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
+*/
+
 #ifndef SI24R1_H_
 #define SI24R1_H_
 
@@ -78,5 +91,8 @@ void SI24R1_TxPacket(uint8_t *txbuf);
 void SI24R1_RX_Mode(void);
 void SI24R1_TX_Mode(void);
 void printStatus(uint8_t status);
+void SI24R1_Print_Status(uint8_t status);
+void SI24R1_Print_Registers(void);
+
 
 #endif /* SI24R1_H_ */
