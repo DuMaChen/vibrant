@@ -1,66 +1,60 @@
-import 'dart:convert';
-import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'api_service.dart';
 
 class UserDataService {
-  static const String _userDataKey = 'user_data';
-  
-  // 用户数据模型
-  static Map<String, dynamic> _defaultUserData = {
-    'userName': '张三',
-    'avatar': '',
-    'favorites': <Map<String, dynamic>>[],
-    'history': <Map<String, dynamic>>[],
-  };
-
-  // 获取用户数据
+  // 获取用户完整数据 (Profile + Favorites + History)
+  // 为了兼容前端原有逻辑，这里聚合多个接口的数据
   static Future<Map<String, dynamic>> getUserData() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final userData = prefs.getString(_userDataKey);
-      
-      if (userData != null) {
-        return json.decode(userData);
-      } else {
-        // 首次使用，从assets加载默认数据
-        return _defaultUserData;
+      // 1. 获取 Profile (包含 Favorites 和 Recent History)
+      final profile = await ApiService.get('/user/profile');
+      if (profile == null) {
+        return _getDefaultUserData();
       }
+
+      // 2. 获取完整 History (如果 profile 中的 recent_history 不够用)
+      // 这里为了简单，先使用 profile 中的 recent_history，或者单独调用 getHistory
+      final history = await ApiService.get('/user/history');
+
+      return {
+        'userName': profile['username'],
+        'avatar': profile['avatar'] ?? '',
+        'favorites': profile['favorites'] ?? [],
+        'history': history ?? [],
+      };
     } catch (e) {
       print('获取用户数据失败: $e');
-      return _defaultUserData;
+      return _getDefaultUserData();
     }
   }
 
-  // 保存用户数据
+  static Map<String, dynamic> _getDefaultUserData() {
+    return {
+      'userName': '未登录',
+      'avatar': '',
+      'favorites': [],
+      'history': [],
+    };
+  }
+
+  // 保存用户数据 (不再需要，由后端管理)
   static Future<bool> saveUserData(Map<String, dynamic> userData) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_userDataKey, json.encode(userData));
-      return true;
-    } catch (e) {
-      print('保存用户数据失败: $e');
-      return false;
-    }
+    return true; 
   }
 
-  // 更新用户名
+  // 更新用户名 (后端暂不支持修改用户名)
   static Future<bool> updateUserName(String newName) async {
-    try {
-      final userData = await getUserData();
-      userData['userName'] = newName;
-      return await saveUserData(userData);
-    } catch (e) {
-      print('更新用户名失败: $e');
-      return false;
-    }
+    // 后端目前没有提供修改用户名的接口
+    print('后端暂不支持修改用户名');
+    return false;
   }
 
-  // 更新头像路径
+  // 更新头像
   static Future<bool> updateAvatar(String avatarPath) async {
     try {
-      final userData = await getUserData();
-      userData['avatar'] = avatarPath;
-      return await saveUserData(userData);
+      await ApiService.put('/user/profile', body: {
+        'avatar': avatarPath,
+      });
+      return true;
     } catch (e) {
       print('更新头像失败: $e');
       return false;
@@ -70,24 +64,10 @@ class UserDataService {
   // 添加到收藏
   static Future<bool> addToFavorites(Map<String, dynamic> item) async {
     try {
-      final userData = await getUserData();
-      List<dynamic> favorites = userData['favorites'] ?? [];
-      
-      // 检查是否已收藏
-      bool alreadyExists = favorites.any((fav) => fav['id'] == item['id']);
-      if (alreadyExists) {
-        return false; // 已存在
-      }
-      
-      favorites.insert(0, item);
-      
-      // 限制收藏数量为10
-      if (favorites.length > 10) {
-        favorites = favorites.take(10).toList();
-      }
-      
-      userData['favorites'] = favorites;
-      return await saveUserData(userData);
+      await ApiService.post('/user/favorites', body: {
+        'sportId': item['id'],
+      });
+      return true;
     } catch (e) {
       print('添加收藏失败: $e');
       return false;
@@ -97,13 +77,8 @@ class UserDataService {
   // 从收藏中移除
   static Future<bool> removeFromFavorites(String itemId) async {
     try {
-      final userData = await getUserData();
-      List<dynamic> favorites = userData['favorites'] ?? [];
-      
-      favorites.removeWhere((fav) => fav['id'] == itemId);
-      userData['favorites'] = favorites;
-      
-      return await saveUserData(userData);
+      await ApiService.delete('/user/favorites/$itemId');
+      return true;
     } catch (e) {
       print('移除收藏失败: $e');
       return false;
@@ -113,41 +88,27 @@ class UserDataService {
   // 添加到历史记录
   static Future<bool> addToHistory(Map<String, dynamic> item) async {
     try {
-      final userData = await getUserData();
-      List<dynamic> history = userData['history'] ?? [];
-      
-      // 移除已存在的相同项目
-      history.removeWhere((hist) => hist['id'] == item['id']);
-      
-      // 添加到开头
-      history.insert(0, {
-        ...item,
-        'visitTime': DateTime.now().toIso8601String(),
+      // 构造符合后端要求的 body
+      // 后端需要: sportId, duration (必填)
+      // 前端 item 包含: id (即 sportId), duration (可能存在), calories (可能存在)
+      await ApiService.post('/user/history', body: {
+        'sportId': item['id'],
+        'duration': item['duration'] ?? 30, // 默认 30 分钟
+        'caloriesBurned': item['calories'] ?? 0,
+        'notes': '自动记录',
+        'date': DateTime.now().toIso8601String(),
       });
-      
-      // 限制历史记录数量为10
-      if (history.length > 10) {
-        history = history.take(10).toList();
-      }
-      
-      userData['history'] = history;
-      return await saveUserData(userData);
+      return true;
     } catch (e) {
       print('添加历史记录失败: $e');
       return false;
     }
   }
 
-  // 清空历史记录
+  // 清空历史记录 (后端暂未提供清空接口)
   static Future<bool> clearHistory() async {
-    try {
-      final userData = await getUserData();
-      userData['history'] = <Map<String, dynamic>>[];
-      return await saveUserData(userData);
-    } catch (e) {
-      print('清空历史记录失败: $e');
-      return false;
-    }
+    print('后端暂不支持清空历史记录');
+    return false;
   }
 
   // 获取收藏列表
@@ -164,8 +125,8 @@ class UserDataService {
   // 获取历史记录
   static Future<List<Map<String, dynamic>>> getHistory() async {
     try {
-      final userData = await getUserData();
-      return List<Map<String, dynamic>>.from(userData['history'] ?? []);
+      final history = await ApiService.get('/user/history');
+      return List<Map<String, dynamic>>.from(history ?? []);
     } catch (e) {
       print('获取历史记录失败: $e');
       return [];

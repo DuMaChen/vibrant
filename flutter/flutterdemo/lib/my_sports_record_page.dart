@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart'; // 确保已添加share_plus依赖
+import 'package:share_plus/share_plus.dart'; 
+import 'services/api_service.dart';
 
-// 我的运动页面 - 包含数据文件查看和分享功能
+// 我的运动页面 - 包含数据文件查看、上传同步和分享功能
 class MySportsRecordPage extends StatefulWidget {
   const MySportsRecordPage({super.key});
 
@@ -12,19 +13,35 @@ class MySportsRecordPage extends StatefulWidget {
   State<MySportsRecordPage> createState() => _MySportsRecordPageState();
 }
 
-class _MySportsRecordPageState extends State<MySportsRecordPage> {
-  List<File> _recordedFiles = [];
-  bool _isLoading = true;
+class _MySportsRecordPageState extends State<MySportsRecordPage> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  
+  // 本地文件列表
+  List<File> _localFiles = [];
+  bool _isLoadingLocal = true;
+  
+  // 云端文件列表
+  List<Map<String, dynamic>> _cloudFiles = [];
+  bool _isLoadingCloud = true;
+  
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _loadRecordedFiles();
+    _tabController = TabController(length: 2, vsync: this);
+    _loadLocalFiles();
+    _loadCloudFiles();
   }
 
-  // 加载所有录制的数据文件
-  Future<void> _loadRecordedFiles() async {
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  // 加载本地录制的数据文件
+  Future<void> _loadLocalFiles() async {
     try {
       // 获取应用文档目录
       Directory appDocDir;
@@ -34,32 +51,157 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> {
         appDocDir = await getApplicationSupportDirectory();
       }
 
-      // 数据文件目录（与bluetooth_widget中保存路径一致）
+      // 数据文件目录
       Directory dataDir = Directory('${appDocDir.path}/multisensor_recordings');
 
       if (await dataDir.exists()) {
-        // 查找所有数据文件
         List<FileSystemEntity> entities = await dataDir.list().toList();
         List<File> files = entities.whereType<File>().toList();
-
-        // 按修改时间排序（最新的在前）
         files.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
 
-        setState(() {
-          _recordedFiles = files;
-          _isLoading = false;
-        });
+        if (mounted) {
+          setState(() {
+            _localFiles = files;
+            _isLoadingLocal = false;
+          });
+        }
       } else {
+        if (mounted) {
+          setState(() {
+            _localFiles = [];
+            _isLoadingLocal = false;
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) {
         setState(() {
-          _isLoading = false;
-          _errorMessage = "没有找到数据文件目录";
+          _isLoadingLocal = false;
+          _errorMessage = "加载本地文件失败: ${e.toString()}";
+        });
+      }
+    }
+  }
+
+  // 加载云端文件列表
+  Future<void> _loadCloudFiles() async {
+    try {
+      final response = await ApiService.get('/user/records');
+      if (mounted) {
+        setState(() {
+          _cloudFiles = List<Map<String, dynamic>>.from(response ?? []);
+          _isLoadingCloud = false;
         });
       }
     } catch (e) {
-      setState(() {
-        _isLoading = false;
-        _errorMessage = "加载文件失败: ${e.toString()}";
-      });
+      if (mounted) {
+        setState(() {
+          _isLoadingCloud = false;
+        });
+        print("加载云端记录失败: $e");
+      }
+    }
+  }
+
+  // 上传文件到云端
+  Future<void> _uploadFile(File file) async {
+    try {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const Center(child: CircularProgressIndicator()),
+      );
+
+      final response = await ApiService.uploadFile(
+        '/user/records/upload', 
+        file.path,
+        fields: {'description': '从手机上传的运动数据'}
+      );
+
+      Navigator.pop(context); // 关闭 loading
+
+      if (response != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('上传成功')),
+        );
+        _loadCloudFiles(); // 刷新云端列表
+      }
+    } catch (e) {
+      Navigator.pop(context); // 关闭 loading
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('上传失败: ${e.toString()}')),
+      );
+    }
+  }
+
+  // 下载文件到本地
+  Future<void> _downloadCloudFile(String id, String fileName) async {
+    try {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const Center(child: CircularProgressIndicator()),
+      );
+
+      final response = await ApiService.downloadFile('/user/records/$id/download');
+      
+      Navigator.pop(context); // 关闭 loading
+
+      if (response.statusCode == 200) {
+        // 获取本地保存路径
+        Directory appDocDir;
+        try {
+          appDocDir = await getApplicationDocumentsDirectory();
+        } catch (e) {
+          appDocDir = await getApplicationSupportDirectory();
+        }
+        
+        final dataDir = Directory('${appDocDir.path}/multisensor_recordings');
+        if (!await dataDir.exists()) {
+          await dataDir.create(recursive: true);
+        }
+
+        final file = File('${dataDir.path}/$fileName');
+        await file.writeAsBytes(response.bodyBytes);
+
+        _loadLocalFiles(); // 刷新本地列表
+        
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('下载成功: $fileName')),
+          );
+        }
+      } else {
+        throw Exception('下载失败，状态码: ${response.statusCode}');
+      }
+    } catch (e) {
+      if (mounted && Navigator.canPop(context)) {
+        Navigator.pop(context); // 确保关闭 loading
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('下载失败: ${e.toString()}')),
+        );
+      }
+    }
+  }
+
+  // 删除云端文件
+  Future<void> _deleteCloudFile(String id) async {
+    try {
+      await ApiService.delete('/user/records/$id');
+      _loadCloudFiles();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('云端记录已删除')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('删除失败: ${e.toString()}')),
+        );
+      }
     }
   }
 
@@ -77,8 +219,8 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> {
     }
   }
 
-  // 删除文件
-  Future<void> _deleteFile(File file) async {
+  // 删除本地文件
+  Future<void> _deleteLocalFile(File file) async {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -94,7 +236,7 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> {
               Navigator.pop(context);
               try {
                 await file.delete();
-                _loadRecordedFiles(); // 重新加载文件列表
+                _loadLocalFiles();
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text('已删除 ${file.path.split('/').last}')),
@@ -127,10 +269,9 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> {
     return Icons.insert_drive_file;
   }
 
-  // 获取文件大小
-  String _getFileSize(File file) {
-    int sizeInBytes = file.lengthSync();
-    double sizeInKB = sizeInBytes / 1024;
+  // 格式化文件大小
+  String _formatFileSize(int bytes) {
+    double sizeInKB = bytes / 1024;
     if (sizeInKB < 1024) {
       return '${sizeInKB.toStringAsFixed(1)} KB';
     } else {
@@ -138,55 +279,60 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> {
     }
   }
 
-  // 获取文件最后修改时间
-  String _getLastModifiedTime(File file) {
-    DateTime lastModified = file.lastModifiedSync();
-    return '${lastModified.year}-${lastModified.month.toString().padLeft(2, '0')}-${lastModified.day.toString().padLeft(2, '0')} ${lastModified.hour.toString().padLeft(2, '0')}:${lastModified.minute.toString().padLeft(2, '0')}';
+  // 格式化时间
+  String _formatDate(DateTime date) {
+    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('我的运动'),
+        title: const Text('我的运动数据'),
         backgroundColor: Colors.white,
         elevation: 1,
+        bottom: TabBar(
+          controller: _tabController,
+          labelColor: Colors.blue,
+          unselectedLabelColor: Colors.grey,
+          indicatorColor: Colors.blue,
+          tabs: const [
+            Tab(text: '本地记录', icon: Icon(Icons.phone_android)),
+            Tab(text: '云端同步', icon: Icon(Icons.cloud)),
+          ],
+        ),
       ),
-      body: _buildBody(),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _buildLocalList(),
+          _buildCloudList(),
+        ],
+      ),
     );
   }
 
-  Widget _buildBody() {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (_errorMessage != null) {
+  Widget _buildLocalList() {
+    if (_isLoadingLocal) return const Center(child: CircularProgressIndicator());
+    
+    if (_localFiles.isEmpty) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(_errorMessage!),
-            TextButton(
-              onPressed: _loadRecordedFiles,
-              child: const Text('重试'),
-            ),
+            Icon(Icons.folder_off, size: 64, color: Colors.grey[300]),
+            const SizedBox(height: 16),
+            const Text('暂无本地运动数据'),
           ],
         ),
       );
     }
 
-    if (_recordedFiles.isEmpty) {
-      return const Center(
-        child: Text('没有找到运动数据文件'),
-      );
-    }
-
     return ListView.builder(
       padding: const EdgeInsets.all(10),
-      itemCount: _recordedFiles.length,
+      itemCount: _localFiles.length,
       itemBuilder: (context, index) {
-        File file = _recordedFiles[index];
+        File file = _localFiles[index];
         String fileName = file.path.split('/').last;
 
         return Card(
@@ -198,34 +344,100 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> {
               color: Colors.blue[700],
               size: 30,
             ),
-            title: Text(
-              fileName,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('大小: ${_getFileSize(file)}'),
-                Text('修改时间: ${_getLastModifiedTime(file)}'),
-              ],
+            title: Text(fileName, overflow: TextOverflow.ellipsis),
+            subtitle: Text(
+              '大小: ${_formatFileSize(file.lengthSync())}\n时间: ${_formatDate(file.lastModifiedSync())}',
+              style: const TextStyle(fontSize: 12),
             ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
+                  icon: const Icon(Icons.cloud_upload, color: Colors.blue),
+                  onPressed: () => _uploadFile(file),
+                  tooltip: '上传到云端',
+                ),
+                IconButton(
                   icon: const Icon(Icons.share, color: Colors.green),
                   onPressed: () => _shareFile(file),
+                  tooltip: '分享',
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete, color: Colors.red),
-                  onPressed: () => _deleteFile(file),
+                  onPressed: () => _deleteLocalFile(file),
+                  tooltip: '删除',
                 ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildCloudList() {
+    if (_isLoadingCloud) return const Center(child: CircularProgressIndicator());
+    
+    if (_cloudFiles.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.cloud_off, size: 64, color: Colors.grey[300]),
+            const SizedBox(height: 16),
+            const Text('暂无云端数据'),
+            TextButton(
+              onPressed: _loadCloudFiles,
+              child: const Text('刷新'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadCloudFiles,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(10),
+        itemCount: _cloudFiles.length,
+        itemBuilder: (context, index) {
+          final file = _cloudFiles[index];
+          return Card(
+            elevation: 2,
+            margin: const EdgeInsets.symmetric(vertical: 5),
+            child: ListTile(
+              leading: Icon(
+                _getFileFormatIcon(file['original_name'] ?? ''),
+                color: Colors.purple[700],
+                size: 30,
+              ),
+              title: Text(
+                file['original_name'] ?? '未知文件',
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                '大小: ${_formatFileSize(file['file_size'] ?? 0)}\n上传时间: ${_formatDate(DateTime.parse(file['created_at']))}',
+                style: const TextStyle(fontSize: 12),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.download, color: Colors.blue),
+                    onPressed: () => _downloadCloudFile(file['id'].toString(), file['original_name'] ?? 'downloaded_file'),
+                    tooltip: '下载到本地',
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                    onPressed: () => _deleteCloudFile(file['id'].toString()),
+                    tooltip: '从云端删除',
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
