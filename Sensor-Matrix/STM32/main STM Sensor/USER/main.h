@@ -60,6 +60,7 @@ typedef enum {
 
 extern DeviceState dev_state; // 全局状态变量
 extern uint32_t confirm_timeout; // 确认超时计数器
+extern uint32_t keepalive_timestamp; // 保活计时器
 
 
 void EXTI0_IRQHandler(void);

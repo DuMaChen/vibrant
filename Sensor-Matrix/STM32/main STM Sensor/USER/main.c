@@ -4,8 +4,8 @@
   Si24R1 2.4GHz Wireless Module
   ICM45686 9-Axis IMU Sensor
   STM32F103C8T6 ARM Cortex-M3 Microcontroller
-	
-	Version 1.1.1, 260128 
+
+        Version 1.2.2, 260227
 
   Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
 */
@@ -27,8 +27,8 @@
 #include <assert.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 #include "inv_imu.h"
@@ -38,17 +38,17 @@
 #include "inv_imu_driver.h"
 
 extern uint32_t main_timestamp;
+uint32_t keepalive_timestamp = UINT32_MAX;
 
 uint8_t rx_buffer[PAYLOAD_SIZE];
 uint32_t last_tx_time = 0;
 uint32_t packet_count = 0;
 uint32_t received_count = 0;
 
-uint8_t device_active = 0;  // 0=待机, 1=活跃
+uint8_t device_active = 0; // 0=待机, 1=活跃
 volatile uint32_t current_seq = 0;
 
 uint8_t local_unicast_addr[5] = {0x00, 0x00, 0x00, 0x00, 0x00}; // 本机单播地址
-
 
 uint8_t allocated_device_id = 0x00;
 
@@ -58,9 +58,8 @@ float ypr[3]; // 姿态角数据
 IMU45686_DataTypedef imu_data;
 
 rx_queue_t rx_queue;
-tx_queue_t tx_queue;  // 发送缓冲队列（IMU数据包），用于错误重传
+tx_queue_t tx_queue;      // 发送缓冲队列（IMU数据包），用于错误重传
 tx_queue_t tx_ctrl_queue; // 发送缓冲队列（控制信号）
-
 
 // 状态变量
 DeviceState dev_state = DEV_STATE_NOT_INITIALIZED;
@@ -82,16 +81,16 @@ int main(void) {
   // 初始化串口
   USART1_Init(115200);
   rx_queue_init(&rx_queue);
-	tx_queue_init(&tx_queue);  // 初始化发送缓冲队列
-	tx_queue_init(&tx_ctrl_queue);  // 初始化发送缓冲队列
+  tx_queue_init(&tx_queue);      // 初始化发送缓冲队列
+  tx_queue_init(&tx_ctrl_queue); // 初始化发送缓冲队列
 
   // 初始化GPIO，用于Si24R1
   GPIO_Configuration();
 
   // 初始化SPI1, 用于Si24R1
   SPI1_Init();
-	
-	printf("P.VibrantMotion, STM32F103C8T6 Unit, Ver %02X\r\n", VERSION_TYPE);
+
+  printf("P.VibrantMotion, STM32F103C8T6 Unit, Ver %02X\r\n", VERSION_TYPE);
 
   // 检测Si24R1是否存在
   if (SI24R1_Check()) {
@@ -108,43 +107,63 @@ int main(void) {
 
   while (1) {
     uint32_t last_timestamp = nowtime;
-		
-		static uint8_t packet[PAYLOAD_SIZE];
+
+    static uint8_t packet[PAYLOAD_SIZE];
     while (rx_queue_get(&rx_queue, packet)) {
       // 解析控制信号
-			analyze_control_signal(packet, PAYLOAD_SIZE);
+      //			 printf("Recv:");
+      //		   uint8_t *ctrl_signal_ptr = (uint8_t *)&packet;
+      //		   for (int i = 0; i < PAYLOAD_SIZE; i++) {
+      //			   printf("%02X ", ctrl_signal_ptr[i]);
+      //		  }
+      analyze_control_signal(packet, PAYLOAD_SIZE);
     }
-		
-		if (dev_state == DEV_STATE_WAIT_CONFIRM) {
-			if (last_timestamp < confirm_timeout)
-			{
-				confirm_timeout = last_timestamp;
-			}
-      if (last_timestamp - confirm_timeout > 30000) { 
-				printf("last_ts:%u", last_timestamp);
-				printf("cfm_t:%u", confirm_timeout);
-        printf("Wait confirm timeout! Back to idle\r\n");
-        dev_state = DEV_STATE_IDLE;
+
+    if (dev_state == DEV_STATE_WAIT_CONFIRM || dev_state == DEV_STATE_ARMED) {
+      if (last_timestamp < confirm_timeout) {
+        confirm_timeout = last_timestamp;
+      }
+      if (last_timestamp - confirm_timeout > 30000) {
+        printf("Wait confirm timeout! Sending NAK request\r\n");
+        // 请求重传期望收到的包
+        nak_retransmit_request(current_seq + 1);
+        //				printf("last_ts:%u", last_timestamp);
+        //				printf("cfm_t:%u", confirm_timeout);
+        //        printf("Wait confirm timeout! Back to idle\r\n");
+        //        dev_state = DEV_STATE_IDLE;
       }
     }
-		// 仅在录制中发送数据包
-		if (dev_state == DEV_STATE_RECORDING) {
-			// 读取ICM45686数据
-			IMU_DataPkt_Fill(&imu_data);
-			// 每1s发送一次数据包
-			if (last_timestamp - last_tx_time > 4000) {
-				// printf("IMU pkg To be sent: ");
-				// uint8_t *ctrl_signal_ptr = (uint8_t *)&imu_data;
-				// for (int i = 0; i < PAYLOAD_SIZE; i++) {
-				//   printf("%02X ", ctrl_signal_ptr[i]);
-				// }
-				send_imu_data();
-				last_tx_time = last_timestamp;
-			}
+
+    if (dev_state == DEV_STATE_IDLE) {
+      // 空闲状态下，每隔30s发送保活包
+      if (last_timestamp < keepalive_timestamp) {
+        keepalive_timestamp = last_timestamp;
+      }
+      if (last_timestamp - keepalive_timestamp > 300000) {
+        printf("Sending Keep-alive signal\r\n");
+				send_keepalive();
+				keepalive_timestamp = last_timestamp;
+        // 请求重传期望收到的包
+      }
     }
-				
+    // 仅在录制中发送数据包
+    if (dev_state == DEV_STATE_RECORDING) {
+      // 读取ICM45686数据
+      IMU_DataPkt_Fill(&imu_data);
+      // 每1s发送一次数据包
+      if (last_timestamp - last_tx_time > 4000) {
+        // printf("IMU pkg To be sent: ");
+        // uint8_t *ctrl_signal_ptr = (uint8_t *)&imu_data;
+        // for (int i = 0; i < PAYLOAD_SIZE; i++) {
+        //   printf("%02X ", ctrl_signal_ptr[i]);
+        // }
+        send_imu_data();
+        last_tx_time = last_timestamp;
+      }
+    }
+
     // CPU空闲，降低功耗
-    delay_ms(5);
+    delay_ms(2);
   }
 }
 
@@ -159,7 +178,7 @@ uint8_t initialize(void) {
 uint8_t send_imu_data(void) {
   uint8_t status;
   uint32_t tx_timeout = 0;
-	imu_data.pkt_seq = current_seq++;
+  imu_data.pkt_seq = current_seq++;
 
   // 发送前禁用中断，避免SPI冲突
   NVIC_DisableIRQ(EXTI0_IRQn);
@@ -183,18 +202,20 @@ uint8_t send_imu_data(void) {
     }
     delay_us(10); // 延长单次等待，减少CPU占用
   }
-	
-	if (status & TX_DS) {
+
+  if (status & TX_DS) {
     // 发送成功，将数据包加入发送缓冲队列
-    if (!tx_queue_put(&tx_queue, (uint8_t *)&imu_data, imu_data.pkt_seq, nowtime)) {
-        printf("TX queue full! Oldest packet removed.\r\n");
+    if (!tx_queue_put(&tx_queue, (uint8_t *)&imu_data, imu_data.pkt_seq,
+                      nowtime)) {
+      printf("TX queue full! Oldest packet removed.\r\n");
     }
-} else if (status & MAX_RT) {
+  } else if (status & MAX_RT) {
     // 达到最大重传次数，仍然缓存数据包
-    if (!tx_queue_put(&tx_queue, (uint8_t *)&imu_data, imu_data.pkt_seq, nowtime)) {
-        printf("TX queue full! Oldest packet removed.\r\n");
+    if (!tx_queue_put(&tx_queue, (uint8_t *)&imu_data, imu_data.pkt_seq,
+                      nowtime)) {
+      printf("TX queue full! Oldest packet removed.\r\n");
     }
-}
+  }
 
   SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
   delay_us(20); // 等待寄存器写入生效
@@ -232,11 +253,12 @@ void tx_queue_init(tx_queue_t *q) {
 }
 
 // 向发送缓冲队列添加数据包
-// 参数: q - 队列指针, data - 数据包(32字节), seq_num - 序列号, timestamp - 时间戳
-// 返回: 1-成功, 0-队列已满（会自动移除最旧的数据包）
-uint8_t tx_queue_put(tx_queue_t *q, const uint8_t *data, uint32_t seq_num, uint32_t timestamp) {
+// 参数: q - 队列指针, data - 数据包(32字节), seq_num - 序列号, timestamp -
+// 时间戳 返回: 1-成功, 0-队列已满（会自动移除最旧的数据包）
+uint8_t tx_queue_put(tx_queue_t *q, const uint8_t *data, uint32_t seq_num,
+                     uint32_t timestamp) {
   uint16_t next_head = (q->head + 1) % TX_QUEUE_SIZE;
-  
+
   // 如果队列已满，移除最旧的数据包
   if (next_head == q->tail) {
     tx_queue_remove_oldest(q);
@@ -248,14 +270,15 @@ uint8_t tx_queue_put(tx_queue_t *q, const uint8_t *data, uint32_t seq_num, uint3
   q->timestamp[q->head] = timestamp;
   q->head = next_head;
   q->count++;
-  
+
   return 1; // 成功添加
 }
 
 // 从发送缓冲队列获取最旧的数据包（FIFO顺序）
-// 参数: q - 队列指针, data - 输出数据包缓冲区, seq_num - 输出序列号, timestamp - 输出时间戳
-// 返回: 1-成功, 0-队列为空
-uint8_t tx_queue_get(tx_queue_t *q, uint8_t *data, uint32_t *seq_num, uint32_t *timestamp) {
+// 参数: q - 队列指针, data - 输出数据包缓冲区, seq_num - 输出序列号, timestamp
+// - 输出时间戳 返回: 1-成功, 0-队列为空
+uint8_t tx_queue_get(tx_queue_t *q, uint8_t *data, uint32_t *seq_num,
+                     uint32_t *timestamp) {
   if (q->tail == q->head) {
     return 0; // 队列为空
   }
@@ -269,7 +292,7 @@ uint8_t tx_queue_get(tx_queue_t *q, uint8_t *data, uint32_t *seq_num, uint32_t *
   }
   q->tail = (q->tail + 1) % TX_QUEUE_SIZE;
   q->count--;
-  
+
   return 1; // 成功获取
 }
 
@@ -278,7 +301,7 @@ uint8_t tx_queue_get(tx_queue_t *q, uint8_t *data, uint32_t *seq_num, uint32_t *
 // 返回: 1-找到并复制成功, 0-未找到
 uint8_t tx_queue_get_by_seq(tx_queue_t *q, uint32_t seq_num, uint8_t *data) {
   uint16_t idx = q->tail;
-  
+
   while (idx != q->head) {
     if (q->seq_num[idx] == seq_num) {
       memcpy(data, q->data[idx], PAYLOAD_SIZE);
@@ -286,7 +309,7 @@ uint8_t tx_queue_get_by_seq(tx_queue_t *q, uint32_t seq_num, uint8_t *data) {
     }
     idx = (idx + 1) % TX_QUEUE_SIZE;
   }
-  
+
   return 0; // 未找到
 }
 
@@ -301,14 +324,12 @@ uint8_t tx_queue_remove_oldest(tx_queue_t *q) {
   if (q->count > 0) {
     q->count--;
   }
-  
+
   return 1; // 成功移除
 }
 
 // 获取发送缓冲队列中的数据包数量
-uint16_t tx_queue_count(tx_queue_t *q) {
-  return q->count;
-}
+uint16_t tx_queue_count(tx_queue_t *q) { return q->count; }
 
 // 清空发送缓冲队列
 void tx_queue_clear(tx_queue_t *q) {
@@ -322,8 +343,6 @@ void rx_queue_init(rx_queue_t *q) {
   q->head = 0;
   q->tail = 0;
 }
-
-
 
 // 向接收队列添加数据包
 uint8_t rx_queue_put(rx_queue_t *q, const uint8_t *data) {
@@ -351,12 +370,12 @@ uint8_t rx_queue_get(rx_queue_t *q, uint8_t *data) {
 void EXTI0_IRQHandler(void) {
   if (EXTI_GetITStatus(EXTI_Line0) != RESET) {
     // 读取Si24R1接收数据
-		printf("!");
+    printf("!");
     // printf("Interrupt triggered! STATUS: 0x%X\r\n", SI24R1_Read_Reg(STATUS));
     uint8_t status = SI24R1_Read_Reg(STATUS);
 
     if (status & RX_DR) {
-			printf("RX!\r\n"); 
+      printf("RX!\r\n");
       // 读取接收数据
       SI24R1_Read_Buf(R_RX_PAYLOAD, rx_buffer, PAYLOAD_SIZE);
       // 将数据包添加到接收队列
@@ -366,12 +385,13 @@ void EXTI0_IRQHandler(void) {
         // 队列已满，丢弃数据包
         printf("RX queue full! Packet dropped.\r\n");
       }
-      // 清除RX_DR标志并清理接收FIFO
-      SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
-      GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
-      SPIx_ReadWriteByte(FLUSH_RX);
-      GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
     }
+
+    // 清除RX_DR标志并清理接收FIFO
+    SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
+    GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+    SPIx_ReadWriteByte(FLUSH_RX);
+    GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
 
     // 清除中断标志位
     EXTI_ClearITPendingBit(EXTI_Line0);
@@ -379,39 +399,40 @@ void EXTI0_IRQHandler(void) {
 }
 
 void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data) {
-    // 1. 初始化data_flag：高4位固定为0xF0（结构标识），低3位初始为0
-    imu_data->data_flag = 0xF0;
+  // 1. 初始化data_flag：高4位固定为0xF0（结构标识），低3位初始为0
+  imu_data->data_flag = 0xF0;
 
-    // 2. 读取传感器原始数据并判断有效性
-    float accel[3], gyro[3];
-    float temp_deg;
-    int raw_data_unavailable = ICM45686_GetRawData(accel, gyro, &temp_deg);
-    if (!raw_data_unavailable) {
-        // 填充原始数据
-        imu_data->accel[0] = accel[0];
-        imu_data->accel[1] = accel[1];
-        imu_data->accel[2] = accel[2];
-        imu_data->gyro[0] = (int16_t)(gyro[0] * 1000.0f);
-        imu_data->gyro[1] = (int16_t)(gyro[1] * 1000.0f);
-        imu_data->gyro[2] = (int16_t)(gyro[2] * 1000.0f);
-        // 设置原始数据有效标志（低3位bit0）
-        imu_data->data_flag |= 0x01; // 对应ICM_RAW_DATA_VALID（0xF1）
-			    // 3. 解算姿态角并判断有效性
-				float ypr[3];
-				// 假设ICM45686_GetYawPitchRoll返回1表示成功，0表示失败
-				ICM45686_GetYawPitchRoll(ypr);
-			        // 填充角度数据
-        imu_data->yaw = ypr[0];
-        imu_data->pitch = ypr[1];
-        imu_data->roll = ypr[2];
-        // 设置角度数据有效标志（低3位bit1）
-        imu_data->data_flag |= 0x02; // 对应ICM_YAWPITCHROLL_VALID（0xF2）
-    }
+  // 2. 读取传感器原始数据并判断有效性
+  float accel[3], gyro[3];
+  float temp_deg;
+  int raw_data_unavailable = ICM45686_GetRawData(accel, gyro, &temp_deg);
+  if (!raw_data_unavailable) {
+    // 填充原始数据
+    imu_data->accel[0] = accel[0];
+    imu_data->accel[1] = accel[1];
+    imu_data->accel[2] = accel[2];
+    imu_data->gyro[0] = (int16_t)(gyro[0] * 1000.0f);
+    imu_data->gyro[1] = (int16_t)(gyro[1] * 1000.0f);
+    imu_data->gyro[2] = (int16_t)(gyro[2] * 1000.0f);
+    // 设置原始数据有效标志（低3位bit0）
+    imu_data->data_flag |= 0x01; // 对应ICM_RAW_DATA_VALID（0xF1）
+                                 // 3. 解算姿态角并判断有效性
+    float ypr[3];
+    // 假设ICM45686_GetYawPitchRoll返回1表示成功，0表示失败
+    ICM45686_GetYawPitchRoll(ypr);
+    // 填充角度数据
+    imu_data->yaw = ypr[0];
+    imu_data->pitch = ypr[1];
+    imu_data->roll = ypr[2];
+    // 设置角度数据有效标志（低3位bit1）
+    imu_data->data_flag |= 0x02; // 对应ICM_YAWPITCHROLL_VALID（0xF2）
+  }
 
-    // 4. 填充时间戳并设置有效性（默认时间戳有效）
-    imu_data->timestamp = nowtime;
-    imu_data->data_flag |= 0x04; // 设置时间戳有效标志（低3位bit2，对应ICM_TIME_VALID（0xF4）
+  // 4. 填充时间戳并设置有效性（默认时间戳有效）
+  imu_data->timestamp = nowtime;
+  imu_data->data_flag |=
+      0x04; // 设置时间戳有效标志（低3位bit2，对应ICM_TIME_VALID（0xF4）
 
-    // 5. 填充传感器ID
-    imu_data->sensor_id = allocated_device_id;
+  // 5. 填充传感器ID
+  imu_data->sensor_id = allocated_device_id;
 }

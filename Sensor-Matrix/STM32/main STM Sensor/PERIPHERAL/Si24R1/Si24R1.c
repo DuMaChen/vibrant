@@ -88,8 +88,8 @@ void SI24R1_Config(void) {
   // 配置寄存器:
   SI24R1_Write_Reg(W_REGISTER | SETUP_RETR, 0x1A); // 500us, 10次重发
   SI24R1_Write_Reg(W_REGISTER | FEATURE,
-                   0x07); // 使能动态载荷, 使能ACK载荷, 使能动态ACK
-  SI24R1_Write_Reg(W_REGISTER | EN_AA, 0x01);     // 使能动态地址
+                   0x05); // 使能动态载荷, 使能ACK载荷, 使能动态ACK
+  SI24R1_Write_Reg(W_REGISTER | EN_AA, 0x01);     // 使能动态地址0000
   SI24R1_Write_Reg(W_REGISTER | EN_RXADDR, 0x01); // 使能接收地址
   SI24R1_Write_Reg(W_REGISTER | RF_CH, CHANNEL);  // 通道
   SI24R1_Write_Reg(W_REGISTER | RF_SETUP, 0x0F);  // 2Mbps, 0dBm

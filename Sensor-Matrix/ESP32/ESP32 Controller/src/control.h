@@ -4,7 +4,7 @@
   Si24R1 2.4GHz Wireless Module
   ESP32-S3 Microcontroller
 
-        Version 1.1.1, 260128
+        Version 1.2.2, 260227 
 
         control.h
 
@@ -15,13 +15,16 @@
 #define _COMM_TYPEDEF_HPP_
 
 #include "Si24R1.h"
+#include "freertos/event_groups.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include <stdint.h>
 
 #define CONTROLLER_ID 0xFE
 
-#define VERSION_TYPE 0x0100 // 版本号: 主控版本号为1.0.0，低8位为信号类型
+#define VERSION_TYPE 0x0101 // 版本号
 
-#define CTRL_SIGNAL_LEN 64
+#define CTRL_SIGNAL_LEN 32 // 控制信号长度
 
 #define TARGET_BROADCAST 0xff // 广播地址
 
@@ -44,12 +47,25 @@
 #define CTRL_SIGNAL_CALIBRATE 0x02 // 校准ICM陀螺仪，仅在PAUSE、STOP状态下有效
 #define CTRL_SIGNAL_SYNC 0x01      // 时间戳同步
 
-#define RESERVED_SIZE 4
+#define RESERVED_SIZE 4 // 控制信号保留字段字节大小
 
 #define ICM_RAW_DATA_VALID 0xF1     // 原始数据有效数据标志
 #define ICM_YAWPITCHROLL_VALID 0xF2 // 解算后角度数据有效数据标志
 #define ICM_TIME_VALID 0xF4         // 时间戳有效数据标志
 #define ICM_DATA_RESERVED 0xF8      // 保留标志
+
+#define PACKET_TYPE_CONTROL 0x01  // 该包为正常控制信号
+#define PACKET_TYPE_HANDSHAKES 0x02 // 该包使用ack_processor提供的三次握手
+#define PACKET_TYPE_NAK_RETRANSMIT_REQUEST 0x04 // 该包为NAK重传请求
+#define PACKET_TYPE_NAK_RETRANSMIT_RESPONSE 0x08 // 该包为NAK重传响应
+#define PACKET_TYPE_KEEP_ALIVE 0x10 // 该包为定期保活包
+#define PACKET_TYPE_INITIALIZE 0x20 // 该包为初始化从机使用的三次握手包，不使用ack_processor
+
+#define FLAG_EXTENDED_EMPTY 0x00 // 该包不是扩展包，无有效数据
+#define FLAG_VALID_SIGNAL 0x01   // 该包含有效信号数据，应该由STM32相应
+#define FLAG_IS_RETRANSMIT 0x02 // 该包是重传包
+#define FLAG_BURST_MODE 0x04     // 该包为突发模式
+#define FLAG_ENCRYPTED 0x08 // 该包为加密数据
 
 // 控制信号数据结构（严格32字节，packed）
 typedef struct __attribute__((packed)) {
@@ -69,31 +85,20 @@ typedef struct __attribute__((packed)) {
   // === 地址与重传 (12字节) ===
   uint8_t unicast_addr[5]; // 单播地址
 
-  // 【新增】ACK确认序列号 - 用于NAK时指明"我收到了/没收到哪一包"
+  // ACK确认序列号 - 用于NAK时指明"我收到了/没收到哪一包"
   // 正常ACK: 填入收到的包的sequence_num
   // NAK: 填入期望收到但未收到的sequence_num
   uint32_t acknowledged_seq;
 
-  // 【新增】TTL - 生存时间，也用于重传计数
-  // 初始值: 3 (最大重传次数)
+  // TTL - 生存时间，也用于重传计数
+  // 初始值: 5 (最大重传次数)
   // 每重传一次减1，到0则放弃
   uint8_t ttl;
 
   // === 扩展标志与预留 (2字节) ===
-  // 【新增】packet_type - 区分包类型，避免依赖位域判断
-  // 0x00: 普通控制包
-  // 0x01: 数据包(IMU数据，但实际IMU是另一结构，这里保留)
-  // 0xF0: NAK重传请求
-  // 0xF1: NAK响应(重传的数据)
-  // 0xF2: 心跳/保活
+  // packet_type - 区分包类型，1B
   uint8_t packet_type;
-
-  // 【新增】flags_extended - 扩展标志位
-  // bit0: request_ack - 要求对方必须ACK(重要命令)
-  // bit1: is_retransmit - 本包是重传包
-  // bit2: burst_mode - 突发模式(连续发送，可延迟ACK)
-  // bit3: encrypted - 数据加密(预留)
-  // bit4-7: reserved
+  // 扩展标记位 1B
   uint8_t flags_extended;
   uint8_t reserved[RESERVED_SIZE]; // 预留字段，填充0
 
@@ -120,7 +125,7 @@ typedef struct {
 
 } IMU45686_DataTypedef;
 
-typedef struct {
+typedef struct __attribute__((packed)){
   uint16_t version_type;
   uint16_t length;
   uint8_t controller_mac_addr[6]; // ESP32主控的MAC地址，唯一标识ESP32主机
@@ -135,7 +140,7 @@ typedef struct {
 } BLE_SegmentTypedef;
 
 // 控制信号队列配置
-// 发送缓冲区队列（对应STM32的tx_queue）
+// 发送缓冲区队列
 #define TX_QUEUE_SIZE 32
 typedef struct {
   uint8_t data[TX_QUEUE_SIZE][PAYLOAD_SIZE];
@@ -156,17 +161,6 @@ typedef struct {
   volatile uint8_t count; // 当前元素数量
 } CtrlQueue;
 
-// 设备通信状态机（用于STM32）
-typedef enum {
-  DEV_STATE_NOT_INITIALIZED = 0, // 未配对
-  DEV_STATE_IDLE = 1,            // 空闲（已配对）
-  DEV_STATE_HANDSHAKE = 2,       // SYN三次握手阶段
-  DEV_STATE_WAIT_CONFIRM = 3,    // 等待主控二次确认（START/RESUME后）
-  DEV_STATE_RECORDING = 4,       // 已确认录制
-  DEV_STATE_PAUSED = 5,          // 暂停状态
-  DEV_STATE_ARMED = 6,           // 准备就绪
-} DeviceState;
-
 // ACK等待条件结构体（用于非阻塞等待）
 typedef struct {
   uint8_t expected_seq_num;
@@ -178,23 +172,46 @@ typedef struct {
   void (*callback)();
   bool use_handshake;       // 是否需要三次握手处理
   uint8_t target_device_id; // 目标设备ID（用于单播）
-  // 用于存储结果
-  bool received;
-  uint8_t received_count;
+
+  // 【新增】事件组同步相关字段
+  EventGroupHandle_t event_group; // 指向调用者创建的事件组
+  EventBits_t event_bit;          // 该设备对应的事件位（如 (1 << 0) 表示设备0）
+
+  // 【新增】结果统计
+  bool received;            // 是否收到ACK
+  uint8_t received_count;   // 收到ACK计数
+  bool handshake_completed; // 三次握手是否完成
 } AckWaitCondition;
+
+// 【新增】ACK等待结果结构体（用于返回结果）
+typedef struct {
+  uint8_t success_count; // 成功完成三次握手的设备数
+  uint8_t timeout_count; // 超时的设备数
+  uint32_t elapsed_ms;   // 实际耗时
+} AckWaitResult;
+
+// NAK重传原因枚举
+typedef enum {
+  NAK_TX_TIMEOUT = 0,     // ESP32端发送超时，自身重传未发出的包
+  NAK_RX_TIMEOUT = 1,     // STM32端接收超时，要求从机重传未接收到包
+} NakReason;
 
 // NAK重传请求结构
 typedef struct {
-  uint8_t original_seq;   // 原包序列号
+  uint32_t original_seq;  // 原包序列号
   uint8_t target_id;      // 目标设备
   uint8_t retry_count;    // 已重试次数
   uint32_t nak_sent_time; // NAK发送时间
+  NakReason nak_reason;   // NAK重传原因
   bool active;
 } NakRetransmitReq;
 
 #define CACHE_SIZE 24        // 每个设备缓存的数据包数量
 #define SEQ_DIFF_THRESHOLD 2 // 序号差阈值
 #define MAX_DEVICES 10
+#define MAX_ACK_WAIT_MS 2000
+
+extern SemaphoreHandle_t g_print_mutex;
 
 void tx_queue_init(TxQueue *q);
 bool tx_queue_put(TxQueue *q, const uint8_t *data, uint32_t seq,
@@ -209,6 +226,7 @@ bool ctrl_queue_dequeue(CtrlQueue *queue, CtrlSignalTypedef *signal);
 uint8_t calc_checksum(const CtrlSignalTypedef *signal);
 
 uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal, const char *extra_info,
+                         uint8_t packet_type, uint8_t flags_extended,
                          uint8_t *unicast_addr);
 uint8_t boot_sensors(void);
 uint8_t reset_sensors(void);
@@ -218,11 +236,18 @@ uint8_t pause_recording(void);
 uint8_t resume_recording(void);
 uint8_t calibrate_icm(void);
 uint8_t emergency_stop(void);
+
+// 不使用三次握手的控制信号通用发送程序
+uint8_t control_signal_send(CtrlSignalTypedef *ctrl_signal, const char *msg);
+// 使用三次握手的控制信号通用发送程序
+uint8_t control_signal_with_handshakes_send(CtrlSignalTypedef *ctrl_signal,
+                                            const char *msg);
+                                        
 uint8_t analyze_ble_ctrl(uint8_t *ack_data);
 uint8_t send_ble_ack(uint8_t target_id, uint8_t comm_flag, uint8_t ctrl_signal,
                      uint32_t sequence_num, uint32_t timestamp,
                      uint8_t optional_alloc_id);
-uint8_t analyze_ack_from_sensor(uint8_t *ack_data);
+
 void sensor_task(void *param);
 bool check_device_cache_has_seq(uint8_t device_idx, uint16_t target_seq);
 bool get_data_from_cache(uint8_t device_idx, uint16_t target_seq,
@@ -234,10 +259,14 @@ uint8_t send_final_command(uint8_t ctrl_signal, const char *msg);
 bool register_ack_waiter(uint8_t device_idx, uint8_t expected_seq,
                          uint8_t expected_comm_flag,
                          uint8_t expected_ctrl_signal, uint32_t timeout_ms,
-                         void (*callback)(), bool use_handshake);
+                         void (*callback)(), bool use_handshake,
+                         EventGroupHandle_t event_group, EventBits_t event_bit);
 void cancel_ack_waiter(uint8_t device_idx);
 void ack_processor_task(void *param);
 void nak_handler_task(void *param);
 void check_ack_timeouts();
+// 同步等待ACK完成的辅助函数
+AckWaitResult wait_for_all_acks(EventGroupHandle_t event_group,
+                                uint8_t device_count, uint32_t timeout_ms);
 
 #endif // _COMM_TYPEDEF_HPP_
