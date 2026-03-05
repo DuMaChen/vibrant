@@ -38,15 +38,20 @@
 #include "inv_imu_driver.h"
 
 extern uint32_t main_timestamp;
+extern uint8_t handshaking;
 uint32_t keepalive_timestamp = UINT32_MAX;
 
 uint8_t rx_buffer[PAYLOAD_SIZE];
 uint32_t last_tx_time = 0;
-uint32_t packet_count = 0;
 uint32_t received_count = 0;
 
 uint8_t device_active = 0; // 0=待机, 1=活跃
 volatile uint32_t current_seq = 0;
+volatile uint32_t acknowledged_seq = 1;
+volatile uint32_t last_received_seq = 0;         // 最后成功接收的包序列号
+volatile uint32_t nak_waiting_for_seq = 0;       // 正在等待重传的序列号
+volatile NakStatus nak_status = NAK_STATUS_IDLE; // NAK状态
+volatile uint8_t rx_queue_full_flag = 0; // RX队列满标志（用于中断中标记）
 
 uint8_t local_unicast_addr[5] = {0x00, 0x00, 0x00, 0x00, 0x00}; // 本机单播地址
 
@@ -54,7 +59,7 @@ uint8_t allocated_device_id = 0x00;
 
 inv_imu_device_t icm45686_dev;
 
-float ypr[3]; // 姿态角数据
+volatile float ypr[3]; // 姿态角数据
 IMU45686_DataTypedef imu_data;
 
 rx_queue_t rx_queue;
@@ -62,8 +67,10 @@ tx_queue_t tx_queue;      // 发送缓冲队列（IMU数据包），用于错误
 tx_queue_t tx_ctrl_queue; // 发送缓冲队列（控制信号）
 
 // 状态变量
-DeviceState dev_state = DEV_STATE_NOT_INITIALIZED;
+volatile DeviceState dev_state = DEV_STATE_NOT_INITIALIZED;
 uint32_t confirm_timeout = 0; // 等待确认超时计数器
+uint32_t handshake_seq = 0;   // 保存第二次握手包的序列号，用于超时重传
+uint8_t nak_retry_count = 5;
 
 void rx_queue_init(rx_queue_t *q);
 
@@ -108,42 +115,101 @@ int main(void) {
   while (1) {
     uint32_t last_timestamp = nowtime;
 
+    // 检查RX队列是否满（在中断中设置的标志）
+    if (rx_queue_full_flag) {
+      printf("RX queue full! Packet dropped.\r\n");
+      rx_queue_full_flag = 0;
+    }
+
     static uint8_t packet[PAYLOAD_SIZE];
     while (rx_queue_get(&rx_queue, packet)) {
       // 解析控制信号
-      //			 printf("Recv:");
-      //		   uint8_t *ctrl_signal_ptr = (uint8_t *)&packet;
-      //		   for (int i = 0; i < PAYLOAD_SIZE; i++) {
-      //			   printf("%02X ", ctrl_signal_ptr[i]);
-      //		  }
+      //      			 printf("Recv:");
+      //      		   uint8_t *ctrl_signal_ptr = (uint8_t *)&packet;
+      //      		   for (int i = 0; i < PAYLOAD_SIZE; i++) {
+      //      			   printf("%02X ", ctrl_signal_ptr[i]);
+      //      		  }
+      //						 printf("\r\n");
       analyze_control_signal(packet, PAYLOAD_SIZE);
     }
 
     if (dev_state == DEV_STATE_WAIT_CONFIRM || dev_state == DEV_STATE_ARMED) {
-      if (last_timestamp < confirm_timeout) {
-        confirm_timeout = last_timestamp;
-      }
-      if (last_timestamp - confirm_timeout > 30000) {
-        printf("Wait confirm timeout! Sending NAK request\r\n");
-        // 请求重传期望收到的包
-        nak_retransmit_request(current_seq + 1);
-        //				printf("last_ts:%u", last_timestamp);
-        //				printf("cfm_t:%u", confirm_timeout);
-        //        printf("Wait confirm timeout! Back to idle\r\n");
-        //        dev_state = DEV_STATE_IDLE;
-      }
+//      uint32_t elapsed;
+//      if (last_timestamp >= confirm_timeout) {
+//        elapsed = last_timestamp - confirm_timeout;
+//      } else {
+//        // 时间戳回绕，计算回绕后的时间差
+//        elapsed = (UINT32_MAX - confirm_timeout) + last_timestamp + 1;
+//      }
+
+//      if (elapsed > 360000) {
+//        if (nak_retry_count <= 0) {
+//          printf("Max retries reached! Back to Idle\r\n");
+//          dev_state = DEV_STATE_IDLE;
+//        }
+//        printf("Wait confirm timeout! Sending NAK request\r\n");
+//        // 请求重传期望收到的包
+//        uint32_t seq_to_request;
+//        if (nak_waiting_for_seq != 0) {
+//          seq_to_request = nak_waiting_for_seq; // 继续请求同一个
+//        } else {
+//          seq_to_request = last_received_seq + 1; // 第一次请求
+//          nak_waiting_for_seq = seq_to_request;
+//          nak_status = NAK_STATUS_WAITING;
+//        }
+//        nak_retransmit_request(last_received_seq + 1);
+//        confirm_timeout = last_timestamp;
+
+//        if (nak_waiting_for_seq != 0 &&
+//            last_received_seq >= nak_waiting_for_seq) {
+//          nak_waiting_for_seq = 0;
+//          nak_status = NAK_STATUS_SUCCESS;
+//          nak_retry_count = NAK_MAX_RETRY_COUNT; // 重置重试计数
+//        }
+//      }
     }
+    // 处理初始化握手超时（第二次握手后等待第三次握手）
+//    else if (dev_state == DEV_STATE_HANDSHAKE) {
+//      uint32_t elapsed;
+//      if (last_timestamp >= confirm_timeout) {
+//        elapsed = last_timestamp - confirm_timeout;
+//      } else {
+//        // 时间戳回绕，计算回绕后的时间差
+//        elapsed = (UINT32_MAX - confirm_timeout) + last_timestamp + 1;
+//      }
+
+//      if (elapsed > 120000) {
+//        if (nak_retry_count <= 0) {
+//          printf("Handshake max retries reached! Reset to NOT_INITIALIZED\r\n");
+//          dev_state = DEV_STATE_NOT_INITIALIZED;
+//          handshaking = 0;
+//          nak_retry_count = NAK_MAX_RETRY_COUNT;
+//        } else {
+//          printf(
+//              "Handshake timeout! Retransmitting 2nd handshake (seq: %u)\r\n",
+//              handshake_seq);
+//          nak_retransmit_response(handshake_seq);
+//					NVIC_DisableIRQ(EXTI0_IRQn);
+//          confirm_timeout = last_timestamp;
+//					NVIC_EnableIRQ(EXTI0_IRQn);
+//        }
+//      }
+//    }
 
     if (dev_state == DEV_STATE_IDLE) {
       // 空闲状态下，每隔30s发送保活包
-      if (last_timestamp < keepalive_timestamp) {
-        keepalive_timestamp = last_timestamp;
+      uint32_t elapsed;
+      if (last_timestamp >= keepalive_timestamp) {
+        elapsed = last_timestamp - keepalive_timestamp;
+      } else {
+        // 时间戳回绕，计算回绕后的时间差
+        elapsed = (UINT32_MAX - keepalive_timestamp) + last_timestamp + 1;
       }
-      if (last_timestamp - keepalive_timestamp > 300000) {
+
+      if (elapsed > 300000) {
         printf("Sending Keep-alive signal\r\n");
-				send_keepalive();
-				keepalive_timestamp = last_timestamp;
-        // 请求重传期望收到的包
+        send_keepalive();
+        keepalive_timestamp = last_timestamp;
       }
     }
     // 仅在录制中发送数据包
@@ -163,7 +229,7 @@ int main(void) {
     }
 
     // CPU空闲，降低功耗
-    delay_ms(2);
+    delay_ms(1);
   }
 }
 
@@ -178,7 +244,7 @@ uint8_t initialize(void) {
 uint8_t send_imu_data(void) {
   uint8_t status;
   uint32_t tx_timeout = 0;
-  imu_data.pkt_seq = current_seq++;
+  imu_data.pkt_seq = current_seq;
 
   // 发送前禁用中断，避免SPI冲突
   NVIC_DisableIRQ(EXTI0_IRQn);
@@ -229,12 +295,17 @@ uint8_t send_imu_data(void) {
 
   // 打印发送结果
   if (status & TX_DS) {
-    printf("Sent [%u] (ACK) | STATUS: 0x%X\r\n", imu_data.pkt_seq, status);
+    printf("#%02X Sent [%u] (ACK)\r\n", allocated_device_id, imu_data.pkt_seq);
   } else if (status & MAX_RT) {
-    printf("Sent [%u] (MAX RT) | STATUS: 0x%X\r\n", imu_data.pkt_seq, status);
+    printf("#%02X Sent [%u] (MAX RT)\r\n", allocated_device_id,
+           imu_data.pkt_seq);
   } else {
-    printf("Sent [%u] (timeout) | STATUS: 0x%X\r\n", imu_data.pkt_seq, status);
+    printf("#%02X Sent [%u] (timeout)\r\n", allocated_device_id,
+           imu_data.pkt_seq);
   }
+
+  current_seq++;
+  acknowledged_seq++;
 
   // 切换到接收模式
   SI24R1_RX_Mode();
@@ -370,20 +441,17 @@ uint8_t rx_queue_get(rx_queue_t *q, uint8_t *data) {
 void EXTI0_IRQHandler(void) {
   if (EXTI_GetITStatus(EXTI_Line0) != RESET) {
     // 读取Si24R1接收数据
-    printf("!");
-    // printf("Interrupt triggered! STATUS: 0x%X\r\n", SI24R1_Read_Reg(STATUS));
     uint8_t status = SI24R1_Read_Reg(STATUS);
 
     if (status & RX_DR) {
-      printf("RX!\r\n");
       // 读取接收数据
       SI24R1_Read_Buf(R_RX_PAYLOAD, rx_buffer, PAYLOAD_SIZE);
       // 将数据包添加到接收队列
       if (rx_queue_put(&rx_queue, rx_buffer)) {
         received_count++;
       } else {
-        // 队列已满，丢弃数据包
-        printf("RX queue full! Packet dropped.\r\n");
+        // 队列已满，丢弃数据包（设置标志，不在中断中printf）
+        rx_queue_full_flag = 1;
       }
     }
 
@@ -418,7 +486,6 @@ void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data) {
     imu_data->data_flag |= 0x01; // 对应ICM_RAW_DATA_VALID（0xF1）
                                  // 3. 解算姿态角并判断有效性
     float ypr[3];
-    // 假设ICM45686_GetYawPitchRoll返回1表示成功，0表示失败
     ICM45686_GetYawPitchRoll(ypr);
     // 填充角度数据
     imu_data->yaw = ypr[0];

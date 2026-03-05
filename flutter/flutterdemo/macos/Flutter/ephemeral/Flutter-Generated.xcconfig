@@ -1,10 +1,10 @@
 // This is a generated file; do not edit or check into version control.
-FLUTTER_ROOT=D:\changyong\AndroidStudio\Flutter
-FLUTTER_APPLICATION_PATH=D:\changyong\AndroidStudio\AndroidStudioProjects\clone\project-vibrant-motion\flutter\flutterdemo
+FLUTTER_ROOT=D:\flutter
+FLUTTER_APPLICATION_PATH=I:\project-vibrant-motion\flutter\flutterdemo
 COCOAPODS_PARALLEL_CODE_SIGN=true
 FLUTTER_BUILD_DIR=build
-FLUTTER_BUILD_NAME=0.1.2
-FLUTTER_BUILD_NUMBER=1
+FLUTTER_BUILD_NAME=0.2.1
+FLUTTER_BUILD_NUMBER=0.2.1
 FLUTTER_CLI_BUILD_MODE=debug
 DART_OBFUSCATION=false
 TRACK_WIDGET_CREATION=true

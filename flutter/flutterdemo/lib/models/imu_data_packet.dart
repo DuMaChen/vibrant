@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 /// MPU9250传感器数据模型类
 /// 根据传感器参数文档定义的32字节数据包结构
-class MPU9250Data {
+class IMUDataPacket {
   // 转换系数定义（基于C代码中的实际转换逻辑）
   static const double ACCEL_CONVERSION_FACTOR = 32.768 / 4.0; // 加速度转换系数
   static const double GYRO_CONVERSION_FACTOR = 32768.0 / 1000.0; // 陀螺仪转换系数
@@ -31,7 +31,7 @@ class MPU9250Data {
   late final List<double> accelMg; // 加速度计mg值 [X, Y, Z]
   late final List<double> gyroDps; // 陀螺仪dps值 [X, Y, Z]
 
-  MPU9250Data({
+  IMUDataPacket({
     required this.pktSeq,
     required this.dataFlag,
     required this.sensorId,
@@ -71,7 +71,7 @@ class MPU9250Data {
   }
 
   /// 从32字节数据包解析MPU9250数据
-  static MPU9250Data? fromBytes(List<int> data) {
+  static IMUDataPacket? fromBytes(List<int> data) {
     if (data.length != 32) {
       print('数据包长度错误: ${data.length} bytes, 期望32 bytes');
       return null;
@@ -108,7 +108,7 @@ class MPU9250Data {
       // 解析时间戳（4字节）
       final timestamp = byteData.getUint32(28, Endian.little);
 
-      return MPU9250Data(
+      return IMUDataPacket(
         pktSeq: pktSeq,
         dataFlag: dataFlag,
         sensorId: sensorId,
@@ -179,7 +179,7 @@ class AccelDataPoint {
     required this.z,
   });
 
-  factory AccelDataPoint.fromMPU9250Data(MPU9250Data data) {
+  factory AccelDataPoint.fromMPU9250Data(IMUDataPacket data) {
     return AccelDataPoint(
       time: data.receivedTime,
       x: data.accelMg[0],
@@ -203,7 +203,7 @@ class GyroDataPoint {
     required this.z,
   });
 
-  factory GyroDataPoint.fromMPU9250Data(MPU9250Data data) {
+  factory GyroDataPoint.fromMPU9250Data(IMUDataPacket data) {
     return GyroDataPoint(
       time: data.receivedTime,
       x: data.gyroDps[0],
@@ -227,7 +227,7 @@ class AngleDataPoint {
     required this.yaw,
   });
 
-  factory AngleDataPoint.fromMPU9250Data(MPU9250Data data) {
+  factory AngleDataPoint.fromMPU9250Data(IMUDataPacket data) {
     return AngleDataPoint(
       time: data.receivedTime,
       pitch: data.anglePitch,

@@ -57,7 +57,6 @@
 #define FLAG_BURST_MODE 0x04     // 该包为突发模式
 #define FLAG_ENCRYPTED 0x08      // 该包为加密数据
 
-// 控制信号数据结构（32字节）
 // 控制信号数据结构（严格32字节，packed）
 typedef struct __attribute__((packed)) {
   // === 基础头部 (16字节) ===
@@ -105,6 +104,16 @@ typedef struct __attribute__((packed)) {
   uint8_t reserved[RESERVED_SIZE]; // 预留字段，填充0
 
 } CtrlSignalTypedef;
+
+typedef enum {
+  NAK_STATUS_IDLE = 0,      // 无NAK等待
+  NAK_STATUS_WAITING = 1,   // 正在等待重传
+  NAK_STATUS_SUCCESS = 2,   // 重传成功
+  NAK_STATUS_FAILED = 3,    // 重传失败
+} NakStatus;
+
+#define NAK_MAX_RETRY_COUNT 4
+
 static uint8_t last_target_id = 0; // 上次发送的目标ID
 
 uint8_t calc_checksum(const CtrlSignalTypedef *signal);
