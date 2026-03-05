@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
+import '../services/api_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -13,14 +14,31 @@ class _LoginPageState extends State<LoginPage> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _authService = AuthService();
+  final _serverIpController = TextEditingController();
   
   bool _isLoading = false;
   bool _obscurePassword = true;
+  String _currentServerIp = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadServerIp();
+  }
+  
+  Future<void> _loadServerIp() async {
+    final ip = await ApiService.getServerIp();
+    setState(() {
+      _currentServerIp = ip;
+      _serverIpController.text = ip;
+    });
+  }
 
   @override
   void dispose() {
     _usernameController.dispose();
     _passwordController.dispose();
+    _serverIpController.dispose();
     super.dispose();
   }
 
@@ -126,6 +144,170 @@ class _LoginPageState extends State<LoginPage> {
             child: const Text('确定'),
           ),
         ],
+      ),
+    );
+  }
+
+  // 显示服务器设置对话框
+  Future<void> _showServerSettingsDialog() async {
+    _serverIpController.text = _currentServerIp;
+    bool isTesting = false;
+    String? testResult;
+    bool? testSuccess;
+    
+    await showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Row(
+            children: [
+              Icon(Icons.dns, color: Colors.blue[700]),
+              const SizedBox(width: 8),
+              const Text('服务器设置'),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '请输入服务器IP地址',
+                style: TextStyle(color: Colors.grey[600], fontSize: 14),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _serverIpController,
+                decoration: InputDecoration(
+                  labelText: '服务器IP',
+                  hintText: '例如: 192.168.1.100',
+                  prefixIcon: const Icon(Icons.computer),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  suffixText: ':3000',
+                ),
+                keyboardType: TextInputType.numberWithOptions(
+                  decimal: false,
+                  signed: false,
+                ),
+                enabled: !isTesting,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '完整地址: http://${_serverIpController.text.isEmpty ? '...' : _serverIpController.text}:3000/api',
+                style: TextStyle(
+                  color: Colors.grey[500],
+                  fontSize: 12,
+                ),
+              ),
+              if (testResult != null && testSuccess != null) ...[
+                const SizedBox(height: 12),
+                Builder(
+                  builder: (context) {
+                    final success = testSuccess!;
+                    final result = testResult!;
+                    return Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: success ? Colors.green[50] : Colors.red[50],
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: success ? Colors.green[200]! : Colors.red[200]!,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            success ? Icons.check_circle : Icons.error,
+                            color: success ? Colors.green : Colors.red,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              result,
+                              style: TextStyle(
+                                color: success ? Colors.green[700] : Colors.red[700],
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: isTesting ? null : () => Navigator.of(dialogContext).pop(),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: isTesting
+                  ? null
+                  : () async {
+                      setDialogState(() {
+                        isTesting = true;
+                        testResult = null;
+                      });
+                      
+                      final ip = _serverIpController.text.trim();
+                      if (ip.isEmpty) {
+                        setDialogState(() {
+                          isTesting = false;
+                          testResult = '请输入IP地址';
+                          testSuccess = false;
+                        });
+                        return;
+                      }
+                      
+                      // 临时设置IP进行测试
+                      await ApiService.setServerIp(ip);
+                      final result = await ApiService.testConnection();
+                      
+                      setDialogState(() {
+                        isTesting = false;
+                        testResult = result['message'];
+                        testSuccess = result['success'];
+                      });
+                    },
+              child: isTesting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('测试连接'),
+            ),
+            ElevatedButton(
+              onPressed: isTesting
+                  ? null
+                  : () async {
+                      final ip = _serverIpController.text.trim();
+                      if (ip.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('请输入有效的IP地址')),
+                        );
+                        return;
+                      }
+                      await ApiService.setServerIp(ip);
+                      setState(() {
+                        _currentServerIp = ip;
+                      });
+                      if (dialogContext.mounted) {
+                        Navigator.of(dialogContext).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('服务器地址已保存: $ip')),
+                        );
+                      }
+                    },
+              child: const Text('保存'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -322,6 +504,21 @@ class _LoginPageState extends State<LoginPage> {
                           color: Colors.grey[600],
                         ),
                         textAlign: TextAlign.center,
+                      ),
+                      
+                      const SizedBox(height: 16),
+                      
+                      // 服务器设置按钮
+                      TextButton.icon(
+                        onPressed: _showServerSettingsDialog,
+                        icon: Icon(Icons.settings, size: 18, color: Colors.grey[600]),
+                        label: Text(
+                          '服务器设置 ($_currentServerIp)',
+                          style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                        ),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
                       ),
                     ],
                   ),

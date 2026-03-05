@@ -3,10 +3,74 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  // 雷电模拟器需要使用宿主机的局域网 IP
-  static const String baseUrl = 'http://192.168.10.7:3000/api';
+  // 默认服务器IP
+  static const String _defaultServerIp = '192.168.10.7';
+  static const String _defaultPort = '3000';
   
+  // 存储Key
   static const String _tokenKey = 'jwt_token';
+  static const String _serverIpKey = 'server_ip';
+  
+  // 缓存当前IP，避免频繁读取SharedPreferences
+  static String? _cachedServerIp;
+  
+  // 获取服务器IP
+  static Future<String> getServerIp() async {
+    if (_cachedServerIp != null) {
+      return _cachedServerIp!;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    _cachedServerIp = prefs.getString(_serverIpKey) ?? _defaultServerIp;
+    return _cachedServerIp!;
+  }
+  
+  // 设置服务器IP
+  static Future<void> setServerIp(String ip) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_serverIpKey, ip);
+    _cachedServerIp = ip;
+  }
+  
+  // 获取完整的基础URL
+  static Future<String> getBaseUrl() async {
+    final ip = await getServerIp();
+    return 'http://$ip:$_defaultPort/api';
+  }
+  
+  // 测试服务器连接
+  static Future<Map<String, dynamic>> testConnection() async {
+    try {
+      final ip = await getServerIp();
+      final url = 'http://$ip:$_defaultPort';
+      final response = await http.get(
+        Uri.parse(url),
+      ).timeout(const Duration(seconds: 5));
+      
+      return {
+        'success': response.statusCode == 200,
+        'message': response.statusCode == 200 
+            ? '连接成功' 
+            : '服务器响应: ${response.statusCode}',
+        'ip': ip,
+      };
+    } catch (e) {
+      String errorMessage;
+      if (e.toString().contains('TimeoutException') || 
+          e.toString().contains('timed out')) {
+        errorMessage = '连接超时，请检查IP地址是否正确';
+      } else if (e.toString().contains('SocketException') ||
+                 e.toString().contains('Connection refused')) {
+        errorMessage = '无法连接到服务器，请检查服务器是否运行';
+      } else {
+        errorMessage = '连接失败: ${e.toString()}';
+      }
+      return {
+        'success': false,
+        'message': errorMessage,
+        'ip': await getServerIp(),
+      };
+    }
+  }
 
   // 获取 Token
   static Future<String?> getToken() async {
@@ -29,6 +93,7 @@ class ApiService {
   // 通用 GET 请求
   static Future<dynamic> get(String endpoint) async {
     final token = await getToken();
+    final baseUrl = await getBaseUrl();
     final response = await http.get(
       Uri.parse('$baseUrl$endpoint'),
       headers: {
@@ -43,6 +108,7 @@ class ApiService {
   // 通用 POST 请求
   static Future<dynamic> post(String endpoint, {Map<String, dynamic>? body}) async {
     final token = await getToken();
+    final baseUrl = await getBaseUrl();
     final response = await http.post(
       Uri.parse('$baseUrl$endpoint'),
       headers: {
@@ -58,6 +124,7 @@ class ApiService {
   // 通用 PUT 请求
   static Future<dynamic> put(String endpoint, {Map<String, dynamic>? body}) async {
     final token = await getToken();
+    final baseUrl = await getBaseUrl();
     final response = await http.put(
       Uri.parse('$baseUrl$endpoint'),
       headers: {
@@ -73,6 +140,7 @@ class ApiService {
   // 通用 DELETE 请求
   static Future<dynamic> delete(String endpoint) async {
     final token = await getToken();
+    final baseUrl = await getBaseUrl();
     final response = await http.delete(
       Uri.parse('$baseUrl$endpoint'),
       headers: {
@@ -87,6 +155,7 @@ class ApiService {
   // 下载文件请求
   static Future<http.Response> downloadFile(String endpoint) async {
     final token = await getToken();
+    final baseUrl = await getBaseUrl();
     final response = await http.get(
       Uri.parse('$baseUrl$endpoint'),
       headers: {
@@ -99,6 +168,7 @@ class ApiService {
   // 上传文件请求
   static Future<dynamic> uploadFile(String endpoint, String filePath, {Map<String, String>? fields}) async {
     final token = await getToken();
+    final baseUrl = await getBaseUrl();
     var request = http.MultipartRequest('POST', Uri.parse('$baseUrl$endpoint'));
     
     if (token != null) {
