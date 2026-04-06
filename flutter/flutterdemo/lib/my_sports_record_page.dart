@@ -6,6 +6,8 @@ import 'package:share_plus/share_plus.dart';
 import 'services/api_service.dart';
 
 // 我的运动页面 - 包含数据文件查看、上传同步和分享功能
+import 'services/upload_manager.dart';
+
 class MySportsRecordPage extends StatefulWidget {
   const MySportsRecordPage({super.key});
 
@@ -103,35 +105,55 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> with SingleTick
     }
   }
 
-  // 上传文件到云端
+  // 上传文件到云端 (使用高并发分片上传)
   Future<void> _uploadFile(File file) async {
-    try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => const Center(child: CircularProgressIndicator()),
-      );
-
-      final response = await ApiService.uploadFile(
-        '/user/records/upload', 
-        file.path,
-        fields: {'description': '从手机上传的运动数据'}
-      );
-
-      Navigator.pop(context); // 关闭 loading
-
-      if (response != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('上传成功')),
+    // 显示上传进度对话框
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setStateDialog) {
+            return AlertDialog(
+              title: const Text('正在上传...'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text('上传中，请勿关闭页面...'),
+                ],
+              ),
+            );
+          },
         );
-        _loadCloudFiles(); // 刷新云端列表
-      }
-    } catch (e) {
-      Navigator.pop(context); // 关闭 loading
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('上传失败: ${e.toString()}')),
-      );
-    }
+      },
+    );
+
+    UploadManager().startUpload(
+      file.path,
+      fields: {'description': '从手机上传的运动数据'},
+      onProgress: (progress) {
+        // 可以更新进度条状态，但这里用 CircularProgressIndicator 简化
+      },
+      onComplete: (result) {
+        Navigator.pop(context); // 关闭 loading
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('上传成功')),
+          );
+          _loadCloudFiles(); // 刷新云端列表
+        }
+      },
+      onError: (error) {
+        Navigator.pop(context); // 关闭 loading
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('上传失败: $error')),
+          );
+        }
+      },
+    );
   }
 
   // 下载文件到本地

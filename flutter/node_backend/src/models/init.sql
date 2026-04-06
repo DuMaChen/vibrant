@@ -86,3 +86,30 @@ INSERT INTO sport_categories (sport_id, category_id) VALUES
 ('fitness', 'strength'),
 ('yoga', 'flexibility')
 ON CONFLICT (sport_id, category_id) DO NOTHING;
+
+-- 7. 传感器数据文件记录表 (SensorRecords)
+CREATE TABLE IF NOT EXISTS sensor_records (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    file_name VARCHAR(255) NOT NULL,
+    original_name VARCHAR(255) NOT NULL,
+    file_path VARCHAR(255) NOT NULL,
+    file_size INTEGER, -- 字节
+    file_type VARCHAR(50), -- json, csv, etc.
+    description TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 8. 传感器数据分析结果表 (SensorAnalysis)
+-- 每次上传每种运动类型存一条记录
+CREATE TABLE IF NOT EXISTS sensor_analysis (
+    id SERIAL PRIMARY KEY,
+    record_id INTEGER REFERENCES sensor_records(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    activity_type VARCHAR(50) NOT NULL,      -- 运动类型
+    duration_seconds INTEGER DEFAULT 0,       -- 该类型时长（秒）
+    sample_count INTEGER DEFAULT 0,           -- 该类型数据条数
+    percentage FLOAT DEFAULT 0,               -- 占比（%）
+    confidence FLOAT DEFAULT 0,               -- 平均置信度
+    analyzed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);

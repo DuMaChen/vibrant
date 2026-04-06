@@ -2,9 +2,20 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+// 自定义异常类
+class ApiException implements Exception {
+  final String message;
+  final int? statusCode;
+
+  ApiException(this.message, [this.statusCode]);
+
+  @override
+  String toString() => message;
+}
+
 class ApiService {
   // 默认服务器IP
-  static const String _defaultServerIp = '192.168.10.7';
+  static const String _defaultServerIp = '192.168.3.18';
   static const String _defaultPort = '3000';
   
   // 存储Key
@@ -91,18 +102,51 @@ class ApiService {
   }
 
   // 通用 GET 请求
-  static Future<dynamic> get(String endpoint) async {
+  static Future<dynamic> get(String endpoint, {bool useCache = true}) async {
     final token = await getToken();
     final baseUrl = await getBaseUrl();
-    final response = await http.get(
-      Uri.parse('$baseUrl$endpoint'),
-      headers: {
-        'Content-Type': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      },
-    );
+    final cacheKey = 'api_cache_$endpoint';
 
-    return _handleResponse(response);
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl$endpoint'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (token != null) 'Authorization': 'Bearer $token',
+        },
+      ).timeout(const Duration(seconds: 5));
+
+      final result = _handleResponse(response);
+      
+      // 请求成功，保存数据到本地缓存
+      if (useCache && result != null) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(cacheKey, json.encode(result));
+      }
+
+      return result;
+    } catch (e) {
+      // 发生网络错误或服务器错误(如数据库断开500)时，尝试读取缓存
+      // 不缓存的异常情况: 401(未授权), 403(禁止), 404(未找到)
+      bool shouldFallbackToCache = true;
+      if (e is ApiException) {
+        if (e.statusCode == 401 || e.statusCode == 403 || e.statusCode == 404) {
+          shouldFallbackToCache = false;
+        }
+      }
+
+      if (useCache && shouldFallbackToCache) {
+        final prefs = await SharedPreferences.getInstance();
+        final cachedData = prefs.getString(cacheKey);
+        if (cachedData != null) {
+          print('Network request failed for $endpoint, returning cached data. Error: $e');
+          return json.decode(cachedData);
+        }
+      }
+
+      // 如果没有缓存或不允许回退缓存，抛出原异常
+      rethrow;
+    }
   }
 
   // 通用 POST 请求
@@ -202,8 +246,18 @@ class ApiService {
           errorMessage = body['message'];
         }
       } catch (_) {}
-      throw Exception(errorMessage);
+      throw ApiException(errorMessage, response.statusCode);
     }
+  }
+
+  /// 获取运动分析汇总数据
+  static Future<Map<String, dynamic>> getAnalysisSummary() async {
+    return await get('/user/analysis/summary');
+  }
+
+  /// 获取首页运动分析数据
+  static Future<Map<String, dynamic>> getHomeAnalysis() async {
+    return await get('/user/analysis/home');
   }
 }
 

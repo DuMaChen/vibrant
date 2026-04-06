@@ -4,6 +4,7 @@ const morgan = require('morgan');
 const fs = require('fs');
 const path = require('path');
 const db = require('./src/config/db');
+const modelService = require('./src/services/modelService');
 
 require('dotenv').config();
 
@@ -54,9 +55,22 @@ async function initDatabase() {
   }
 }
 
+// 初始化 TensorFlow.js 模型
+async function initModel() {
+  try {
+    console.log('正在加载 TensorFlow.js 模型...');
+    await modelService.initModel();
+    console.log('TensorFlow.js 模型加载完成');
+  } catch (err) {
+    console.warn('TensorFlow.js 模型加载失败，将使用启发式规则作为备用:', err.message);
+  }
+}
+
 // 启动服务器
 app.listen(PORT, async () => {
   console.log(`服务器运行在 http://localhost:${PORT}`);
   // 尝试初始化数据库
   await initDatabase();
+  // 初始化 TensorFlow.js 模型（异步，不阻塞启动）
+  initModel().catch(err => console.error('模型初始化异常:', err));
 });

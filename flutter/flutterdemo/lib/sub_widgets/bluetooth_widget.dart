@@ -12,6 +12,8 @@ import 'dart:typed_data';
 import '../models/ctrl_signal.dart';
 import '../models/imu_data_packet.dart';
 import '../services/model_manager.dart';
+import '../services/api_service.dart';
+import '../services/upload_manager.dart';
 
 // 数据包类型枚举
 enum PacketType {
@@ -929,7 +931,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     return await _modelManager!.predict(inputData);
   }
 
-  // 保存录制数据（支持多种格式）
+  // 保存录制数据（支持多种格式）并自动上传
   Future<void> _saveRecordingData() async {
     if (sensorDataMap.isEmpty) {
       _showToast('没有录制数据需要保存');
@@ -977,10 +979,83 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       if (mounted) {
         _showToast('多传感器数据已保存: $totalDataPoints条记录 (CSV/JSON/TXT)');
       }
+
+      // 自动上传CSV文件到后端
+      String csvFilePath = '${dataDir.path}/$baseFileName.csv';
+      await _uploadRecordedData(csvFilePath, totalDataPoints);
     } catch (e) {
       print('保存录制数据失败: $e');
       if (mounted) {
         _showToast('录制数据保存失败: $e');
+      }
+    }
+  }
+
+  // 上传录制数据到后端
+  Future<void> _uploadRecordedData(String filePath, int totalDataPoints) async {
+    try {
+      // 检查用户是否已登录
+      final token = await ApiService.getToken();
+      if (token == null) {
+        print('用户未登录，跳过自动上传');
+        if (mounted) {
+          _showToast('数据已保存本地，登录后可上传到云端');
+        }
+        return;
+      }
+
+      // 显示上传中提示
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Row(
+              children: [
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                ),
+                SizedBox(width: 12),
+                Text('正在上传数据到服务器...'),
+              ],
+            ),
+            duration: Duration(seconds: 30), // 上传完后手动 hide
+          ),
+        );
+      }
+
+      // 调用并发分片上传
+      UploadManager().startUpload(
+        filePath,
+        fields: {
+          'description': '蓝牙录制数据 - $totalDataPoints 条记录',
+        },
+        onProgress: (progress) {
+          // 这里可以更新进度条，如果需要的话
+        },
+        onComplete: (result) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+            _showToast('数据已上传到服务器');
+            print('数据上传成功: $result');
+          }
+        },
+        onError: (error) {
+          print('上传数据失败: $error');
+          if (mounted) {
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+            _showToast('上传失败，数据已保存在本地');
+          }
+        },
+      );
+    } catch (e) {
+      print('上传数据准备失败: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        _showToast('上传失败，数据已保存在本地');
       }
     }
   }

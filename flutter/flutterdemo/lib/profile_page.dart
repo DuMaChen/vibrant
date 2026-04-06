@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutterdemo/my_sports_record_page.dart';
+import 'package:flutterdemo/pages/my_sports_analysis_page.dart';
 import 'package:flutterdemo/services/model_manager.dart';
 import 'package:flutterdemo/services/user_data_service.dart';
 import 'package:flutterdemo/services/auth_service.dart';
@@ -257,7 +257,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     _buildMenuItem(Icons.fitness_center, "我的运动", () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) => const MySportsRecordPage()),
+                        MaterialPageRoute(builder: (context) => const MySportsAnalysisPage()),
                       );
                     }),
                     const Divider(height: 1),

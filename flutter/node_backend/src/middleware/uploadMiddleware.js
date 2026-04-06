@@ -42,4 +42,31 @@ const upload = multer({
   }
 });
 
-module.exports = upload;
+// 为分片上传配置临时存储
+const tempDir = path.join(__dirname, '../../uploads/temp');
+if (!fs.existsSync(tempDir)) {
+  fs.mkdirSync(tempDir, { recursive: true });
+}
+
+const chunkStorage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    cb(null, tempDir);
+  },
+  filename: function (req, file, cb) {
+    const { fileMD5, chunkIndex } = req.body;
+    if (fileMD5 && chunkIndex !== undefined) {
+      cb(null, `${fileMD5}-${chunkIndex}`);
+    } else {
+      cb(null, `temp-${Date.now()}-${Math.round(Math.random() * 1E9)}`);
+    }
+  }
+});
+
+const uploadChunk = multer({
+  storage: chunkStorage,
+  limits: {
+    fileSize: 5 * 1024 * 1024 // 每片最大 5MB
+  }
+});
+
+module.exports = { upload, uploadChunk };
