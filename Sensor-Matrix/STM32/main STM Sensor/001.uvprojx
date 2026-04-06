@@ -426,6 +426,11 @@
               <FilePath>.\USER\main.c</FilePath>
             </File>
             <File>
+              <FileName>main.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\USER\main.h</FilePath>
+            </File>
+            <File>
               <FileName>spi.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\USER\spi.c</FilePath>
@@ -434,11 +439,6 @@
               <FileName>spi.h</FileName>
               <FileType>5</FileType>
               <FilePath>.\USER\spi.h</FilePath>
-            </File>
-            <File>
-              <FileName>main.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>.\USER\main.h</FilePath>
             </File>
             <File>
               <FileName>usart.c</FileName>
@@ -461,9 +461,24 @@
               <FilePath>.\USER\ctrl_signal.h</FilePath>
             </File>
             <File>
-              <FileName>gpio.h</FileName>
+              <FileName>nav_waiter.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\USER\nav_waiter.c</FilePath>
+            </File>
+            <File>
+              <FileName>nav_waiter.h</FileName>
               <FileType>5</FileType>
-              <FilePath>.\USER\gpio.h</FilePath>
+              <FilePath>.\USER\nav_waiter.h</FilePath>
+            </File>
+            <File>
+              <FileName>ctrl_response.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\USER\ctrl_response.c</FilePath>
+            </File>
+            <File>
+              <FileName>ctrl_response.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\USER\ctrl_response.h</FilePath>
             </File>
           </Files>
         </Group>

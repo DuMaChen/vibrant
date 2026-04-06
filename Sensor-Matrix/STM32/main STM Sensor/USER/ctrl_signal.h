@@ -22,6 +22,9 @@
 
 #define TARGET_BROADCAST 0xff // 广播地址
 
+// 最大并发等待任务数，建议 >= 实际STM32节点数
+#define MAX_NAV_WAITERS 6
+
 #define COMM_FLAG_SYN 0x01     // 同步
 #define COMM_FLAG_ACK 0x02     // 确认
 #define COMM_FLAG_URG 0x04     // 紧急数据
@@ -105,16 +108,6 @@ typedef struct __attribute__((packed)) {
 
 } CtrlSignalTypedef;
 
-typedef enum {
-  NAK_STATUS_IDLE = 0,      // 无NAK等待
-  NAK_STATUS_WAITING = 1,   // 正在等待重传
-  NAK_STATUS_SUCCESS = 2,   // 重传成功
-  NAK_STATUS_FAILED = 3,    // 重传失败
-} NakStatus;
-
-#define NAK_MAX_RETRY_COUNT 4
-
-static uint8_t last_target_id = 0; // 上次发送的目标ID
 
 uint8_t calc_checksum(const CtrlSignalTypedef *signal);
 uint8_t time_sync(uint32_t host_timestamp_us);
@@ -126,8 +119,12 @@ uint8_t send_ack(uint32_t *last_seq_num, uint8_t target_id, uint8_t comm_flag,
 uint8_t analyze_control_signal(const uint8_t *data, uint16_t len);
 uint8_t handshake_for_control_signal(const CtrlSignalTypedef *ctrl_signal,
                                      uint8_t ctrl_flag, const char *msg);
-uint8_t nak_retransmit_request(uint32_t acknowledged_seq);
-uint8_t nak_retransmit_response(uint32_t acknowledged_seq);
+
 uint8_t send_keepalive();
+
+void nav_init(void);
+uint8_t  NavWait_Register(uint32_t nav_interval_ms, uint32_t max_backoff_ms, void *ctx, void (*cb)(void *));
+void    NavWait_Process(void);
+void    NavWait_Cancel(uint8_t idx);
 
 #endif /* __CTRL_SIGNAL_H__ */

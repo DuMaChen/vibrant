@@ -1,6 +1,6 @@
 Sensor-Matrix/STM32/main STM Sensor/Objects/
 Sensor-Matrix/ESP32/ESP32 Controller/.pio
-flutter/flutterdemo/node_backend/npm_cache
+flutter/node_backend/npm_cache
 *.axf
 *.map
 *.elf

@@ -14,11 +14,13 @@
 #include "delay.h"
 #include "spi.h"
 #include "usart.h"
+#include "nav_waiter.h"
 
 #include "ICM45686.h"
 #include "Si24R1.h"
 #include "ctrl_signal.h"
 #include "icm45686_typedef.h"
+
 
 #include "stm32f10x.h"
 #include "stm32f10x_exti.h"
@@ -49,8 +51,6 @@ uint8_t device_active = 0; // 0=待机, 1=活跃
 volatile uint32_t current_seq = 0;
 volatile uint32_t acknowledged_seq = 1;
 volatile uint32_t last_received_seq = 0;         // 最后成功接收的包序列号
-volatile uint32_t nak_waiting_for_seq = 0;       // 正在等待重传的序列号
-volatile NakStatus nak_status = NAK_STATUS_IDLE; // NAK状态
 volatile uint8_t rx_queue_full_flag = 0; // RX队列满标志（用于中断中标记）
 
 uint8_t local_unicast_addr[5] = {0x00, 0x00, 0x00, 0x00, 0x00}; // 本机单播地址
@@ -70,7 +70,6 @@ tx_queue_t tx_ctrl_queue; // 发送缓冲队列（控制信号）
 volatile DeviceState dev_state = DEV_STATE_NOT_INITIALIZED;
 uint32_t confirm_timeout = 0; // 等待确认超时计数器
 uint32_t handshake_seq = 0;   // 保存第二次握手包的序列号，用于超时重传
-uint8_t nak_retry_count = 5;
 
 void rx_queue_init(rx_queue_t *q);
 
@@ -90,6 +89,8 @@ int main(void) {
   rx_queue_init(&rx_queue);
   tx_queue_init(&tx_queue);      // 初始化发送缓冲队列
   tx_queue_init(&tx_ctrl_queue); // 初始化发送缓冲队列
+	
+	nav_waiter_init();
 
   // 初始化GPIO，用于Si24R1
   GPIO_Configuration();
@@ -132,69 +133,12 @@ int main(void) {
       //						 printf("\r\n");
       analyze_control_signal(packet, PAYLOAD_SIZE);
     }
+		
+		nav_waiter_process();
 
     if (dev_state == DEV_STATE_WAIT_CONFIRM || dev_state == DEV_STATE_ARMED) {
-//      uint32_t elapsed;
-//      if (last_timestamp >= confirm_timeout) {
-//        elapsed = last_timestamp - confirm_timeout;
-//      } else {
-//        // 时间戳回绕，计算回绕后的时间差
-//        elapsed = (UINT32_MAX - confirm_timeout) + last_timestamp + 1;
-//      }
 
-//      if (elapsed > 360000) {
-//        if (nak_retry_count <= 0) {
-//          printf("Max retries reached! Back to Idle\r\n");
-//          dev_state = DEV_STATE_IDLE;
-//        }
-//        printf("Wait confirm timeout! Sending NAK request\r\n");
-//        // 请求重传期望收到的包
-//        uint32_t seq_to_request;
-//        if (nak_waiting_for_seq != 0) {
-//          seq_to_request = nak_waiting_for_seq; // 继续请求同一个
-//        } else {
-//          seq_to_request = last_received_seq + 1; // 第一次请求
-//          nak_waiting_for_seq = seq_to_request;
-//          nak_status = NAK_STATUS_WAITING;
-//        }
-//        nak_retransmit_request(last_received_seq + 1);
-//        confirm_timeout = last_timestamp;
-
-//        if (nak_waiting_for_seq != 0 &&
-//            last_received_seq >= nak_waiting_for_seq) {
-//          nak_waiting_for_seq = 0;
-//          nak_status = NAK_STATUS_SUCCESS;
-//          nak_retry_count = NAK_MAX_RETRY_COUNT; // 重置重试计数
-//        }
-//      }
     }
-    // 处理初始化握手超时（第二次握手后等待第三次握手）
-//    else if (dev_state == DEV_STATE_HANDSHAKE) {
-//      uint32_t elapsed;
-//      if (last_timestamp >= confirm_timeout) {
-//        elapsed = last_timestamp - confirm_timeout;
-//      } else {
-//        // 时间戳回绕，计算回绕后的时间差
-//        elapsed = (UINT32_MAX - confirm_timeout) + last_timestamp + 1;
-//      }
-
-//      if (elapsed > 120000) {
-//        if (nak_retry_count <= 0) {
-//          printf("Handshake max retries reached! Reset to NOT_INITIALIZED\r\n");
-//          dev_state = DEV_STATE_NOT_INITIALIZED;
-//          handshaking = 0;
-//          nak_retry_count = NAK_MAX_RETRY_COUNT;
-//        } else {
-//          printf(
-//              "Handshake timeout! Retransmitting 2nd handshake (seq: %u)\r\n",
-//              handshake_seq);
-//          nak_retransmit_response(handshake_seq);
-//					NVIC_DisableIRQ(EXTI0_IRQn);
-//          confirm_timeout = last_timestamp;
-//					NVIC_EnableIRQ(EXTI0_IRQn);
-//        }
-//      }
-//    }
 
     if (dev_state == DEV_STATE_IDLE) {
       // 空闲状态下，每隔30s发送保活包
@@ -206,7 +150,7 @@ int main(void) {
         elapsed = (UINT32_MAX - keepalive_timestamp) + last_timestamp + 1;
       }
 
-      if (elapsed > 300000) {
+      if (elapsed > 30000) {
         printf("Sending Keep-alive signal\r\n");
         send_keepalive();
         keepalive_timestamp = last_timestamp;
@@ -217,7 +161,7 @@ int main(void) {
       // 读取ICM45686数据
       IMU_DataPkt_Fill(&imu_data);
       // 每1s发送一次数据包
-      if (last_timestamp - last_tx_time > 4000) {
+      if (last_timestamp - last_tx_time > (1000 + allocated_device_id * 5)) {
         // printf("IMU pkg To be sent: ");
         // uint8_t *ctrl_signal_ptr = (uint8_t *)&imu_data;
         // for (int i = 0; i < PAYLOAD_SIZE; i++) {

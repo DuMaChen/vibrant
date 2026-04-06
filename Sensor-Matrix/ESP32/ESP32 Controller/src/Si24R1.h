@@ -4,7 +4,7 @@
   Si24R1 2.4GHz Wireless Module
   ESP32-S3 Microcontroller
 	
-	Version 1.1.1, 260128 
+	Version 2.0.0, 260128 
 	
 	Si24R1.h
 
@@ -15,7 +15,6 @@
 #define SI24R1_H_
 
 #include <Arduino.h>
-#include <SPI.h>
 
 // Si24R1寄存器定义 (兼容nRF24L01+)
 #define CONFIG          0x00

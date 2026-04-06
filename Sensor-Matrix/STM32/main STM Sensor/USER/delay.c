@@ -56,8 +56,8 @@ void Initial_Timer3(void) {
   RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM3, ENABLE);
 
   TIM_DeInit(TIM3);
-  TIM_TimeBaseStructure.TIM_Period = 100 - 1;
-  TIM_TimeBaseStructure.TIM_Prescaler = 72 - 1; // 100/1000000=100us中断
+  TIM_TimeBaseStructure.TIM_Period = 1000 - 1; // 修改此处：1000/1000000 = 1ms
+  TIM_TimeBaseStructure.TIM_Prescaler = 72 - 1; 
   TIM_TimeBaseStructure.TIM_ClockDivision = TIM_CKD_DIV1;
   TIM_TimeBaseStructure.TIM_CounterMode = TIM_CounterMode_Up;
   TIM_TimeBaseInit(TIM3, &TIM_TimeBaseStructure);
