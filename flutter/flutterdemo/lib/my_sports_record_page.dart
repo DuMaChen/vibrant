@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart'; 
 import 'services/api_service.dart';
+import 'widgets/unity_motion_viewer.dart';
+import 'services/unity_data_service.dart';
+import 'dart:convert';
 
 // 我的运动页面 - 包含数据文件查看、上传同步和分享功能
 import 'services/upload_manager.dart';
 
 class MySportsRecordPage extends StatefulWidget {
-  const MySportsRecordPage({super.key});
+  /// 选择模式：true表示用于选择文件返回，false表示正常浏览模式
+  final bool selectMode;
+  
+  const MySportsRecordPage({super.key, this.selectMode = false});
 
   @override
   State<MySportsRecordPage> createState() => _MySportsRecordPageState();
@@ -27,6 +34,12 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> with SingleTick
   bool _isLoadingCloud = true;
   
   String? _errorMessage;
+  
+  // Unity相关
+  final GlobalKey<UnityMotionViewerState> _unityViewerKey = GlobalKey();
+  final UnityDataService _unityDataService = UnityDataService();
+  bool _unityReady = false;
+  bool _isSendingData = false;
 
   @override
   void initState() {
@@ -39,13 +52,13 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> with SingleTick
   @override
   void dispose() {
     _tabController.dispose();
+    _unityDataService.dispose();
     super.dispose();
   }
 
   // 加载本地录制的数据文件
   Future<void> _loadLocalFiles() async {
     try {
-      // 获取应用文档目录
       Directory appDocDir;
       try {
         appDocDir = await getApplicationDocumentsDirectory();
@@ -53,7 +66,6 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> with SingleTick
         appDocDir = await getApplicationSupportDirectory();
       }
 
-      // 数据文件目录
       Directory dataDir = Directory('${appDocDir.path}/multisensor_recordings');
 
       if (await dataDir.exists()) {
@@ -107,7 +119,6 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> with SingleTick
 
   // 上传文件到云端 (使用高并发分片上传)
   Future<void> _uploadFile(File file) async {
-    // 显示上传进度对话框
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -134,19 +145,19 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> with SingleTick
       file.path,
       fields: {'description': '从手机上传的运动数据'},
       onProgress: (progress) {
-        // 可以更新进度条状态，但这里用 CircularProgressIndicator 简化
+        // 可以更新进度条状态
       },
       onComplete: (result) {
-        Navigator.pop(context); // 关闭 loading
+        Navigator.pop(context);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('上传成功')),
           );
-          _loadCloudFiles(); // 刷新云端列表
+          _loadCloudFiles();
         }
       },
       onError: (error) {
-        Navigator.pop(context); // 关闭 loading
+        Navigator.pop(context);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('上传失败: $error')),
@@ -167,10 +178,9 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> with SingleTick
 
       final response = await ApiService.downloadFile('/user/records/$id/download');
       
-      Navigator.pop(context); // 关闭 loading
+      Navigator.pop(context);
 
       if (response.statusCode == 200) {
-        // 获取本地保存路径
         Directory appDocDir;
         try {
           appDocDir = await getApplicationDocumentsDirectory();
@@ -186,7 +196,7 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> with SingleTick
         final file = File('${dataDir.path}/$fileName');
         await file.writeAsBytes(response.bodyBytes);
 
-        _loadLocalFiles(); // 刷新本地列表
+        _loadLocalFiles();
         
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -198,7 +208,7 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> with SingleTick
       }
     } catch (e) {
       if (mounted && Navigator.canPop(context)) {
-        Navigator.pop(context); // 确保关闭 loading
+        Navigator.pop(context);
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -276,6 +286,265 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> with SingleTick
           ),
         ],
       ),
+    );
+  }
+
+  /// 发送本地文件数据到Unity展示
+  Future<void> _sendLocalFileToUnity(File file) async {
+    if (!_unityReady) {
+      _showMotionViewerDialog(filePath: file.path);
+      return;
+    }
+
+    setState(() {
+      _isSendingData = true;
+    });
+
+    try {
+      final content = await file.readAsString();
+      final extension = file.path.split('.').last.toLowerCase();
+      
+      List<Map<String, dynamic>> postureDataList;
+      
+      if (extension == 'json') {
+        postureDataList = await _parseJsonData(content);
+      } else if (extension == 'csv') {
+        postureDataList = await _parseCsvData(content);
+      } else {
+        throw Exception('不支持的文件格式');
+      }
+
+      if (postureDataList.isEmpty) {
+        throw Exception('文件中没有有效的运动数据');
+      }
+
+      final success = await _unityViewerKey.currentState?.sendTrajectoryData(postureDataList);
+      
+      if (success == true) {
+        _showSuccessSnackBar('数据已发送 (${postureDataList.length}条)');
+      } else {
+        throw Exception('发送失败');
+      }
+    } catch (e) {
+      _showErrorSnackBar('发送失败: $e');
+    } finally {
+      setState(() {
+        _isSendingData = false;
+      });
+    }
+  }
+
+  /// 发送云端文件数据到Unity展示
+  Future<void> _sendCloudFileToUnity(Map<String, dynamic> record) async {
+    if (!_unityReady) {
+      _showMotionViewerDialog(cloudRecord: record);
+      return;
+    }
+
+    setState(() {
+      _isSendingData = true;
+    });
+
+    try {
+      final id = record['id'].toString();
+      final response = await ApiService.downloadFile('/user/records/$id/download');
+      
+      if (response.statusCode == 200) {
+        final content = utf8.decode(response.bodyBytes);
+        final fileName = record['original_name'] ?? 'data.json';
+        final extension = fileName.split('.').last.toLowerCase();
+        
+        List<Map<String, dynamic>> postureDataList;
+        
+        if (extension == 'json') {
+          postureDataList = await _parseJsonData(content);
+        } else if (extension == 'csv') {
+          postureDataList = await _parseCsvData(content);
+        } else {
+          throw Exception('不支持的文件格式');
+        }
+
+        if (postureDataList.isEmpty) {
+          throw Exception('没有有效的运动数据');
+        }
+
+        final success = await _unityViewerKey.currentState?.sendTrajectoryData(postureDataList);
+        
+        if (success == true) {
+          _showSuccessSnackBar('数据已发送 (${postureDataList.length}条)');
+        } else {
+          throw Exception('发送失败');
+        }
+      } else {
+        throw Exception('下载失败');
+      }
+    } catch (e) {
+      _showErrorSnackBar('发送失败: $e');
+    } finally {
+      setState(() {
+        _isSendingData = false;
+      });
+    }
+  }
+
+  /// 显示运动展示对话框
+  void _showMotionViewerDialog({String? filePath, Map<String, dynamic>? cloudRecord}) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        child: Container(
+          width: double.maxFinite,
+          height: 400,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  const Text(
+                    '3D运动展示',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: UnityMotionViewer(
+                  key: _unityViewerKey,
+                  height: double.infinity,
+                  width: double.infinity,
+                  borderRadius: BorderRadius.circular(12),
+                  onUnityReady: () async {
+                    if (filePath != null) {
+                      await _sendLocalFileToUnity(File(filePath));
+                    } else if (cloudRecord != null) {
+                      await _sendCloudFileToUnity(cloudRecord);
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 解析JSON数据
+  Future<List<Map<String, dynamic>>> _parseJsonData(String content) async {
+    try {
+      final data = json.decode(content);
+      
+      if (data is List) {
+        return data.map((item) => _normalizeData(item as Map<String, dynamic>)).toList();
+      } else if (data is Map<String, dynamic>) {
+        final list = data['data'] ?? data['records'] ?? data['samples'] ?? [data];
+        return (list as List).map((item) => _normalizeData(item as Map<String, dynamic>)).toList();
+      }
+      
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /// 解析CSV数据
+  Future<List<Map<String, dynamic>>> _parseCsvData(String content) async {
+    try {
+      final lines = content.split('\n');
+      if (lines.isEmpty) return [];
+
+      final headers = lines[0].split(',').map((h) => h.trim()).toList();
+      final List<Map<String, dynamic>> result = [];
+      
+      for (int i = 1; i < lines.length; i++) {
+        final line = lines[i].trim();
+        if (line.isEmpty) continue;
+        
+        final values = line.split(',');
+        if (values.length < headers.length) continue;
+        
+        final Map<String, dynamic> row = {};
+        for (int j = 0; j < headers.length; j++) {
+          final value = values[j].trim();
+          final numValue = num.tryParse(value);
+          row[headers[j]] = numValue ?? value;
+        }
+        
+        result.add(_normalizeData(row));
+      }
+      
+      return result;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /// 标准化数据格式
+  Map<String, dynamic> _normalizeData(Map<String, dynamic> data) {
+    if (data.containsKey('t') && data.containsKey('j')) {
+      return data;
+    }
+    
+    final timestamp = data['timestamp'] ?? data['t'] ?? data['time'] ?? DateTime.now().millisecondsSinceEpoch;
+    
+    double? pitch = _tryParseDouble(data['pitch'] ?? data['anglePitch']);
+    double? roll = _tryParseDouble(data['roll'] ?? data['angleRoll']);
+    double? yaw = _tryParseDouble(data['yaw'] ?? data['angleYaw']);
+    
+    double? ax = _tryParseDouble(data['accelX'] ?? data['accelX_mg'] ?? data['ax']);
+    double? ay = _tryParseDouble(data['accelY'] ?? data['accelY_mg'] ?? data['ay']);
+    double? az = _tryParseDouble(data['accelZ'] ?? data['accelZ_mg'] ?? data['az']);
+    
+    List<double> quaternion = [0, 0, 0, 1];
+    if (pitch != null && roll != null && yaw != null) {
+      quaternion = _eulerToQuaternion(pitch * 3.14159 / 180.0, roll * 3.14159 / 180.0, yaw * 3.14159 / 180.0);
+    }
+    
+    return {
+      't': timestamp is int ? timestamp : (timestamp as num).toInt(),
+      'j': [ax ?? 0.0, ay ?? 0.0, az ?? 0.0, quaternion[0], quaternion[1], quaternion[2], quaternion[3], 1.0],
+    };
+  }
+
+  List<double> _eulerToQuaternion(double pitch, double roll, double yaw) {
+    double cy = math.cos(yaw / 2);
+    double sy = math.sin(yaw / 2);
+    double cp = math.cos(pitch / 2);
+    double sp = math.sin(pitch / 2);
+    double cr = math.cos(roll / 2);
+    double sr = math.sin(roll / 2);
+
+    return [
+      sr * cp * cy - cr * sp * sy,
+      cr * sp * cy + sr * cp * sy,
+      cr * cp * sy - sr * sp * cy,
+      cr * cp * cy + sr * sp * sy,
+    ];
+  }
+
+  double? _tryParseDouble(dynamic value) {
+    if (value == null) return null;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
+  }
+
+  void _showSuccessSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.green),
+    );
+  }
+
+  void _showErrorSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
     );
   }
 
@@ -357,37 +626,92 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> with SingleTick
         File file = _localFiles[index];
         String fileName = file.path.split('/').last;
 
+        // 选择模式：点击返回文件路径
+        if (widget.selectMode) {
+          return Card(
+            elevation: 2,
+            margin: const EdgeInsets.symmetric(vertical: 5),
+            child: ListTile(
+              leading: Icon(
+                _getFileFormatIcon(fileName),
+                color: Colors.blue[700],
+                size: 30,
+              ),
+              title: Text(fileName, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                '大小: ${_formatFileSize(file.lengthSync())}\n时间: ${_formatDate(file.lastModifiedSync())}',
+                style: const TextStyle(fontSize: 12),
+              ),
+              trailing: ElevatedButton.icon(
+                onPressed: () {
+                  // 返回选中的文件路径
+                  Navigator.pop(context, {'filePath': file.path, 'fileName': fileName});
+                },
+                icon: const Icon(Icons.check, size: 18),
+                label: const Text('选择'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xfffbc2eb),
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ),
+          );
+        }
+
+        // 浏览模式：显示完整操作按钮
         return Card(
           elevation: 2,
           margin: const EdgeInsets.symmetric(vertical: 5),
-          child: ListTile(
-            leading: Icon(
-              _getFileFormatIcon(fileName),
-              color: Colors.blue[700],
-              size: 30,
-            ),
-            title: Text(fileName, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-              '大小: ${_formatFileSize(file.lengthSync())}\n时间: ${_formatDate(file.lastModifiedSync())}',
-              style: const TextStyle(fontSize: 12),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
               children: [
-                IconButton(
-                  icon: const Icon(Icons.cloud_upload, color: Colors.blue),
-                  onPressed: () => _uploadFile(file),
-                  tooltip: '上传到云端',
+                ListTile(
+                  leading: Icon(
+                    _getFileFormatIcon(fileName),
+                    color: Colors.blue[700],
+                    size: 30,
+                  ),
+                  title: Text(fileName, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(
+                    '大小: ${_formatFileSize(file.lengthSync())}\n时间: ${_formatDate(file.lastModifiedSync())}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.share, color: Colors.green),
-                  onPressed: () => _shareFile(file),
-                  tooltip: '分享',
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete, color: Colors.red),
-                  onPressed: () => _deleteLocalFile(file),
-                  tooltip: '删除',
+                // 操作按钮行
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      // 运动展示按钮
+                      TextButton.icon(
+                        onPressed: _isSendingData 
+                            ? null 
+                            : () => _sendLocalFileToUnity(file),
+                        icon: const Icon(Icons.view_in_ar, size: 18),
+                        label: const Text('运动展示'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.purple[700],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.cloud_upload, color: Colors.blue),
+                        onPressed: () => _uploadFile(file),
+                        tooltip: '上传到云端',
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.share, color: Colors.green),
+                        onPressed: () => _shareFile(file),
+                        tooltip: '分享',
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.red),
+                        onPressed: () => _deleteLocalFile(file),
+                        tooltip: '删除',
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -427,32 +751,54 @@ class _MySportsRecordPageState extends State<MySportsRecordPage> with SingleTick
           return Card(
             elevation: 2,
             margin: const EdgeInsets.symmetric(vertical: 5),
-            child: ListTile(
-              leading: Icon(
-                _getFileFormatIcon(file['original_name'] ?? ''),
-                color: Colors.purple[700],
-                size: 30,
-              ),
-              title: Text(
-                file['original_name'] ?? '未知文件',
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                '大小: ${_formatFileSize(file['file_size'] ?? 0)}\n上传时间: ${_formatDate(DateTime.parse(file['created_at']))}',
-                style: const TextStyle(fontSize: 12),
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.download, color: Colors.blue),
-                    onPressed: () => _downloadCloudFile(file['id'].toString(), file['original_name'] ?? 'downloaded_file'),
-                    tooltip: '下载到本地',
+                  ListTile(
+                    leading: Icon(
+                      _getFileFormatIcon(file['original_name'] ?? ''),
+                      color: Colors.purple[700],
+                      size: 30,
+                    ),
+                    title: Text(
+                      file['original_name'] ?? '未知文件',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      '大小: ${_formatFileSize(file['file_size'] ?? 0)}\n上传时间: ${_formatDate(DateTime.parse(file['created_at']))}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    onPressed: () => _deleteCloudFile(file['id'].toString()),
-                    tooltip: '从云端删除',
+                  // 操作按钮行
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        // 运动展示按钮
+                        TextButton.icon(
+                          onPressed: _isSendingData 
+                              ? null 
+                              : () => _sendCloudFileToUnity(file),
+                          icon: const Icon(Icons.view_in_ar, size: 18),
+                          label: const Text('运动展示'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.purple[700],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.download, color: Colors.blue),
+                          onPressed: () => _downloadCloudFile(file['id'].toString(), file['original_name'] ?? 'downloaded_file'),
+                          tooltip: '下载到本地',
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline, color: Colors.red),
+                          onPressed: () => _deleteCloudFile(file['id'].toString()),
+                          tooltip: '从云端删除',
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
