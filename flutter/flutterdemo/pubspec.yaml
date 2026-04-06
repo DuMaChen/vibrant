@@ -38,7 +38,7 @@ dependencies:
   image_picker: ^1.0.4
   flutter_blue_plus: ^1.32.12  # 添加蓝牙连接库依赖
   permission_handler: ^11.3.1  # 添加权限处理库依赖
-  path_provider: ^2.1.1  # 添加文件路径获取库依赖
+  path_provider: ^2.1.5  # 添加文件路径获取库依赖
   intl: ^0.18.1
   file_picker: ^8.1.6 # 添加文件选择器库依赖, 更新到兼容版本
   shared_preferences: ^2.2.2 # 添加本地存储库依赖
