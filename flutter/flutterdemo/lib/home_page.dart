@@ -3,6 +3,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'widgets/ai_chat_fab.dart';
 import 'models/sport_model.dart';
 import 'services/sports_data_service.dart';
+import 'services/api_service.dart';
 import 'pages/sport_detail_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -13,8 +14,32 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // 运动数据
-  final List<SportData> sportsList = [
+  // 运动数据 - 从后端API获取
+  List<PieChartDataItem> _pieChartData = [];
+  Map<String, dynamic>? _weeklyStats;
+  bool _isLoadingAnalysis = true;
+  String? _analysisError;
+
+  // 推荐运动数据 - 从外部数据源加载
+  List<SportModel> recommendedSports = [];
+  bool isLoading = true;
+  String? errorMessage;
+
+  // 运动类型颜色映射
+  final Map<String, Color> _activityColors = {
+    'walking': Colors.blue,
+    'running': Colors.green,
+    'cycling': Colors.orange,
+    'swimming': Colors.cyan,
+    'yoga': Colors.purple,
+    'upstairs': Colors.red,
+    'downstairs': Colors.teal,
+    'stepping': Colors.pink,
+    'sitting': Colors.grey,
+  };
+
+  // 默认静态数据（用于兜底）
+  final List<SportData> defaultSportsList = [
     SportData('跑步', 35, Colors.blue),
     SportData('游泳', 25, Colors.green),
     SportData('骑行', 20, Colors.orange),
@@ -22,15 +47,11 @@ class _HomePageState extends State<HomePage> {
     SportData('徒步', 5, Colors.grey),
   ];
 
-  // 推荐运动数据 - 从外部数据源加载
-  List<SportModel> recommendedSports = [];
-  bool isLoading = true;
-  String? errorMessage;
-
   @override
   void initState() {
     super.initState();
     _loadSportsData();
+    _loadAnalysisData();
   }
 
   // 加载运动数据
@@ -55,6 +76,46 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  // 加载运动分析数据
+  Future<void> _loadAnalysisData() async {
+    try {
+      setState(() {
+        _isLoadingAnalysis = true;
+        _analysisError = null;
+      });
+
+      final data = await ApiService.getHomeAnalysis();
+
+      // 解析饼图数据
+      final pieData = data['pie_chart_data'] as List? ?? [];
+      final List<PieChartDataItem> pieItems = pieData.map((item) {
+        return PieChartDataItem(
+          type: item['type'] as String,
+          typeName: item['type_name'] as String? ?? item['type'],
+          percentage: (item['percentage'] as num?)?.toDouble() ?? 0,
+          duration: item['duration'] as int? ?? 0,
+        );
+      }).toList();
+
+      setState(() {
+        _pieChartData = pieItems;
+        _weeklyStats = data['weekly_stats'] as Map<String, dynamic>?;
+        _isLoadingAnalysis = false;
+      });
+    } catch (e) {
+      setState(() {
+        _analysisError = e.toString();
+        _isLoadingAnalysis = false;
+        // 使用默认静态数据作为兜底
+        _pieChartData = defaultSportsList.map((s) => PieChartDataItem(
+          type: s.name,
+          typeName: s.name,
+          percentage: s.percentage.toDouble(),
+          duration: 0,
+        )).toList();
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -82,57 +143,33 @@ class _HomePageState extends State<HomePage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          '运动比例',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              '运动比例',
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                            ),
+                            if (_isLoadingAnalysis)
+                              const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                          ],
                         ),
                         const SizedBox(height: 8),
-                        SizedBox(
-                          height: 200,
-                          child: Row(
-                            children: [
-                              // 饼状图
-                              Expanded(
-                                flex: 3,
-                                child: PieChart(
-                                  PieChartData(
-                                    sectionsSpace: 2,
-                                    centerSpaceRadius: 40,
-                                    sections: getSections(),
-                                  ),
-                                ),
-                              ),
-                              // 图例
-                              Expanded(
-                                flex: 2,
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: sportsList
-                                      .map((data) => Padding(
-                                            padding: const EdgeInsets.symmetric(vertical: 4.0),
-                                            child: Row(
-                                              children: [
-                                                Container(
-                                                  width: 10,
-                                                  height: 16,
-                                                  color: data.color,
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Text('${data.name}: ${data.percentage}%'),
-                                              ],
-                                            ),
-                                          ))
-                                      .toList(),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        _buildPieChartContent(),
                       ],
                     ),
                   ),
                 ),
+                
+                // 本周统计卡片
+                if (_weeklyStats != null) ...[
+                  const SizedBox(height: 16),
+                  _buildWeeklyStatsCard(),
+                ],
                 
                 const SizedBox(height: 24),
                 
@@ -234,7 +271,6 @@ class _HomePageState extends State<HomePage> {
                           trailing: IconButton(
                             icon: const Icon(Icons.arrow_forward_ios, size: 16),
                             onPressed: () {
-                              // 导航到详情页面
                               _navigateToSportDetail(sport);
                             },
                           ),
@@ -242,13 +278,11 @@ class _HomePageState extends State<HomePage> {
                       );
                     },
                   ),
-                // 添加底部间距，避免被悬浮按钮遮挡
                 const SizedBox(height: 80),
               ],
             ),
           ),
         ),
-        // AI对话悬浮按钮
         Positioned(
           right: 16,
           bottom: 16,
@@ -258,7 +292,171 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // 导航到运动详情页面
+  Widget _buildPieChartContent() {
+    if (_isLoadingAnalysis) {
+      return const SizedBox(
+        height: 200,
+        child: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    if (_pieChartData.isEmpty) {
+      return SizedBox(
+        height: 200,
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.fitness_center, size: 48, color: Colors.grey[400]),
+              const SizedBox(height: 8),
+              Text(
+                '暂无运动数据',
+                style: TextStyle(color: Colors.grey[600]),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '连接设备开始运动吧',
+                style: TextStyle(color: Colors.grey[500], fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 200,
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: PieChart(
+              PieChartData(
+                sectionsSpace: 2,
+                centerSpaceRadius: 40,
+                sections: getSections(),
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: _pieChartData.map((data) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4.0),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 16,
+                        color: _activityColors[data.type] ?? Colors.grey,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${data.typeName}: ${data.percentage.toStringAsFixed(1)}%',
+                          style: const TextStyle(fontSize: 12),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWeeklyStatsCard() {
+    final stats = _weeklyStats!;
+    final totalDuration = stats['total_duration'] as int? ?? 0;
+    final totalCalories = stats['total_calories'] as int? ?? 0;
+    final activeDays = stats['active_days'] as int? ?? 0;
+
+    return Card(
+      elevation: 3,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '本周运动统计',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildStatColumn(
+                  Icons.timer,
+                  _formatDuration(totalDuration),
+                  '总时长',
+                  Colors.blue,
+                ),
+                _buildStatColumn(
+                  Icons.local_fire_department,
+                  '$totalCalories',
+                  '卡路里',
+                  Colors.orange,
+                ),
+                _buildStatColumn(
+                  Icons.calendar_today,
+                  '$activeDays',
+                  '运动天数',
+                  Colors.green,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatColumn(IconData icon, String value, String label, Color color) {
+    return Column(
+      children: [
+        Icon(icon, color: color, size: 24),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.grey[600],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _formatDuration(int seconds) {
+    if (seconds < 60) {
+      return '${seconds}秒';
+    } else if (seconds < 3600) {
+      final minutes = seconds ~/ 60;
+      return '${minutes}分';
+    } else {
+      final hours = seconds ~/ 3600;
+      return '${hours}时';
+    }
+  }
+
   void _navigateToSportDetail(SportModel sport) {
     Navigator.push(
       context,
@@ -268,25 +466,37 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // 生成饼图数据
   List<PieChartSectionData> getSections() {
-    return sportsList.map((data) {
+    return _pieChartData.map((data) {
       return PieChartSectionData(
-        color: data.color,
-        value: data.percentage.toDouble(),
-        title: '${data.percentage}%',
+        color: _activityColors[data.type] ?? Colors.grey,
+        value: data.percentage,
+        title: '${data.percentage.toStringAsFixed(0)}%',
         radius: 60,
-        titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 10),
       );
     }).toList();
   }
 }
 
-// 运动数据模型（用于饼图）
 class SportData {
   final String name;
   final int percentage;
   final Color color;
 
   SportData(this.name, this.percentage, this.color);
+}
+
+class PieChartDataItem {
+  final String type;
+  final String typeName;
+  final double percentage;
+  final int duration;
+
+  PieChartDataItem({
+    required this.type,
+    required this.typeName,
+    required this.percentage,
+    required this.duration,
+  });
 }

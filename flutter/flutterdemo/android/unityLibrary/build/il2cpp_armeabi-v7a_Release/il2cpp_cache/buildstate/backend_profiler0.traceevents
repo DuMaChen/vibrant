@@ -1,0 +1,1105 @@
+{ "cat":"", "pid":12345, "tid":0, "ts":0, "ph":"M", "name":"process_name", "args": { "name":"bee_backend" } }
+,{ "pid":12345, "tid":0, "ts":1775473411119903, "dur":4225, "ph":"X", "name": "DriverInitData",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":0, "ts":1775473411124140, "dur":4780, "ph":"X", "name": "RemoveStaleOutputs",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":0, "ts":1775473411128987, "dur":746, "ph":"X", "name": "BuildQueueInit",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":0, "ts":1775473411129752, "dur":713, "ph":"X", "name": "EnqueueRequestedNodes",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":0, "ts":1775473411130469, "dur":196547, "ph":"X", "name": "WaitForBuildFinished", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":0, "ts":1775473411327017, "dur":169, "ph":"X", "name": "JoinBuildThread",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":0, "ts":1775473411327266, "dur":122, "ph":"X", "name": "ThreadStateDestroy",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":0, "ts":1775473411327395, "dur":158, "ph":"X", "name": "ThreadStateDestroy",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":0, "ts":1775473411327803, "dur":7329, "ph":"X", "name": "Tundra",  "args": { "detail":"Write AllBuiltNodes" }}
+,{ "pid":12345, "tid":1, "ts":1775473411129678, "dur":799, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411130481, "dur":746, "ph":"X", "name": "File",  "args": { "detail":"D:\\changyong\\AndroidStudio\\sdk\\ndk\\27.0.12077973\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\llvm-objcopy" }}
+,{ "pid":12345, "tid":1, "ts":1775473411130481, "dur":2170, "ph":"X", "name": "EarlyStatNonGeneratedFile",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411132652, "dur":41388, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411174044, "dur":2584, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411176632, "dur":3221, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411179871, "dur":18570, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\rdckrh1bw6gm2.lump.cpp" }}
+,{ "pid":12345, "tid":1, "ts":1775473411198446, "dur":202, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411179856, "dur":18792, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/1dwm52u5u3tp.o" }}
+,{ "pid":12345, "tid":1, "ts":1775473411198649, "dur":106, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411199140, "dur":6796, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__7.cpp" }}
+,{ "pid":12345, "tid":1, "ts":1775473411205948, "dur":222, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411198781, "dur":7389, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/8f5dl6j6ulbo.o" }}
+,{ "pid":12345, "tid":1, "ts":1775473411206171, "dur":152, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411206717, "dur":7049, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppCodeRegistration.cpp" }}
+,{ "pid":12345, "tid":1, "ts":1775473411213771, "dur":182, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411206603, "dur":7350, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/6i4oxhf3p4yo.o" }}
+,{ "pid":12345, "tid":1, "ts":1775473411213953, "dur":102, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411214454, "dur":3513, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\UnityEngine.PropertiesModule.cpp" }}
+,{ "pid":12345, "tid":1, "ts":1775473411217971, "dur":261, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411214279, "dur":3953, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/ugxe4yga5gpe.o" }}
+,{ "pid":12345, "tid":1, "ts":1775473411218232, "dur":941, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411219534, "dur":190, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\common\\context.c" }}
+,{ "pid":12345, "tid":1, "ts":1775473411219174, "dur":560, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/j8qu15cxt9tq.o" }}
+,{ "pid":12345, "tid":1, "ts":1775473411219734, "dur":718, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411220453, "dur":1693, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/5abwmmeog3eq.o" }}
+,{ "pid":12345, "tid":1, "ts":1775473411222146, "dur":98, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411224010, "dur":5870, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\UnityEngine.CoreModule.cpp" }}
+,{ "pid":12345, "tid":1, "ts":1775473411229885, "dur":188, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411222245, "dur":7828, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/iy8waxqlq59l.o" }}
+,{ "pid":12345, "tid":1, "ts":1775473411230073, "dur":131, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411231079, "dur":1956, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\external\\zlib\\infback.c" }}
+,{ "pid":12345, "tid":1, "ts":1775473411230352, "dur":2700, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 4qqi/neeg1a2wtvmz.o" }}
+,{ "pid":12345, "tid":1, "ts":1775473411233053, "dur":97, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":1, "ts":1775473411233151, "dur":93877, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411129806, "dur":716, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411130522, "dur":43437, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411173971, "dur":2192, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411176167, "dur":3249, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411179428, "dur":14018, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\66lpvde0m76r0.lump.cpp" }}
+,{ "pid":12345, "tid":2, "ts":1775473411193452, "dur":216, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411179418, "dur":14251, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/o8by0wp6s3ar.o" }}
+,{ "pid":12345, "tid":2, "ts":1775473411193669, "dur":111, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411193934, "dur":4681, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\cr1yyzote7o40.lump.cpp" }}
+,{ "pid":12345, "tid":2, "ts":1775473411198621, "dur":152, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411193931, "dur":4842, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/p4bg1xf0yv7e.o" }}
+,{ "pid":12345, "tid":2, "ts":1775473411198774, "dur":110, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411199260, "dur":9422, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__5.cpp" }}
+,{ "pid":12345, "tid":2, "ts":1775473411208694, "dur":202, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411199079, "dur":9817, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/msh9khpaovip.o" }}
+,{ "pid":12345, "tid":2, "ts":1775473411208897, "dur":104, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411209727, "dur":7740, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__18.cpp" }}
+,{ "pid":12345, "tid":2, "ts":1775473411217480, "dur":192, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411209230, "dur":8442, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/v3p3sf6dssb4.o" }}
+,{ "pid":12345, "tid":2, "ts":1775473411217673, "dur":731, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411218937, "dur":484, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\dec\\huffman.c" }}
+,{ "pid":12345, "tid":2, "ts":1775473411218405, "dur":1032, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/6ndau2as49jw.o" }}
+,{ "pid":12345, "tid":2, "ts":1775473411219438, "dur":74, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411219652, "dur":189, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\vm-utils\\icalls\\mscorlib\\System.Threading\\Interlocked.cpp" }}
+,{ "pid":12345, "tid":2, "ts":1775473411219846, "dur":77, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411219534, "dur":389, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/kay0nkqs6kzr.o" }}
+,{ "pid":12345, "tid":2, "ts":1775473411219923, "dur":747, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411220672, "dur":1965, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/05x328m4l4kk.o" }}
+,{ "pid":12345, "tid":2, "ts":1775473411222638, "dur":126, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411224356, "dur":7507, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\UnityEngine.AnimationModule.cpp" }}
+,{ "pid":12345, "tid":2, "ts":1775473411231869, "dur":185, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411222766, "dur":9289, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/b10pek4coek6.o" }}
+,{ "pid":12345, "tid":2, "ts":1775473411232055, "dur":97, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":2, "ts":1775473411232192, "dur":94841, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411129765, "dur":749, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411130515, "dur":43452, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411173981, "dur":2282, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411176265, "dur":3291, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411179723, "dur":15246, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\mtz72pizj06y0.lump.cpp" }}
+,{ "pid":12345, "tid":3, "ts":1775473411194976, "dur":208, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411179558, "dur":15626, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/9pq4h3djxisg.o" }}
+,{ "pid":12345, "tid":3, "ts":1775473411195185, "dur":129, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411195900, "dur":4762, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.Core.cpp" }}
+,{ "pid":12345, "tid":3, "ts":1775473411200668, "dur":235, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411195628, "dur":5276, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/cmghpnmckndh.o" }}
+,{ "pid":12345, "tid":3, "ts":1775473411200905, "dur":89, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411201094, "dur":7366, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__18.cpp" }}
+,{ "pid":12345, "tid":3, "ts":1775473411208475, "dur":230, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411200996, "dur":7710, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/cyvb72zh3njc.o" }}
+,{ "pid":12345, "tid":3, "ts":1775473411208706, "dur":170, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411209408, "dur":7759, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__4.cpp" }}
+,{ "pid":12345, "tid":3, "ts":1775473411217172, "dur":185, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411208917, "dur":8440, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/yr5k9zlmhgf6.o" }}
+,{ "pid":12345, "tid":3, "ts":1775473411217358, "dur":122, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411219640, "dur":6387, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\cluster.c" }}
+,{ "pid":12345, "tid":3, "ts":1775473411217482, "dur":8597, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/jy5mxwnmfiwh.o" }}
+,{ "pid":12345, "tid":3, "ts":1775473411226080, "dur":127, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411226318, "dur":5870, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.Xml__5.cpp" }}
+,{ "pid":12345, "tid":3, "ts":1775473411232194, "dur":222, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411226211, "dur":6205, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/f5fw5wqi8rmw.o" }}
+,{ "pid":12345, "tid":3, "ts":1775473411232417, "dur":89, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":3, "ts":1775473411232518, "dur":94553, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411130351, "dur":315, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411130666, "dur":43330, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411173998, "dur":2407, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411176408, "dur":3258, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411179679, "dur":20223, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\rdckrh1bw6gm0.lump.cpp" }}
+,{ "pid":12345, "tid":4, "ts":1775473411199908, "dur":226, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411179668, "dur":20466, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/fjutxgww1tr4.o" }}
+,{ "pid":12345, "tid":4, "ts":1775473411200135, "dur":104, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411200440, "dur":7197, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__20.cpp" }}
+,{ "pid":12345, "tid":4, "ts":1775473411207650, "dur":252, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411200244, "dur":7659, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/j6p4j4cgfah8.o" }}
+,{ "pid":12345, "tid":4, "ts":1775473411207903, "dur":118, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411208564, "dur":7676, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__9.cpp" }}
+,{ "pid":12345, "tid":4, "ts":1775473411216247, "dur":240, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411208024, "dur":8463, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/bq3pkhnax66q.o" }}
+,{ "pid":12345, "tid":4, "ts":1775473411216488, "dur":119, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411218742, "dur":10465, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\compress_fragment_two_pass.c" }}
+,{ "pid":12345, "tid":4, "ts":1775473411229255, "dur":52, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411216692, "dur":12616, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/zcykcazcuhg8.o" }}
+,{ "pid":12345, "tid":4, "ts":1775473411229308, "dur":86, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411229550, "dur":3329, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.Numerics.cpp" }}
+,{ "pid":12345, "tid":4, "ts":1775473411232884, "dur":176, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411229396, "dur":3664, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/bsyth9g6ynt1.o" }}
+,{ "pid":12345, "tid":4, "ts":1775473411233061, "dur":115, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":4, "ts":1775473411233183, "dur":93885, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411129753, "dur":749, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411130503, "dur":43432, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411173968, "dur":1735, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411175707, "dur":3426, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411179144, "dur":21598, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\7xd1gsqc5u8u0.lump.cpp" }}
+,{ "pid":12345, "tid":5, "ts":1775473411200750, "dur":215, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411179135, "dur":21831, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/26xidulgdnkr.o" }}
+,{ "pid":12345, "tid":5, "ts":1775473411200966, "dur":123, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411201424, "dur":4125, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__17.cpp" }}
+,{ "pid":12345, "tid":5, "ts":1775473411205563, "dur":215, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411201295, "dur":4483, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/bqbvmnjjzl2w.o" }}
+,{ "pid":12345, "tid":5, "ts":1775473411205779, "dur":90, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411206326, "dur":6314, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppUnresolvedIndirectCallStubs.cpp" }}
+,{ "pid":12345, "tid":5, "ts":1775473411212646, "dur":216, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411205981, "dur":6881, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/iahjv5wi07ae.o" }}
+,{ "pid":12345, "tid":5, "ts":1775473411212862, "dur":87, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411213962, "dur":1170, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\utf8_util.c" }}
+,{ "pid":12345, "tid":5, "ts":1775473411213698, "dur":1446, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/hwz4kav9laqn.o" }}
+,{ "pid":12345, "tid":5, "ts":1775473411215144, "dur":98, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411215947, "dur":1416, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\memory.c" }}
+,{ "pid":12345, "tid":5, "ts":1775473411215439, "dur":1935, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/u8jlwanpwsc5.o" }}
+,{ "pid":12345, "tid":5, "ts":1775473411217375, "dur":113, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411219605, "dur":6662, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\brotli_bit_stream.c" }}
+,{ "pid":12345, "tid":5, "ts":1775473411226274, "dur":58, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411217665, "dur":8667, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/kjyhzxendjv9.o" }}
+,{ "pid":12345, "tid":5, "ts":1775473411226332, "dur":103, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411226623, "dur":5288, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.Xml__4.cpp" }}
+,{ "pid":12345, "tid":5, "ts":1775473411231917, "dur":242, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411226515, "dur":5645, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/upc8pncl53ad.o" }}
+,{ "pid":12345, "tid":5, "ts":1775473411232160, "dur":100, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":5, "ts":1775473411232267, "dur":94777, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411130567, "dur":43419, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411174003, "dur":3593, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411177764, "dur":11288, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\cr1yyzote7o42.lump.cpp" }}
+,{ "pid":12345, "tid":6, "ts":1775473411189056, "dur":159, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411177597, "dur":11618, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/bzd98je9r59z.o" }}
+,{ "pid":12345, "tid":6, "ts":1775473411189216, "dur":112, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411189331, "dur":844, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\5am8ewpnkkau0.lump.cpp" }}
+,{ "pid":12345, "tid":6, "ts":1775473411189329, "dur":879, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/0rj4jefezg9q.o" }}
+,{ "pid":12345, "tid":6, "ts":1775473411190208, "dur":86, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411190298, "dur":3384, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\0nvjeawry1yy2.lump.cpp" }}
+,{ "pid":12345, "tid":6, "ts":1775473411193686, "dur":147, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411190295, "dur":3538, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/wdsu438bupki.o" }}
+,{ "pid":12345, "tid":6, "ts":1775473411193834, "dur":94, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411194006, "dur":2998, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\xb5ubci62p860.lump.cpp" }}
+,{ "pid":12345, "tid":6, "ts":1775473411197010, "dur":77, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411194004, "dur":3083, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/pcmrz59kljv6.o" }}
+,{ "pid":12345, "tid":6, "ts":1775473411197088, "dur":114, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411197489, "dur":5537, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Newtonsoft.Json__1.cpp" }}
+,{ "pid":12345, "tid":6, "ts":1775473411203031, "dur":191, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411197351, "dur":5871, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/wg364c3l043b.o" }}
+,{ "pid":12345, "tid":6, "ts":1775473411203223, "dur":117, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411203656, "dur":4129, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__13.cpp" }}
+,{ "pid":12345, "tid":6, "ts":1775473411207797, "dur":259, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411203424, "dur":4632, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/j7gerfwsmjmv.o" }}
+,{ "pid":12345, "tid":6, "ts":1775473411208057, "dur":97, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411208613, "dur":6908, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__8.cpp" }}
+,{ "pid":12345, "tid":6, "ts":1775473411215534, "dur":206, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411208157, "dur":7584, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/qa01478cuiv7.o" }}
+,{ "pid":12345, "tid":6, "ts":1775473411215741, "dur":218, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411217704, "dur":11632, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\encoder_dict.c" }}
+,{ "pid":12345, "tid":6, "ts":1775473411216112, "dur":13277, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/qje46po1mlrm.o" }}
+,{ "pid":12345, "tid":6, "ts":1775473411229389, "dur":102, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411229613, "dur":138, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\external\\zlib\\zutil.c" }}
+,{ "pid":12345, "tid":6, "ts":1775473411229496, "dur":265, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 4qqi/zw96j89zd2mv.o" }}
+,{ "pid":12345, "tid":6, "ts":1775473411229761, "dur":83, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411229847, "dur":196, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 4qqi/99fkc6yqtv0r.o" }}
+,{ "pid":12345, "tid":6, "ts":1775473411230043, "dur":112, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411230672, "dur":2484, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\external\\zlib\\inflate.c" }}
+,{ "pid":12345, "tid":6, "ts":1775473411230163, "dur":3007, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 4qqi/269tezjoy68r.o" }}
+,{ "pid":12345, "tid":6, "ts":1775473411233171, "dur":85, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":6, "ts":1775473411233259, "dur":93771, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411129832, "dur":697, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411130529, "dur":43411, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411173998, "dur":3343, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411177344, "dur":3575, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411180932, "dur":10565, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\dyq6l77ckfen0.lump.cpp" }}
+,{ "pid":12345, "tid":7, "ts":1775473411191505, "dur":170, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411180922, "dur":10753, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/erhychpvbb4w.o" }}
+,{ "pid":12345, "tid":7, "ts":1775473411191675, "dur":92, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411191791, "dur":6167, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\sc4qhnosa2gf0.lump.cpp" }}
+,{ "pid":12345, "tid":7, "ts":1775473411197962, "dur":159, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411191787, "dur":6334, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/0m0ui4fo19ai.o" }}
+,{ "pid":12345, "tid":7, "ts":1775473411198122, "dur":72, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411198570, "dur":7332, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__8.cpp" }}
+,{ "pid":12345, "tid":7, "ts":1775473411205909, "dur":267, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411198454, "dur":7722, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/9npu5l04yns3.o" }}
+,{ "pid":12345, "tid":7, "ts":1775473411206177, "dur":148, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411206622, "dur":8842, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppInteropDataTable.cpp" }}
+,{ "pid":12345, "tid":7, "ts":1775473411215471, "dur":247, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411206388, "dur":9330, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/f1lzv3x7evww.o" }}
+,{ "pid":12345, "tid":7, "ts":1775473411215719, "dur":241, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411217042, "dur":6813, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\histogram.c" }}
+,{ "pid":12345, "tid":7, "ts":1775473411216019, "dur":7874, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/htuquld6s58y.o" }}
+,{ "pid":12345, "tid":7, "ts":1775473411223893, "dur":78, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411224068, "dur":280, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\mscorlib\\System.Runtime.Remoting\\RemotingServices.cpp" }}
+,{ "pid":12345, "tid":7, "ts":1775473411223995, "dur":389, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/sozfqq9hj8ak.o" }}
+,{ "pid":12345, "tid":7, "ts":1775473411224384, "dur":324, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411224912, "dur":6187, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System__10.cpp" }}
+,{ "pid":12345, "tid":7, "ts":1775473411231108, "dur":257, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411224815, "dur":6550, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/eyd1spzojx1p.o" }}
+,{ "pid":12345, "tid":7, "ts":1775473411231366, "dur":366, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411231733, "dur":2021, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411233756, "dur":233, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":7, "ts":1775473411235085, "dur":91677, "ph":"X", "name": "CopyFiles",  "args": { "detail":"D:/changyong/AndroidStudio/AndroidStudioProjects/flutterdemo/android/unityLibrary/src/main/jniLibs/armeabi-v7a/libil2cpp.dbg.so" }}
+,{ "pid":12345, "tid":7, "ts":1775473411326770, "dur":134, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411129857, "dur":682, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411130539, "dur":43437, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411173981, "dur":3517, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411177500, "dur":3453, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411180967, "dur":7775, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\3glfhd8gbsyn2.lump.cpp" }}
+,{ "pid":12345, "tid":8, "ts":1775473411188751, "dur":83, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411180956, "dur":7878, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/y43iu9svwpvo.o" }}
+,{ "pid":12345, "tid":8, "ts":1775473411188835, "dur":114, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411188957, "dur":1334, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\043iasl8ffjb2.lump.cpp" }}
+,{ "pid":12345, "tid":8, "ts":1775473411190297, "dur":118, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411188955, "dur":1460, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/7qh5e2lmm4gg.o" }}
+,{ "pid":12345, "tid":8, "ts":1775473411190416, "dur":157, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411190577, "dur":1110, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\043iasl8ffjb0.lump.cpp" }}
+,{ "pid":12345, "tid":8, "ts":1775473411191693, "dur":140, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411190575, "dur":1259, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/1ow4bmpeu8jr.o" }}
+,{ "pid":12345, "tid":8, "ts":1775473411191834, "dur":138, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411191988, "dur":4831, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\cr1yyzote7o44.lump.cpp" }}
+,{ "pid":12345, "tid":8, "ts":1775473411196825, "dur":183, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411191985, "dur":5023, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/h1y9b0ahk16o.o" }}
+,{ "pid":12345, "tid":8, "ts":1775473411197009, "dur":104, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411197249, "dur":7283, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Newtonsoft.Json__3.cpp" }}
+,{ "pid":12345, "tid":8, "ts":1775473411204539, "dur":186, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411197143, "dur":7582, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/2baj0vvg6gre.o" }}
+,{ "pid":12345, "tid":8, "ts":1775473411204725, "dur":114, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411205416, "dur":7153, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib.cpp" }}
+,{ "pid":12345, "tid":8, "ts":1775473411212577, "dur":202, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411205102, "dur":7677, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/l620bs9cqy0r.o" }}
+,{ "pid":12345, "tid":8, "ts":1775473411212780, "dur":91, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411213098, "dur":4518, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\GenericMethods__3.cpp" }}
+,{ "pid":12345, "tid":8, "ts":1775473411217621, "dur":178, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411212872, "dur":4927, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/m64kmu3so52w.o" }}
+,{ "pid":12345, "tid":8, "ts":1775473411217800, "dur":807, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411219090, "dur":572, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\dec\\bit_reader.c" }}
+,{ "pid":12345, "tid":8, "ts":1775473411218608, "dur":1073, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/6kmvapyl1w5h.o" }}
+,{ "pid":12345, "tid":8, "ts":1775473411219682, "dur":665, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411221837, "dur":83, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.Core_CodeGen.c" }}
+,{ "pid":12345, "tid":8, "ts":1775473411220348, "dur":1596, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/guy6auu3jx07.o" }}
+,{ "pid":12345, "tid":8, "ts":1775473411221945, "dur":102, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411223908, "dur":7121, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\UnityEngine.cpp" }}
+,{ "pid":12345, "tid":8, "ts":1775473411231035, "dur":280, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411222048, "dur":9268, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/5x85ebbl45eb.o" }}
+,{ "pid":12345, "tid":8, "ts":1775473411231317, "dur":382, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411231808, "dur":1490, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\mscorlib\\System.Runtime.CompilerServices\\RuntimeHelpers.cpp" }}
+,{ "pid":12345, "tid":8, "ts":1775473411233302, "dur":122, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411231702, "dur":1722, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/q1qdcg3nvx14.o" }}
+,{ "pid":12345, "tid":8, "ts":1775473411233424, "dur":76, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":8, "ts":1775473411233501, "dur":93518, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411129881, "dur":664, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411130546, "dur":43434, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411173983, "dur":2798, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411176783, "dur":3129, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411179934, "dur":14197, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\pbfgrgojcj8g0.lump.cpp" }}
+,{ "pid":12345, "tid":9, "ts":1775473411194137, "dur":201, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411179915, "dur":14424, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/yzq6c2u2y2mm.o" }}
+,{ "pid":12345, "tid":9, "ts":1775473411194340, "dur":143, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411194567, "dur":5662, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\xb5ubci62p861.lump.cpp" }}
+,{ "pid":12345, "tid":9, "ts":1775473411200234, "dur":133, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411194564, "dur":5803, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/svw90d8ohzb1.o" }}
+,{ "pid":12345, "tid":9, "ts":1775473411200368, "dur":93, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411200704, "dur":7739, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__19.cpp" }}
+,{ "pid":12345, "tid":9, "ts":1775473411208458, "dur":233, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411200467, "dur":8224, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/xdzzmcef6bvv.o" }}
+,{ "pid":12345, "tid":9, "ts":1775473411208692, "dur":197, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411209569, "dur":8156, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__3.cpp" }}
+,{ "pid":12345, "tid":9, "ts":1775473411217732, "dur":181, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411208968, "dur":8945, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/xjl4ok5ndeyq.o" }}
+,{ "pid":12345, "tid":9, "ts":1775473411217914, "dur":909, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411218935, "dur":133, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\common\\transform.c" }}
+,{ "pid":12345, "tid":9, "ts":1775473411218824, "dur":252, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/go2pu1rxns6m.o" }}
+,{ "pid":12345, "tid":9, "ts":1775473411219076, "dur":150, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411219343, "dur":159, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\__Generated_CodeGen.c" }}
+,{ "pid":12345, "tid":9, "ts":1775473411219228, "dur":302, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/pc1xslf3m88z.o" }}
+,{ "pid":12345, "tid":9, "ts":1775473411219531, "dur":89, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411220509, "dur":54, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\UnityEngine.AnimationModule_CodeGen.c" }}
+,{ "pid":12345, "tid":9, "ts":1775473411219621, "dur":965, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/nnhwq09snja4.o" }}
+,{ "pid":12345, "tid":9, "ts":1775473411220587, "dur":81, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411220669, "dur":1926, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/l8melvdz5b39.o" }}
+,{ "pid":12345, "tid":9, "ts":1775473411222596, "dur":116, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411224340, "dur":6112, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\UnityEngine.AudioModule.cpp" }}
+,{ "pid":12345, "tid":9, "ts":1775473411230458, "dur":205, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411222713, "dur":7951, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/13l9666s8fkn.o" }}
+,{ "pid":12345, "tid":9, "ts":1775473411230664, "dur":121, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411231126, "dur":1100, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 4qqi/0fmhygql98bm.o" }}
+,{ "pid":12345, "tid":9, "ts":1775473411232226, "dur":82, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":9, "ts":1775473411232310, "dur":94740, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411129903, "dur":652, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411130555, "dur":43401, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411173975, "dur":2497, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411176476, "dur":3319, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411179809, "dur":19441, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\rdckrh1bw6gm1.lump.cpp" }}
+,{ "pid":12345, "tid":10, "ts":1775473411199257, "dur":219, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411179798, "dur":19678, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/i24bzou0x97y.o" }}
+,{ "pid":12345, "tid":10, "ts":1775473411199477, "dur":107, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411200073, "dur":8817, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__22.cpp" }}
+,{ "pid":12345, "tid":10, "ts":1775473411208902, "dur":183, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411199709, "dur":9376, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/5td9jt7bm096.o" }}
+,{ "pid":12345, "tid":10, "ts":1775473411209086, "dur":84, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411209670, "dur":4668, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__2.cpp" }}
+,{ "pid":12345, "tid":10, "ts":1775473411214344, "dur":191, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411209171, "dur":5364, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/c4hg9arqaqm7.o" }}
+,{ "pid":12345, "tid":10, "ts":1775473411214535, "dur":83, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411215359, "dur":12731, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\metablock.c" }}
+,{ "pid":12345, "tid":10, "ts":1775473411215111, "dur":13028, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/pw1macv47u82.o" }}
+,{ "pid":12345, "tid":10, "ts":1775473411228140, "dur":104, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411228591, "dur":426, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\mscorlib\\Microsoft.Win32\\NativeMethods.cpp" }}
+,{ "pid":12345, "tid":10, "ts":1775473411228471, "dur":569, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/panv1e5ort3w.o" }}
+,{ "pid":12345, "tid":10, "ts":1775473411229041, "dur":196, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411229445, "dur":3792, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.Runtime.Serialization.cpp" }}
+,{ "pid":12345, "tid":10, "ts":1775473411233241, "dur":173, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411229341, "dur":4073, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/ru3pvsaec60j.o" }}
+,{ "pid":12345, "tid":10, "ts":1775473411233415, "dur":157, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":10, "ts":1775473411233573, "dur":93506, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411129928, "dur":633, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411130561, "dur":43389, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411173968, "dur":3246, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411177217, "dur":3294, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411180533, "dur":19147, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\q1m6c90bt0pb2.lump.cpp" }}
+,{ "pid":12345, "tid":11, "ts":1775473411199687, "dur":209, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411180516, "dur":19381, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/q6orexlqosci.o" }}
+,{ "pid":12345, "tid":11, "ts":1775473411199897, "dur":159, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411200279, "dur":7320, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__21.cpp" }}
+,{ "pid":12345, "tid":11, "ts":1775473411207607, "dur":242, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411200175, "dur":7674, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/4ltszdrdiysr.o" }}
+,{ "pid":12345, "tid":11, "ts":1775473411207850, "dur":99, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411208199, "dur":7702, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppCCalculateFieldValues.cpp" }}
+,{ "pid":12345, "tid":11, "ts":1775473411215906, "dur":199, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411207955, "dur":8150, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/vfls0i4zyy31.o" }}
+,{ "pid":12345, "tid":11, "ts":1775473411216106, "dur":88, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411218040, "dur":2180, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\dictionary_hash.c" }}
+,{ "pid":12345, "tid":11, "ts":1775473411216250, "dur":3978, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/w20ktr7en8wt.o" }}
+,{ "pid":12345, "tid":11, "ts":1775473411220229, "dur":663, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411220894, "dur":1996, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/g9x0wiydsom0.o" }}
+,{ "pid":12345, "tid":11, "ts":1775473411222891, "dur":130, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411223150, "dur":98, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\System\\Mono.Net.Security\\MonoTlsProviderFactory.cpp" }}
+,{ "pid":12345, "tid":11, "ts":1775473411223051, "dur":226, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/y7dq8y1s4kxp.o" }}
+,{ "pid":12345, "tid":11, "ts":1775473411223277, "dur":83, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411224627, "dur":6337, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System__8.cpp" }}
+,{ "pid":12345, "tid":11, "ts":1775473411230970, "dur":202, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411223360, "dur":7813, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/naftqcb3xo52.o" }}
+,{ "pid":12345, "tid":11, "ts":1775473411231174, "dur":226, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411232541, "dur":400, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\external\\zlib\\crc32.c" }}
+,{ "pid":12345, "tid":11, "ts":1775473411231406, "dur":1547, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 4qqi/awdfmicxgoud.o" }}
+,{ "pid":12345, "tid":11, "ts":1775473411232953, "dur":130, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":11, "ts":1775473411233087, "dur":93976, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411129949, "dur":618, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411130568, "dur":43379, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411173968, "dur":2217, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411176188, "dur":3277, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411179477, "dur":15728, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\4xclzyd7qeog0.lump.cpp" }}
+,{ "pid":12345, "tid":12, "ts":1775473411195211, "dur":178, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411179467, "dur":15922, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/8ljhej0vqwh1.o" }}
+,{ "pid":12345, "tid":12, "ts":1775473411195390, "dur":110, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411195547, "dur":6040, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Assembly-CSharp.cpp" }}
+,{ "pid":12345, "tid":12, "ts":1775473411201593, "dur":190, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411195543, "dur":6240, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/8emyzagv6ocr.o" }}
+,{ "pid":12345, "tid":12, "ts":1775473411201784, "dur":71, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411202070, "dur":8796, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__16.cpp" }}
+,{ "pid":12345, "tid":12, "ts":1775473411210878, "dur":195, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411201967, "dur":9107, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/qa866d5lwxqd.o" }}
+,{ "pid":12345, "tid":12, "ts":1775473411211074, "dur":104, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411211405, "dur":4862, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__11.cpp" }}
+,{ "pid":12345, "tid":12, "ts":1775473411216274, "dur":252, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411211292, "dur":5234, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/gpn1c37s4xlo.o" }}
+,{ "pid":12345, "tid":12, "ts":1775473411216527, "dur":122, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411219265, "dur":2055, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\command.c" }}
+,{ "pid":12345, "tid":12, "ts":1775473411217054, "dur":4290, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/od926didn5ct.o" }}
+,{ "pid":12345, "tid":12, "ts":1775473411221344, "dur":73, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411223523, "dur":6017, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\__Generated.cpp" }}
+,{ "pid":12345, "tid":12, "ts":1775473411229544, "dur":253, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411221432, "dur":8366, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/53lqjkf0marz.o" }}
+,{ "pid":12345, "tid":12, "ts":1775473411229798, "dur":105, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411230193, "dur":1504, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\external\\zlib\\trees.c" }}
+,{ "pid":12345, "tid":12, "ts":1775473411229904, "dur":1810, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 4qqi/4hl5a6sp64er.o" }}
+,{ "pid":12345, "tid":12, "ts":1775473411231714, "dur":108, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":12, "ts":1775473411231921, "dur":95133, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411129981, "dur":593, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411130574, "dur":43453, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411174042, "dur":3148, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411177193, "dur":3192, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411180401, "dur":16310, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\q1m6c90bt0pb1.lump.cpp" }}
+,{ "pid":12345, "tid":13, "ts":1775473411196721, "dur":210, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411180388, "dur":16543, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/nne9cpnmscwn.o" }}
+,{ "pid":12345, "tid":13, "ts":1775473411196932, "dur":114, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411197334, "dur":4748, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Newtonsoft.Json__2.cpp" }}
+,{ "pid":12345, "tid":13, "ts":1775473411202087, "dur":194, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411197188, "dur":5094, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/hw6ukmhj3sfv.o" }}
+,{ "pid":12345, "tid":13, "ts":1775473411202282, "dur":88, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411202869, "dur":8168, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__14.cpp" }}
+,{ "pid":12345, "tid":13, "ts":1775473411211049, "dur":277, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411202751, "dur":8575, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/4mk26oaqp7xe.o" }}
+,{ "pid":12345, "tid":13, "ts":1775473411211327, "dur":86, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411211535, "dur":6187, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__10.cpp" }}
+,{ "pid":12345, "tid":13, "ts":1775473411217728, "dur":217, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411211438, "dur":6507, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/v9jdxttv1994.o" }}
+,{ "pid":12345, "tid":13, "ts":1775473411217946, "dur":912, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411218859, "dur":197, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/5p7kkj6uopok.o" }}
+,{ "pid":12345, "tid":13, "ts":1775473411219056, "dur":126, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411219183, "dur":368, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/7uo6sw60ng06.o" }}
+,{ "pid":12345, "tid":13, "ts":1775473411219552, "dur":380, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411221169, "dur":56, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.Xml.Linq_CodeGen.c" }}
+,{ "pid":12345, "tid":13, "ts":1775473411219933, "dur":1312, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/o6vbitgq7xse.o" }}
+,{ "pid":12345, "tid":13, "ts":1775473411221246, "dur":67, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411221320, "dur":2051, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/ocka516kf2ba.o" }}
+,{ "pid":12345, "tid":13, "ts":1775473411223372, "dur":410, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411223893, "dur":3374, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\mscorlib\\System.Runtime\\RuntimeImports.cpp" }}
+,{ "pid":12345, "tid":13, "ts":1775473411227272, "dur":127, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411223785, "dur":3614, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/uymvo8ce8ojg.o" }}
+,{ "pid":12345, "tid":13, "ts":1775473411227400, "dur":117, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411227680, "dur":4461, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\mscorlib\\Mono.Tuanjie\\TuanjieTls.cpp" }}
+,{ "pid":12345, "tid":13, "ts":1775473411232147, "dur":182, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411227576, "dur":4753, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/fwbuszt3fjn5.o" }}
+,{ "pid":12345, "tid":13, "ts":1775473411232330, "dur":120, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":13, "ts":1775473411232523, "dur":94501, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":14, "ts":1775473411130014, "dur":562, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":14, "ts":1775473411130577, "dur":43351, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":14, "ts":1775473411173969, "dur":328, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":14, "ts":1775473411174301, "dur":133, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":14, "ts":1775473411174437, "dur":3426, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":14, "ts":1775473411177870, "dur":30471, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\ntc5fqj6iawv0.lump.cpp" }}
+,{ "pid":12345, "tid":14, "ts":1775473411208358, "dur":305, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":14, "ts":1775473411177865, "dur":30798, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/bkdsoy47cphe.o" }}
+,{ "pid":12345, "tid":14, "ts":1775473411208664, "dur":95, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":14, "ts":1775473411208899, "dur":8484, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__6.cpp" }}
+,{ "pid":12345, "tid":14, "ts":1775473411217390, "dur":244, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":14, "ts":1775473411208764, "dur":8870, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/4mcx4iehns28.o" }}
+,{ "pid":12345, "tid":14, "ts":1775473411217634, "dur":350, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":14, "ts":1775473411220248, "dur":5664, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\bit_cost.c" }}
+,{ "pid":12345, "tid":14, "ts":1775473411218037, "dur":7918, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/88oz66vd80lg.o" }}
+,{ "pid":12345, "tid":14, "ts":1775473411225955, "dur":182, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":14, "ts":1775473411226236, "dur":4466, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.Xml__6.cpp" }}
+,{ "pid":12345, "tid":14, "ts":1775473411230710, "dur":254, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":14, "ts":1775473411226138, "dur":4826, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/0kjkl64fbgyf.o" }}
+,{ "pid":12345, "tid":14, "ts":1775473411230965, "dur":249, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":14, "ts":1775473411231270, "dur":1090, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 4qqi/xapocytq7clh.o" }}
+,{ "pid":12345, "tid":14, "ts":1775473411232360, "dur":97, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":14, "ts":1775473411232461, "dur":94622, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411130039, "dur":543, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411130583, "dur":43380, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411173980, "dur":2266, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411176249, "dur":3275, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411179693, "dur":9792, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\ttmwhcmt7uxg0.lump.cpp" }}
+,{ "pid":12345, "tid":15, "ts":1775473411189489, "dur":79, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411179530, "dur":10039, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/yrhwqchc7bud.o" }}
+,{ "pid":12345, "tid":15, "ts":1775473411189569, "dur":93, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411189665, "dur":21098, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\3ygdjcul4vc81.lump.cpp" }}
+,{ "pid":12345, "tid":15, "ts":1775473411210770, "dur":261, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411189664, "dur":21367, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/a1z4s8wscfx1.o" }}
+,{ "pid":12345, "tid":15, "ts":1775473411211032, "dur":95, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411211392, "dur":6564, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__12.cpp" }}
+,{ "pid":12345, "tid":15, "ts":1775473411217962, "dur":286, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411211129, "dur":7119, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/hx7hxior8z23.o" }}
+,{ "pid":12345, "tid":15, "ts":1775473411218249, "dur":885, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411219279, "dur":321, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\common\\dictionary.c" }}
+,{ "pid":12345, "tid":15, "ts":1775473411219135, "dur":480, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/cdt1aimqbmvp.o" }}
+,{ "pid":12345, "tid":15, "ts":1775473411219616, "dur":571, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411220273, "dur":70, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\WindowsGames\\Win32ApiWindowsGamesEmulation.cpp" }}
+,{ "pid":12345, "tid":15, "ts":1775473411220188, "dur":190, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/00u4nedegnfz.o" }}
+,{ "pid":12345, "tid":15, "ts":1775473411220379, "dur":586, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411220966, "dur":143, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/0ykgyosn1rgi.o" }}
+,{ "pid":12345, "tid":15, "ts":1775473411221109, "dur":94, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411223216, "dur":57, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppGenericClassTable.c" }}
+,{ "pid":12345, "tid":15, "ts":1775473411221203, "dur":2100, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/z7iw95uoqete.o" }}
+,{ "pid":12345, "tid":15, "ts":1775473411223303, "dur":423, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411224822, "dur":8191, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System__3.cpp" }}
+,{ "pid":12345, "tid":15, "ts":1775473411233019, "dur":206, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411223730, "dur":9495, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/uj0vap7dhk8l.o" }}
+,{ "pid":12345, "tid":15, "ts":1775473411233225, "dur":146, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":15, "ts":1775473411233372, "dur":93687, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411130061, "dur":527, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411130589, "dur":43402, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411174000, "dur":3560, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411177563, "dur":3593, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411181174, "dur":4549, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\hbz4ebmdch920.lump.cpp" }}
+,{ "pid":12345, "tid":16, "ts":1775473411185727, "dur":65, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411181159, "dur":4633, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/rkb50jx56540.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411185793, "dur":93, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411185890, "dur":1483, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\cr1yyzote7o41.lump.cpp" }}
+,{ "pid":12345, "tid":16, "ts":1775473411187377, "dur":52, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411185888, "dur":1541, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/snmy25d4ubo9.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411187430, "dur":70, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411187503, "dur":3180, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\0nvjeawry1yy3.lump.cpp" }}
+,{ "pid":12345, "tid":16, "ts":1775473411190688, "dur":80, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411187501, "dur":3267, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/zw2c6b7fq50c.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411190769, "dur":108, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411190885, "dur":3948, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\cr1yyzote7o43.lump.cpp" }}
+,{ "pid":12345, "tid":16, "ts":1775473411194839, "dur":192, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411190883, "dur":4149, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/eiorascdolqu.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411195033, "dur":177, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411195219, "dur":759, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\external\\zlib\\adler32.c" }}
+,{ "pid":12345, "tid":16, "ts":1775473411195213, "dur":775, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 4qqi/k2wmc81hvmsu.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411195988, "dur":81, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411196286, "dur":3659, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.Configuration.cpp" }}
+,{ "pid":12345, "tid":16, "ts":1775473411199950, "dur":213, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411196076, "dur":4087, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/znw73ac6dek5.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411200164, "dur":94, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411200500, "dur":8531, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__2.cpp" }}
+,{ "pid":12345, "tid":16, "ts":1775473411209041, "dur":163, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411200394, "dur":8810, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/fpqg5ighehe7.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411209205, "dur":122, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411209903, "dur":5300, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__17.cpp" }}
+,{ "pid":12345, "tid":16, "ts":1775473411215209, "dur":170, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411209439, "dur":5940, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/aomfd6rgp4zk.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411215380, "dur":145, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411216052, "dur":3463, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\literal_cost.c" }}
+,{ "pid":12345, "tid":16, "ts":1775473411215527, "dur":4004, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/6cgbh2t2lg6d.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411219532, "dur":247, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411219788, "dur":1169, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/7c560rp8uz6q.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411220958, "dur":85, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411221044, "dur":132, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/pqjodd5815bw.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411221176, "dur":98, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411221275, "dur":2071, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/zy37p8c7n6s6.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411223346, "dur":394, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411223857, "dur":293, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\mscorlib\\System.Security.Cryptography\\RNGCryptoServiceProvider.cpp" }}
+,{ "pid":12345, "tid":16, "ts":1775473411223759, "dur":423, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/s36sc9xuahn1.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411224182, "dur":92, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411224494, "dur":495, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\mscorlib\\System.Runtime.Remoting.Proxies\\RealProxy.cpp" }}
+,{ "pid":12345, "tid":16, "ts":1775473411224385, "dur":638, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/t1m6fmmvxaj2.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411225023, "dur":92, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411225209, "dur":7082, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppCCTypeValuesTable.cpp" }}
+,{ "pid":12345, "tid":16, "ts":1775473411232297, "dur":229, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411225119, "dur":7407, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/cicdxzceik13.o" }}
+,{ "pid":12345, "tid":16, "ts":1775473411232527, "dur":215, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":16, "ts":1775473411232743, "dur":94279, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411130101, "dur":493, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411130594, "dur":43359, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411173968, "dur":3575, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411177546, "dur":3602, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411181153, "dur":5566, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\419cthppyh9j0.lump.cpp" }}
+,{ "pid":12345, "tid":17, "ts":1775473411186722, "dur":109, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411181150, "dur":5681, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/ouv9c7fdzy4d.o" }}
+,{ "pid":12345, "tid":17, "ts":1775473411186832, "dur":68, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411186925, "dur":4901, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\tert7nod02i90.lump.cpp" }}
+,{ "pid":12345, "tid":17, "ts":1775473411191833, "dur":75, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411186923, "dur":4985, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/azqhakyyqwh0.o" }}
+,{ "pid":12345, "tid":17, "ts":1775473411191909, "dur":119, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411192169, "dur":4866, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\sc4qhnosa2gf1.lump.cpp" }}
+,{ "pid":12345, "tid":17, "ts":1775473411197042, "dur":225, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411192166, "dur":5101, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/35adkcesxprc.o" }}
+,{ "pid":12345, "tid":17, "ts":1775473411197268, "dur":114, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411197645, "dur":6036, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Newtonsoft.Json.cpp" }}
+,{ "pid":12345, "tid":17, "ts":1775473411203687, "dur":224, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411197500, "dur":6411, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/jvdhilql20cu.o" }}
+,{ "pid":12345, "tid":17, "ts":1775473411203912, "dur":89, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411204201, "dur":4081, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__10.cpp" }}
+,{ "pid":12345, "tid":17, "ts":1775473411208298, "dur":243, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411204099, "dur":4443, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/c4plbhnzc5hd.o" }}
+,{ "pid":12345, "tid":17, "ts":1775473411208542, "dur":128, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411209228, "dur":8217, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__5.cpp" }}
+,{ "pid":12345, "tid":17, "ts":1775473411217451, "dur":210, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411208877, "dur":8784, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/j788o9zjk4qp.o" }}
+,{ "pid":12345, "tid":17, "ts":1775473411217661, "dur":610, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411220553, "dur":8017, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\backward_references_hq.c" }}
+,{ "pid":12345, "tid":17, "ts":1775473411218272, "dur":10350, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/5qlau3wyxdhz.o" }}
+,{ "pid":12345, "tid":17, "ts":1775473411228622, "dur":147, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411229119, "dur":3321, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\debugger\\il2cpp-api-debugger.cpp" }}
+,{ "pid":12345, "tid":17, "ts":1775473411232445, "dur":182, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411228997, "dur":3630, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/sg3fdi7a6ta3.o" }}
+,{ "pid":12345, "tid":17, "ts":1775473411232627, "dur":135, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":17, "ts":1775473411232786, "dur":94249, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411130119, "dur":481, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411130600, "dur":43344, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411173968, "dur":2987, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411176959, "dur":3109, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411180080, "dur":8341, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\glcat3zjpcj90.lump.cpp" }}
+,{ "pid":12345, "tid":18, "ts":1775473411188429, "dur":51, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411180071, "dur":8409, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/llymxrgexe2n.o" }}
+,{ "pid":12345, "tid":18, "ts":1775473411188481, "dur":229, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411188717, "dur":2235, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\0nvjeawry1yy1.lump.cpp" }}
+,{ "pid":12345, "tid":18, "ts":1775473411190959, "dur":149, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411188714, "dur":2394, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/d20jyp86wvyr.o" }}
+,{ "pid":12345, "tid":18, "ts":1775473411191109, "dur":124, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411191383, "dur":15359, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\3ygdjcul4vc84.lump.cpp" }}
+,{ "pid":12345, "tid":18, "ts":1775473411206758, "dur":208, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411191380, "dur":15586, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/zecg22t514fh.o" }}
+,{ "pid":12345, "tid":18, "ts":1775473411206967, "dur":91, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411207140, "dur":9329, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppCCFieldValuesTable.cpp" }}
+,{ "pid":12345, "tid":18, "ts":1775473411216474, "dur":176, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411207064, "dur":9586, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/ah9k6fp2ukel.o" }}
+,{ "pid":12345, "tid":18, "ts":1775473411216651, "dur":83, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411218831, "dur":8329, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\compress_fragment.c" }}
+,{ "pid":12345, "tid":18, "ts":1775473411216807, "dur":10403, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/2y6a55ak1w5w.o" }}
+,{ "pid":12345, "tid":18, "ts":1775473411227211, "dur":98, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411227448, "dur":4786, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.Xml__1.cpp" }}
+,{ "pid":12345, "tid":18, "ts":1775473411232239, "dur":253, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411227359, "dur":5133, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/nmlfap3rvp6u.o" }}
+,{ "pid":12345, "tid":18, "ts":1775473411232493, "dur":170, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":18, "ts":1775473411232680, "dur":94326, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411130136, "dur":469, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411130606, "dur":43378, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411173988, "dur":2985, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411176976, "dur":3342, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411180333, "dur":8123, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\5yccdh0hsg2u0.lump.cpp" }}
+,{ "pid":12345, "tid":19, "ts":1775473411180322, "dur":8177, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/o9rsw91lb0ph.o" }}
+,{ "pid":12345, "tid":19, "ts":1775473411188500, "dur":248, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411188753, "dur":21763, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\3ygdjcul4vc83.lump.cpp" }}
+,{ "pid":12345, "tid":19, "ts":1775473411210526, "dur":228, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411188750, "dur":22004, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/wv1x0uv15ozm.o" }}
+,{ "pid":12345, "tid":19, "ts":1775473411210755, "dur":91, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411211148, "dur":6944, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__14.cpp" }}
+,{ "pid":12345, "tid":19, "ts":1775473411218097, "dur":274, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411211027, "dur":7344, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/3kvmx7infqv2.o" }}
+,{ "pid":12345, "tid":19, "ts":1775473411218372, "dur":1002, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411219376, "dur":887, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/69yjmgj4aupr.o" }}
+,{ "pid":12345, "tid":19, "ts":1775473411220264, "dur":148, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411220413, "dur":1648, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/nj6nli5okyu5.o" }}
+,{ "pid":12345, "tid":19, "ts":1775473411222061, "dur":85, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411223932, "dur":3936, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\UnityEngine.CoreModule__1.cpp" }}
+,{ "pid":12345, "tid":19, "ts":1775473411227873, "dur":167, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411222146, "dur":5894, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/185f1avc33dx.o" }}
+,{ "pid":12345, "tid":19, "ts":1775473411228040, "dur":116, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411228380, "dur":183, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\mscorlib\\Mono.Security.Cryptography\\KeyPairPersistence.cpp" }}
+,{ "pid":12345, "tid":19, "ts":1775473411228240, "dur":337, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/clgogwhui2d0.o" }}
+,{ "pid":12345, "tid":19, "ts":1775473411228578, "dur":144, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411229066, "dur":4149, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.Xml.Linq.cpp" }}
+,{ "pid":12345, "tid":19, "ts":1775473411233220, "dur":175, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411228939, "dur":4456, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/8oebiv6al7j5.o" }}
+,{ "pid":12345, "tid":19, "ts":1775473411233395, "dur":120, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":19, "ts":1775473411233516, "dur":93562, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411130160, "dur":451, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411130611, "dur":43433, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411174046, "dur":2753, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411176801, "dur":3343, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411180168, "dur":13608, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\3zicljqx925u0.lump.cpp" }}
+,{ "pid":12345, "tid":20, "ts":1775473411193786, "dur":268, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411180148, "dur":13906, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/475v5340w6og.o" }}
+,{ "pid":12345, "tid":20, "ts":1775473411194055, "dur":375, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411194466, "dur":12879, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\3ygdjcul4vc82.lump.cpp" }}
+,{ "pid":12345, "tid":20, "ts":1775473411207355, "dur":208, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411194462, "dur":13101, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/tcrfzmxx98is.o" }}
+,{ "pid":12345, "tid":20, "ts":1775473411207564, "dur":106, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411207903, "dur":5157, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppCCalculateFieldValues1.cpp" }}
+,{ "pid":12345, "tid":20, "ts":1775473411213067, "dur":224, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411207672, "dur":5619, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/08w3flnablow.o" }}
+,{ "pid":12345, "tid":20, "ts":1775473411213292, "dur":92, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411213726, "dur":4510, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\GenericMethods.cpp" }}
+,{ "pid":12345, "tid":20, "ts":1775473411218242, "dur":209, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411213633, "dur":4818, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/bygac1jdk0o0.o" }}
+,{ "pid":12345, "tid":20, "ts":1775473411218451, "dur":936, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411219389, "dur":803, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/184nzz65bc3w.o" }}
+,{ "pid":12345, "tid":20, "ts":1775473411220193, "dur":161, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411220355, "dur":1522, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/n3vdjtot2nsq.o" }}
+,{ "pid":12345, "tid":20, "ts":1775473411221878, "dur":81, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411222050, "dur":140, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\mono\\MonoPosixHelper.cpp" }}
+,{ "pid":12345, "tid":20, "ts":1775473411221961, "dur":255, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/fo518y5w1b4m.o" }}
+,{ "pid":12345, "tid":20, "ts":1775473411222216, "dur":82, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411222376, "dur":112, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\System\\System.Threading\\Semaphore.cpp" }}
+,{ "pid":12345, "tid":20, "ts":1775473411222299, "dur":216, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/09ocysd2xzci.o" }}
+,{ "pid":12345, "tid":20, "ts":1775473411222515, "dur":71, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411222692, "dur":352, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\System\\System.Net\\Dns.cpp" }}
+,{ "pid":12345, "tid":20, "ts":1775473411223047, "dur":102, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411222587, "dur":562, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/qqk4l9mpwqp5.o" }}
+,{ "pid":12345, "tid":20, "ts":1775473411223149, "dur":107, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411224584, "dur":6819, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System__9.cpp" }}
+,{ "pid":12345, "tid":20, "ts":1775473411231409, "dur":228, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411223274, "dur":8364, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/8pih6lp00chm.o" }}
+,{ "pid":12345, "tid":20, "ts":1775473411231639, "dur":180, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411231821, "dur":2233, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411234057, "dur":130, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411234190, "dur":67, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":20, "ts":1775473411234257, "dur":92800, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411130184, "dur":434, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411130618, "dur":43347, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411173968, "dur":2026, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411175998, "dur":3343, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411179448, "dur":14698, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\cybrmxnfszzk0.lump.cpp" }}
+,{ "pid":12345, "tid":21, "ts":1775473411194153, "dur":221, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411179342, "dur":15032, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/u29l17v1hkgk.o" }}
+,{ "pid":12345, "tid":21, "ts":1775473411194375, "dur":119, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411194562, "dur":9183, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\nntka01sqr100.lump.cpp" }}
+,{ "pid":12345, "tid":21, "ts":1775473411203774, "dur":289, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411194560, "dur":9503, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/lelxqp6nvrco.o" }}
+,{ "pid":12345, "tid":21, "ts":1775473411204064, "dur":114, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411204894, "dur":6184, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__1.cpp" }}
+,{ "pid":12345, "tid":21, "ts":1775473411211085, "dur":289, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411204756, "dur":6619, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/u9msp91jbt2n.o" }}
+,{ "pid":12345, "tid":21, "ts":1775473411211376, "dur":124, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411211885, "dur":5494, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics.cpp" }}
+,{ "pid":12345, "tid":21, "ts":1775473411217386, "dur":271, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411211767, "dur":5890, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/8mgnbqf6jhjw.o" }}
+,{ "pid":12345, "tid":21, "ts":1775473411217658, "dur":671, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411220637, "dur":7573, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\backward_references.c" }}
+,{ "pid":12345, "tid":21, "ts":1775473411218330, "dur":9933, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/xpfwlj1pu2lr.o" }}
+,{ "pid":12345, "tid":21, "ts":1775473411228263, "dur":112, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411228796, "dur":1020, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\mscorlib\\Interop.cpp" }}
+,{ "pid":12345, "tid":21, "ts":1775473411228612, "dur":1219, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/famlz2v2g2vm.o" }}
+,{ "pid":12345, "tid":21, "ts":1775473411229831, "dur":87, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411230134, "dur":299, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\external\\zlib\\inftrees.c" }}
+,{ "pid":12345, "tid":21, "ts":1775473411229919, "dur":525, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 4qqi/3tt6dtccc138.o" }}
+,{ "pid":12345, "tid":21, "ts":1775473411230444, "dur":85, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411230557, "dur":738, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 4qqi/fx9uhcqp9ir9.o" }}
+,{ "pid":12345, "tid":21, "ts":1775473411231296, "dur":104, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411232544, "dur":87, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\external\\zlib\\deflate.c" }}
+,{ "pid":12345, "tid":21, "ts":1775473411231401, "dur":1239, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 4qqi/6m5bygcjd3fp.o" }}
+,{ "pid":12345, "tid":21, "ts":1775473411232640, "dur":104, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":21, "ts":1775473411232746, "dur":94305, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411130205, "dur":418, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411130623, "dur":43387, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411174024, "dur":3345, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411177372, "dur":3542, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411180928, "dur":16342, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\3glfhd8gbsyn0.lump.cpp" }}
+,{ "pid":12345, "tid":22, "ts":1775473411197276, "dur":231, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411180916, "dur":16592, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/s2iirtwn4tyz.o" }}
+,{ "pid":12345, "tid":22, "ts":1775473411197508, "dur":105, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411197990, "dur":5086, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__9.cpp" }}
+,{ "pid":12345, "tid":22, "ts":1775473411203081, "dur":196, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411197758, "dur":5519, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/u3silve21b4m.o" }}
+,{ "pid":12345, "tid":22, "ts":1775473411203278, "dur":108, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411203747, "dur":8081, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__12.cpp" }}
+,{ "pid":12345, "tid":22, "ts":1775473411211833, "dur":197, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411203479, "dur":8552, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/izwx6zfuih5f.o" }}
+,{ "pid":12345, "tid":22, "ts":1775473411212031, "dur":90, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411212222, "dur":5986, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\GenericMethods__5.cpp" }}
+,{ "pid":12345, "tid":22, "ts":1775473411218214, "dur":222, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411212134, "dur":6302, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/8tspmjyovvvv.o" }}
+,{ "pid":12345, "tid":22, "ts":1775473411218437, "dur":930, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411219369, "dur":796, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/b7rsfkcih3vu.o" }}
+,{ "pid":12345, "tid":22, "ts":1775473411220166, "dur":142, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411220344, "dur":1381, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/nyub5mdckqan.o" }}
+,{ "pid":12345, "tid":22, "ts":1775473411221725, "dur":69, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411223765, "dur":2263, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\UnityEngine.JSONSerializeModule.cpp" }}
+,{ "pid":12345, "tid":22, "ts":1775473411226032, "dur":195, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411221794, "dur":4434, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/jwh88sq9x07v.o" }}
+,{ "pid":12345, "tid":22, "ts":1775473411226228, "dur":133, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411226905, "dur":5834, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.Xml__3.cpp" }}
+,{ "pid":12345, "tid":22, "ts":1775473411232746, "dur":193, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411226699, "dur":6240, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/thsr57vm11tx.o" }}
+,{ "pid":12345, "tid":22, "ts":1775473411232939, "dur":70, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":22, "ts":1775473411233010, "dur":94030, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411130227, "dur":401, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411130628, "dur":43388, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411174019, "dur":3199, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411177221, "dur":3314, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411180545, "dur":24999, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\q1m6c90bt0pb3.lump.cpp" }}
+,{ "pid":12345, "tid":23, "ts":1775473411205554, "dur":233, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411180539, "dur":25249, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/tpz9f5juk8sc.o" }}
+,{ "pid":12345, "tid":23, "ts":1775473411205789, "dur":289, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411206546, "dur":5354, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppInvokerTable.cpp" }}
+,{ "pid":12345, "tid":23, "ts":1775473411211906, "dur":245, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411206242, "dur":5909, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/kzxayp8mxo8g.o" }}
+,{ "pid":12345, "tid":23, "ts":1775473411212152, "dur":102, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411212463, "dur":5698, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\GenericMethods__4.cpp" }}
+,{ "pid":12345, "tid":23, "ts":1775473411218170, "dur":268, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411212263, "dur":6176, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/7l8813hqrteg.o" }}
+,{ "pid":12345, "tid":23, "ts":1775473411218439, "dur":880, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411219320, "dur":259, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/0vq8gto5rsz0.o" }}
+,{ "pid":12345, "tid":23, "ts":1775473411219580, "dur":140, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411219728, "dur":1117, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/lkw1ef0gchzd.o" }}
+,{ "pid":12345, "tid":23, "ts":1775473411220845, "dur":147, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411222917, "dur":56, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppGenericMethodTable.c" }}
+,{ "pid":12345, "tid":23, "ts":1775473411220993, "dur":2003, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/isyaue5yx3kz.o" }}
+,{ "pid":12345, "tid":23, "ts":1775473411222996, "dur":78, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411223211, "dur":318, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\System.Core\\System.IO.MemoryMappedFiles\\MemoryMapImpl.cpp" }}
+,{ "pid":12345, "tid":23, "ts":1775473411223536, "dur":105, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411223086, "dur":555, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/zzrydbd64272.o" }}
+,{ "pid":12345, "tid":23, "ts":1775473411223641, "dur":89, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411223898, "dur":433, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\mscorlib\\System.Security.Policy\\Evidence.cpp" }}
+,{ "pid":12345, "tid":23, "ts":1775473411223756, "dur":606, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/bd1ku5m6bzye.o" }}
+,{ "pid":12345, "tid":23, "ts":1775473411224362, "dur":253, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411224895, "dur":7550, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\mscorlib\\System.Runtime.Remoting.Activation\\ActivationServices.cpp" }}
+,{ "pid":12345, "tid":23, "ts":1775473411232458, "dur":131, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411224777, "dur":7812, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/lv623bpyw04d.o" }}
+,{ "pid":12345, "tid":23, "ts":1775473411232589, "dur":112, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":23, "ts":1775473411232704, "dur":94334, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":24, "ts":1775473411130248, "dur":388, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":24, "ts":1775473411130637, "dur":43365, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":24, "ts":1775473411174010, "dur":3142, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":24, "ts":1775473411177154, "dur":3241, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":24, "ts":1775473411180421, "dur":14394, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\q1m6c90bt0pb0.lump.cpp" }}
+,{ "pid":12345, "tid":24, "ts":1775473411194821, "dur":211, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":24, "ts":1775473411180400, "dur":14633, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/k43qbhpiwwft.o" }}
+,{ "pid":12345, "tid":24, "ts":1775473411195033, "dur":216, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":24, "ts":1775473411195258, "dur":22732, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\external\\bdwgc\\extra\\gc.c" }}
+,{ "pid":12345, "tid":24, "ts":1775473411218002, "dur":222, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":24, "ts":1775473411195255, "dur":22969, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 ihup/kojq8h7ij16o.o" }}
+,{ "pid":12345, "tid":24, "ts":1775473411218225, "dur":128, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":24, "ts":1775473411218740, "dur":976, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\dec\\state.c" }}
+,{ "pid":12345, "tid":24, "ts":1775473411218354, "dur":1389, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/2h5rh0ikyb1u.o" }}
+,{ "pid":12345, "tid":24, "ts":1775473411219744, "dur":807, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":24, "ts":1775473411220564, "dur":160, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/d8ywy09vsbeo.o" }}
+,{ "pid":12345, "tid":24, "ts":1775473411220724, "dur":271, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":24, "ts":1775473411222974, "dur":103, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppGenericMethodPointerTable.c" }}
+,{ "pid":12345, "tid":24, "ts":1775473411220996, "dur":2110, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/j6bemjfqgu2s.o" }}
+,{ "pid":12345, "tid":24, "ts":1775473411223106, "dur":369, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":24, "ts":1775473411224810, "dur":7200, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System__4.cpp" }}
+,{ "pid":12345, "tid":24, "ts":1775473411232017, "dur":213, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":24, "ts":1775473411223531, "dur":8699, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/vrkcv4nclmp1.o" }}
+,{ "pid":12345, "tid":24, "ts":1775473411232231, "dur":111, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":24, "ts":1775473411232343, "dur":94719, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411130276, "dur":365, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411130641, "dur":43358, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411174001, "dur":3381, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411177385, "dur":3451, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411180846, "dur":15681, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\3glfhd8gbsyn1.lump.cpp" }}
+,{ "pid":12345, "tid":25, "ts":1775473411196537, "dur":199, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411180838, "dur":15898, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/vlt0s1ur09eu.o" }}
+,{ "pid":12345, "tid":25, "ts":1775473411196737, "dur":110, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411197097, "dur":4641, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Newtonsoft.Json__4.cpp" }}
+,{ "pid":12345, "tid":25, "ts":1775473411201746, "dur":205, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411196855, "dur":5096, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/3juzkbcfaj8t.o" }}
+,{ "pid":12345, "tid":25, "ts":1775473411201952, "dur":91, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411202467, "dur":5506, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__15.cpp" }}
+,{ "pid":12345, "tid":25, "ts":1775473411207984, "dur":183, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411202364, "dur":5804, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/5u4ir4qot9eu.o" }}
+,{ "pid":12345, "tid":25, "ts":1775473411208168, "dur":96, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411208826, "dur":6899, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__7.cpp" }}
+,{ "pid":12345, "tid":25, "ts":1775473411215731, "dur":185, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411208268, "dur":7649, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/5uwdpyufrujo.o" }}
+,{ "pid":12345, "tid":25, "ts":1775473411215917, "dur":136, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411217529, "dur":2389, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\entropy_encode.c" }}
+,{ "pid":12345, "tid":25, "ts":1775473411216055, "dur":3884, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/hosmszr79x0w.o" }}
+,{ "pid":12345, "tid":25, "ts":1775473411219940, "dur":748, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411220689, "dur":1977, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/cvsq1t9lfwfn.o" }}
+,{ "pid":12345, "tid":25, "ts":1775473411222667, "dur":129, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411222861, "dur":116, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\System\\System.IO\\FileSystemWatcher.cpp" }}
+,{ "pid":12345, "tid":25, "ts":1775473411222797, "dur":207, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/7otk6l8q6n6b.o" }}
+,{ "pid":12345, "tid":25, "ts":1775473411223005, "dur":72, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411223181, "dur":115, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\System\\Microsoft.Win32\\NativeMethods.cpp" }}
+,{ "pid":12345, "tid":25, "ts":1775473411223078, "dur":248, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/z2y5vxma0u1o.o" }}
+,{ "pid":12345, "tid":25, "ts":1775473411223326, "dur":81, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411224676, "dur":6022, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System__7.cpp" }}
+,{ "pid":12345, "tid":25, "ts":1775473411230704, "dur":250, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411223408, "dur":7546, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/2ub5a3w5u0tj.o" }}
+,{ "pid":12345, "tid":25, "ts":1775473411230954, "dur":234, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411232500, "dur":173, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\external\\zlib\\gzclose.c" }}
+,{ "pid":12345, "tid":25, "ts":1775473411231308, "dur":1374, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 4qqi/ck9onti6gi5i.o" }}
+,{ "pid":12345, "tid":25, "ts":1775473411232682, "dur":131, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":25, "ts":1775473411232841, "dur":94168, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411130297, "dur":352, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411130649, "dur":43386, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411174038, "dur":2994, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411177036, "dur":3581, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411180629, "dur":18326, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\k9s4bc5u9rv80.lump.cpp" }}
+,{ "pid":12345, "tid":26, "ts":1775473411198959, "dur":214, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411180621, "dur":18552, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/ggzpq09a5ooj.o" }}
+,{ "pid":12345, "tid":26, "ts":1775473411199174, "dur":106, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411199713, "dur":7113, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__3.cpp" }}
+,{ "pid":12345, "tid":26, "ts":1775473411206840, "dur":251, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411199533, "dur":7558, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/gxaxpywfijvm.o" }}
+,{ "pid":12345, "tid":26, "ts":1775473411207092, "dur":125, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411207678, "dur":8088, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppCCalculateTypeValues.cpp" }}
+,{ "pid":12345, "tid":26, "ts":1775473411215772, "dur":183, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411207454, "dur":8501, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/f3cec86gb4os.o" }}
+,{ "pid":12345, "tid":26, "ts":1775473411215956, "dur":169, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411218005, "dur":10948, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\encode.c" }}
+,{ "pid":12345, "tid":26, "ts":1775473411228960, "dur":60, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411216221, "dur":12799, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/nb7p3ed3ae0t.o" }}
+,{ "pid":12345, "tid":26, "ts":1775473411229021, "dur":239, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411229380, "dur":3625, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.Xml.cpp" }}
+,{ "pid":12345, "tid":26, "ts":1775473411233011, "dur":186, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411229264, "dur":3933, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/818vji13jlo9.o" }}
+,{ "pid":12345, "tid":26, "ts":1775473411233197, "dur":127, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":26, "ts":1775473411233327, "dur":93687, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411130334, "dur":323, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411130657, "dur":43367, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411174049, "dur":3188, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411177241, "dur":3402, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411180650, "dur":9281, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\upi9m7mjl1830.lump.cpp" }}
+,{ "pid":12345, "tid":27, "ts":1775473411189935, "dur":59, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411180645, "dur":9349, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/f65hjlvh6tfh.o" }}
+,{ "pid":12345, "tid":27, "ts":1775473411189995, "dur":109, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411190108, "dur":2621, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\043iasl8ffjb1.lump.cpp" }}
+,{ "pid":12345, "tid":27, "ts":1775473411192734, "dur":142, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411190105, "dur":2771, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/476mduniqo0l.o" }}
+,{ "pid":12345, "tid":27, "ts":1775473411192877, "dur":143, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411193028, "dur":1025, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\yxj3xbwe6e2m0.lump.cpp" }}
+,{ "pid":12345, "tid":27, "ts":1775473411193025, "dur":1071, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/vcl4x6fas1rr.o" }}
+,{ "pid":12345, "tid":27, "ts":1775473411194097, "dur":326, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411194799, "dur":10439, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\3ygdjcul4vc86.lump.cpp" }}
+,{ "pid":12345, "tid":27, "ts":1775473411205245, "dur":240, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411194796, "dur":10689, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/l9d99osevei2.o" }}
+,{ "pid":12345, "tid":27, "ts":1775473411205486, "dur":110, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411205848, "dur":6879, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Mono.Security__1.cpp" }}
+,{ "pid":12345, "tid":27, "ts":1775473411212731, "dur":199, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411205598, "dur":7332, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/2eh2ilpxgxx5.o" }}
+,{ "pid":12345, "tid":27, "ts":1775473411212931, "dur":105, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411213382, "dur":4681, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\GenericMethods__1.cpp" }}
+,{ "pid":12345, "tid":27, "ts":1775473411218068, "dur":218, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411213261, "dur":5025, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/0ihgm58whfay.o" }}
+,{ "pid":12345, "tid":27, "ts":1775473411218286, "dur":918, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411219357, "dur":371, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\external\\xamarin-android\\xamarin_getifaddrs.c" }}
+,{ "pid":12345, "tid":27, "ts":1775473411219205, "dur":534, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/2j4gpvrzno4b.o" }}
+,{ "pid":12345, "tid":27, "ts":1775473411219740, "dur":747, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411220488, "dur":119, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/2zt62q0grz7d.o" }}
+,{ "pid":12345, "tid":27, "ts":1775473411220608, "dur":396, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411222974, "dur":95, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppGenericMethodDefinitions.c" }}
+,{ "pid":12345, "tid":27, "ts":1775473411221005, "dur":2098, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/s64tdafkmkk8.o" }}
+,{ "pid":12345, "tid":27, "ts":1775473411223104, "dur":315, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411224717, "dur":6096, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System__6.cpp" }}
+,{ "pid":12345, "tid":27, "ts":1775473411230820, "dur":235, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411223420, "dur":7635, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/1mroqng7qyc4.o" }}
+,{ "pid":12345, "tid":27, "ts":1775473411231056, "dur":279, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411231591, "dur":1735, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.cpp" }}
+,{ "pid":12345, "tid":27, "ts":1775473411233330, "dur":147, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411231458, "dur":2019, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/rbq48d2vs4g8.o" }}
+,{ "pid":12345, "tid":27, "ts":1775473411233478, "dur":134, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411233614, "dur":68, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"Link_Android_arm32 iz17/libil2cpp.so" }}
+,{ "pid":12345, "tid":27, "ts":1775473411233682, "dur":65, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411233752, "dur":294, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411234052, "dur":62, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411234116, "dur":58, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":27, "ts":1775473411235271, "dur":10413, "ph":"X", "name": "CopyFiles",  "args": { "detail":"D:/changyong/AndroidStudio/AndroidStudioProjects/flutterdemo/android/unityLibrary/src/main/jniLibs/armeabi-v7a/libil2cpp.sym.so" }}
+,{ "pid":12345, "tid":27, "ts":1775473411245688, "dur":81386, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411129695, "dur":794, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411130490, "dur":43435, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411173968, "dur":294, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411174277, "dur":3460, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411177824, "dur":8598, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\0nvjeawry1yy0.lump.cpp" }}
+,{ "pid":12345, "tid":28, "ts":1775473411186427, "dur":130, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411177739, "dur":8818, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/ajq1wha30fix.o" }}
+,{ "pid":12345, "tid":28, "ts":1775473411186558, "dur":104, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411186723, "dur":24346, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\3ygdjcul4vc80.lump.cpp" }}
+,{ "pid":12345, "tid":28, "ts":1775473411211079, "dur":266, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411186721, "dur":24625, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/7hpmr0yogzg7.o" }}
+,{ "pid":12345, "tid":28, "ts":1775473411211346, "dur":96, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411211692, "dur":6515, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__1.cpp" }}
+,{ "pid":12345, "tid":28, "ts":1775473411218214, "dur":242, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411211580, "dur":6876, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/bwxzovas6n5r.o" }}
+,{ "pid":12345, "tid":28, "ts":1775473411218457, "dur":906, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411219365, "dur":659, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/6ud0bn9sqvm5.o" }}
+,{ "pid":12345, "tid":28, "ts":1775473411220025, "dur":91, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411220117, "dur":1333, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/jt4uygravaas.o" }}
+,{ "pid":12345, "tid":28, "ts":1775473411221450, "dur":71, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411223497, "dur":619, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\UnityEngine.SharedInternalsModule.cpp" }}
+,{ "pid":12345, "tid":28, "ts":1775473411224120, "dur":203, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411221522, "dur":2802, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/0adle01dqwcy.o" }}
+,{ "pid":12345, "tid":28, "ts":1775473411224324, "dur":107, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411224857, "dur":6794, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System__2.cpp" }}
+,{ "pid":12345, "tid":28, "ts":1775473411231654, "dur":180, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411224436, "dur":7398, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/93w7uftgeww2.o" }}
+,{ "pid":12345, "tid":28, "ts":1775473411231835, "dur":104, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":28, "ts":1775473411231947, "dur":95096, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411130404, "dur":269, "ph":"X", "name": "FirstLock",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411130673, "dur":43388, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411174063, "dur":3455, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411177521, "dur":3629, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411181160, "dur":17815, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\2anx837nrso30.lump.cpp" }}
+,{ "pid":12345, "tid":29, "ts":1775473411198982, "dur":256, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411181153, "dur":18086, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/lsoxnkbmdwu3.o" }}
+,{ "pid":12345, "tid":29, "ts":1775473411199239, "dur":89, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411199580, "dur":5718, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__4.cpp" }}
+,{ "pid":12345, "tid":29, "ts":1775473411205304, "dur":245, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411199333, "dur":6216, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/1cel57adl765.o" }}
+,{ "pid":12345, "tid":29, "ts":1775473411205549, "dur":169, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411206349, "dur":4435, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppReversePInvokeWrapperTable.cpp" }}
+,{ "pid":12345, "tid":29, "ts":1775473411210795, "dur":214, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411206006, "dur":5003, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/h3m4tmn2fod8.o" }}
+,{ "pid":12345, "tid":29, "ts":1775473411211010, "dur":87, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411211185, "dur":4239, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__13.cpp" }}
+,{ "pid":12345, "tid":29, "ts":1775473411215429, "dur":244, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411211099, "dur":4574, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/2cb6cs2oboen.o" }}
+,{ "pid":12345, "tid":29, "ts":1775473411215674, "dur":126, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411217551, "dur":229, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\fast_log.c" }}
+,{ "pid":12345, "tid":29, "ts":1775473411216048, "dur":1748, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/a547ebidr2kj.o" }}
+,{ "pid":12345, "tid":29, "ts":1775473411217797, "dur":117, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411220244, "dur":6450, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\block_splitter.c" }}
+,{ "pid":12345, "tid":29, "ts":1775473411226702, "dur":133, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411218037, "dur":8798, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/ydmjqir4yucs.o" }}
+,{ "pid":12345, "tid":29, "ts":1775473411226836, "dur":90, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411227013, "dur":5284, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System.Xml__2.cpp" }}
+,{ "pid":12345, "tid":29, "ts":1775473411232303, "dur":240, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411226927, "dur":5617, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/81o3pyhpydie.o" }}
+,{ "pid":12345, "tid":29, "ts":1775473411232544, "dur":249, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":29, "ts":1775473411232853, "dur":94223, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411130470, "dur":43441, "ph":"X", "name": "CheckDagSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411173968, "dur":3347, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411177317, "dur":3368, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411180696, "dur":15255, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\tgvgqg26z6oq0.lump.cpp" }}
+,{ "pid":12345, "tid":30, "ts":1775473411195959, "dur":227, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411180688, "dur":15498, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/9lvqigfxvnwh.o" }}
+,{ "pid":12345, "tid":30, "ts":1775473411196187, "dur":118, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411196613, "dur":6871, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Newtonsoft.Json__5.cpp" }}
+,{ "pid":12345, "tid":30, "ts":1775473411203489, "dur":186, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411196401, "dur":7275, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/ozxn0kqcd7jd.o" }}
+,{ "pid":12345, "tid":30, "ts":1775473411203676, "dur":123, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411203918, "dur":6064, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__11.cpp" }}
+,{ "pid":12345, "tid":30, "ts":1775473411209995, "dur":211, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411203800, "dur":6407, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/xjt9qq1wfttw.o" }}
+,{ "pid":12345, "tid":30, "ts":1775473411210207, "dur":132, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411210472, "dur":7599, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__16.cpp" }}
+,{ "pid":12345, "tid":30, "ts":1775473411218077, "dur":253, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411210374, "dur":7956, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/9f2ysqbil2i5.o" }}
+,{ "pid":12345, "tid":30, "ts":1775473411218331, "dur":951, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411219410, "dur":177, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\UnityEngine_CodeGen.c" }}
+,{ "pid":12345, "tid":30, "ts":1775473411219283, "dur":337, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/9ltzk0yczi4l.o" }}
+,{ "pid":12345, "tid":30, "ts":1775473411219620, "dur":140, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411219843, "dur":1265, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/826zsf237x0j.o" }}
+,{ "pid":12345, "tid":30, "ts":1775473411221109, "dur":78, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411223026, "dur":59, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Il2CppGenericInstDefinitions.c" }}
+,{ "pid":12345, "tid":30, "ts":1775473411221188, "dur":1925, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/3u7tt73fe1uw.o" }}
+,{ "pid":12345, "tid":30, "ts":1775473411223114, "dur":382, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411224762, "dur":6295, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System__5.cpp" }}
+,{ "pid":12345, "tid":30, "ts":1775473411231064, "dur":240, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411223500, "dur":7805, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/g7n0ae29na1k.o" }}
+,{ "pid":12345, "tid":30, "ts":1775473411231305, "dur":343, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411231654, "dur":110, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 ihup/5jxgrfaf8lh4.o" }}
+,{ "pid":12345, "tid":30, "ts":1775473411231765, "dur":93, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":30, "ts":1775473411231881, "dur":95130, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411130494, "dur":43521, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411174019, "dur":3556, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411177578, "dur":3579, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411181174, "dur":5748, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\hbz4ebmdch921.lump.cpp" }}
+,{ "pid":12345, "tid":31, "ts":1775473411186925, "dur":112, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411181160, "dur":5877, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/aw2f7xxa4zqr.o" }}
+,{ "pid":12345, "tid":31, "ts":1775473411187038, "dur":71, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411187112, "dur":1221, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\bkgn1rum80kx0.lump.cpp" }}
+,{ "pid":12345, "tid":31, "ts":1775473411188338, "dur":99, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411187110, "dur":1328, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/jsmwr5vqk5mf.o" }}
+,{ "pid":12345, "tid":31, "ts":1775473411188439, "dur":222, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411188738, "dur":21502, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\3ygdjcul4vc85.lump.cpp" }}
+,{ "pid":12345, "tid":31, "ts":1775473411210245, "dur":257, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411188735, "dur":21768, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/2xmy3as9xkwb.o" }}
+,{ "pid":12345, "tid":31, "ts":1775473411210503, "dur":91, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411210882, "dur":6604, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Generics__15.cpp" }}
+,{ "pid":12345, "tid":31, "ts":1775473411217492, "dur":189, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411210759, "dur":6922, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/o0yadhxkie7l.o" }}
+,{ "pid":12345, "tid":31, "ts":1775473411217682, "dur":746, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411219059, "dur":970, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\dec\\decode.c" }}
+,{ "pid":12345, "tid":31, "ts":1775473411218430, "dur":1625, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/njmalt389b1b.o" }}
+,{ "pid":12345, "tid":31, "ts":1775473411220056, "dur":717, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411220774, "dur":1987, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/wttybk48ix8o.o" }}
+,{ "pid":12345, "tid":31, "ts":1775473411222762, "dur":69, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411224463, "dur":5551, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\UnityEngine.AndroidJNIModule.cpp" }}
+,{ "pid":12345, "tid":31, "ts":1775473411230025, "dur":167, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411222832, "dur":7360, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/1zzu2poljbs2.o" }}
+,{ "pid":12345, "tid":31, "ts":1775473411230192, "dur":118, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411230958, "dur":1893, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\external\\zlib\\inffast.c" }}
+,{ "pid":12345, "tid":31, "ts":1775473411230315, "dur":2550, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 4qqi/gd0pjfcy3cuc.o" }}
+,{ "pid":12345, "tid":31, "ts":1775473411232865, "dur":83, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":31, "ts":1775473411232964, "dur":94053, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411130531, "dur":43441, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411174024, "dur":3605, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411177818, "dur":16081, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\bkgn1rum80kx1.lump.cpp" }}
+,{ "pid":12345, "tid":32, "ts":1775473411193906, "dur":161, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411177630, "dur":16437, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/mbxetduugl39.o" }}
+,{ "pid":12345, "tid":32, "ts":1775473411194068, "dur":295, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411194375, "dur":4252, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"x6ly\\xb5ubci62p862.lump.cpp" }}
+,{ "pid":12345, "tid":32, "ts":1775473411198633, "dur":83, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411194373, "dur":4343, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/ve7r2l6sdfsv.o" }}
+,{ "pid":12345, "tid":32, "ts":1775473411198716, "dur":95, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411199196, "dur":6123, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\mscorlib__6.cpp" }}
+,{ "pid":12345, "tid":32, "ts":1775473411205327, "dur":250, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411198816, "dur":6761, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/n01p5w58rxz4.o" }}
+,{ "pid":12345, "tid":32, "ts":1775473411205578, "dur":180, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411205933, "dur":6972, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\Mono.Security.cpp" }}
+,{ "pid":12345, "tid":32, "ts":1775473411212910, "dur":173, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411205797, "dur":7286, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/txggiajucurv.o" }}
+,{ "pid":12345, "tid":32, "ts":1775473411213084, "dur":96, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411213296, "dur":4845, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\GenericMethods__2.cpp" }}
+,{ "pid":12345, "tid":32, "ts":1775473411218147, "dur":261, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411213214, "dur":5194, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/1q1w6kpvlhrd.o" }}
+,{ "pid":12345, "tid":32, "ts":1775473411218408, "dur":942, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411221190, "dur":2567, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\os\\ClassLibraryPAL\\brotli\\enc\\static_dict.c" }}
+,{ "pid":12345, "tid":32, "ts":1775473411219352, "dur":4422, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/watzwctr9w14.o" }}
+,{ "pid":12345, "tid":32, "ts":1775473411223774, "dur":122, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411224021, "dur":338, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\mscorlib\\System.Runtime.Versioning\\VersioningHelper.cpp" }}
+,{ "pid":12345, "tid":32, "ts":1775473411223914, "dur":475, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/0a6shtoc1ri6.o" }}
+,{ "pid":12345, "tid":32, "ts":1775473411224389, "dur":280, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411224871, "dur":772, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\IL2CPP\\libil2cpp\\icalls\\mscorlib\\System.Runtime.Remoting.Contexts\\Context.cpp" }}
+,{ "pid":12345, "tid":32, "ts":1775473411224737, "dur":938, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 x6ly/irzhuurjtngk.o" }}
+,{ "pid":12345, "tid":32, "ts":1775473411225675, "dur":104, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411225873, "dur":6952, "ph":"X", "name": "ScanImplicitDeps",  "args": { "detail":"D:\\changyong\\AndroidStudio\\AndroidStudioProjects\\flutterdemo\\android\\unityLibrary\\src\\main\\Il2CppOutputProject\\Source\\il2cppOutput\\System__1.cpp" }}
+,{ "pid":12345, "tid":32, "ts":1775473411232832, "dur":201, "ph":"X", "name": "ImplicitDepsSignatures",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411225782, "dur":7251, "ph":"X", "name": "CheckInputSignature",  "args": { "detail":"C_Android_arm32 iz17/8vcra0ciaufn.o" }}
+,{ "pid":12345, "tid":32, "ts":1775473411233034, "dur":112, "ph":"X", "name": "OutputFilesMissingFor",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":32, "ts":1775473411233148, "dur":93918, "ph":"X", "name": "WaitingForWork", "cname":"thread_state_sleeping",  "args": { "detail":"" }}
+,{ "pid":12345, "tid":0, "ts":1775473411337593, "dur":1600, "ph":"X", "name": "ProfilerWriteOutput" }
+,
