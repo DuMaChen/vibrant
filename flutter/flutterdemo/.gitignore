@@ -43,3 +43,22 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+
+# Unity 生成的临时文件
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Uu]ser[Ss]ettings/
+
+# 其他常见忽略
+*.csproj
+*.sln
+*.userprefs
+Builds/
+Il2CppOutputProject/
+.vs/
+.idea/
+*.apk
+*.unitypackage
