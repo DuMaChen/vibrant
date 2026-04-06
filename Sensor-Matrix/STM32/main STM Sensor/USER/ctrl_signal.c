@@ -26,11 +26,13 @@
 #include <stdint.h>
 #include <string.h>
 
-extern uint32_t packet_count;
 extern uint8_t data_recording;
 extern uint8_t device_active;
 extern uint8_t allocated_device_id;
 extern uint32_t current_seq;
+extern uint32_t acknowledged_seq;
+extern uint32_t last_received_seq;   // 最后成功接收的包序列号
+extern uint32_t nak_waiting_for_seq; // 正在等待重传的序列号
 extern uint32_t last_tx_time;
 
 extern rx_queue_t rx_queue;
@@ -40,6 +42,7 @@ extern uint8_t local_unicast_addr[5];
 extern const uint8_t RX_ADDRESS[5]; // 引用Si24R1中的广播地址
 
 extern DeviceState dev_state;
+extern NakStatus nak_status;
 
 volatile CtrlSignalTypedef send_ctrl_packet;
 volatile uint32_t main_timestamp;
@@ -83,7 +86,10 @@ uint8_t send_ack(uint32_t *last_seq_num, uint8_t target_id, uint8_t comm_flag,
   }
 
   // 使用随机退避避免冲突
-  uint32_t random_delay = rand() % 10 + 5; // 10-25ms随机延时
+	uint8_t fallback_num = allocated_device_id % 12;
+  uint32_t random_delay =
+      2 * (rand() % 20 + fallback_num); // 1-55ms随机延时，间隔6ms
+  // printf("#%d: Delay %d ms\r\n", allocated_device_id, random_delay);
   delay_ms(random_delay);
 
   // 发送数据
@@ -110,12 +116,12 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal, const char *extra_info,
   // 计算校验和
   ctrl_signal->checksum = calc_checksum(ctrl_signal); // 校验和
 
-  printf("Ctrl packet To be sent: ");
-  uint8_t *ctrl_signal_ptr = (uint8_t *)ctrl_signal;
-  for (int i = 0; i < PAYLOAD_SIZE; i++) {
-    printf("%02X ", ctrl_signal_ptr[i]);
-  }
-  printf("\r\n");
+  //  printf("Ctrl packet To be sent: ");
+  //  uint8_t *ctrl_signal_ptr = (uint8_t *)ctrl_signal;
+  //  for (int i = 0; i < PAYLOAD_SIZE; i++) {
+  //    printf("%02X ", ctrl_signal_ptr[i]);
+  //  }
+  //  printf("\r\n");
   tx_queue_put(&tx_ctrl_queue, (uint8_t *)ctrl_signal,
                ctrl_signal->sequence_num, ctrl_signal->timestamp);
   uint8_t status;
@@ -155,21 +161,22 @@ uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal, const char *extra_info,
 
   SI24R1_RX_Mode();
 
-  packet_count++;
-  // 打印发送结果
-  if (status & TX_DS) {
-    printf("Sent [%u] (ACK) : %s | STATUS: 0x%X\r\n", ctrl_signal->sequence_num,
-           extra_info, status);
-  } else if (status & MAX_RT) {
-    printf("Sent [%u] (MAX RT) : %s| STATUS: 0x%X\r\n",
-           ctrl_signal->sequence_num, extra_info, status);
-  } else {
-    printf("Sent [%u] (timeout) : %s| STATUS: 0x%X\r\n",
-           ctrl_signal->sequence_num, extra_info, status);
-  }
-
   // 发送完成后重新使能中断
   NVIC_EnableIRQ(EXTI0_IRQn);
+
+  // 打印发送结果
+  if (status & TX_DS) {
+    printf("#%02X Sent [%u] (ACK) : %s\r\n",
+           ctrl_signal->main_id, ctrl_signal->sequence_num, extra_info);
+  } else if (status & MAX_RT) {
+    printf("#%02X Sent [%u] (MAX RT) : %s\r\n",
+           ctrl_signal->main_id, ctrl_signal->sequence_num, extra_info);
+  } else {
+    printf("#%02X Sent [%u] (timeout) : %s\r\n",
+           ctrl_signal->main_id, ctrl_signal->sequence_num, extra_info);
+  }
+
+
   return 0;
 }
 
@@ -191,11 +198,14 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
 
   CtrlSignalTypedef ctrl_signal;
   memcpy(&ctrl_signal, data, sizeof(CtrlSignalTypedef));
+  last_received_seq = ctrl_signal.sequence_num; // 设置最后收到包的序号
 
   // 1. 校验和验证
   if (calc_checksum(&ctrl_signal) != ctrl_signal.checksum) {
     printf("Invalid checksum: received 0x%X, expected 0x%X\r\n",
            ctrl_signal.checksum, calc_checksum(&ctrl_signal));
+    // 发出NAK重传
+    nak_retransmit_request(last_received_seq);
     return 0;
   }
 
@@ -240,11 +250,15 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
     return 0;
   }
 
-  current_seq = ctrl_signal.sequence_num + 1; // 更新序列号
+  current_seq = ctrl_signal.acknowledged_seq; // 更新序列号
   last_target_id = ctrl_signal.main_id;
 
   // 8. 确认是否需要发送ACK回复/处理
   if (ctrl_signal.flags_extended & FLAG_VALID_SIGNAL) {
+    //		if(ctrl_signal.packet_type & PACKET_TYPE_HANDSHAKES)
+    //		{
+    //			acknowledged_seq = current_seq + 1;
+    //		}
     // 优先级1：紧急停止信号（最高优先级）: RST + EMERGENCY_STOP
     if ((ctrl_signal.comm_flag & COMM_FLAG_RST) &&
         (ctrl_signal.control_signal & CTRL_SIGNAL_EMERGENCY_STOP)) {
@@ -288,20 +302,6 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
 
       return 1;
     }
-    // 优先级2：处理超时重传：RST + TIMEOUT
-    if ((ctrl_signal.comm_flag & COMM_FLAG_TIMEOUT) &&
-        (ctrl_signal.control_signal & CTRL_SIGNAL_RESET)) {
-      printf("NAK signal(TIMEOUT) received (seq: %u)\r\n",
-             ctrl_signal.sequence_num);
-      uint8_t *retransmit_packet;
-      tx_queue_get_by_seq(&tx_queue, ctrl_signal.sequence_num,
-                          retransmit_packet);
-
-      send_ack(&current_seq, last_target_id, COMM_FLAG_ACK, CTRL_SIGNAL_RESET,
-               "Retransmit for NAK", PACKET_TYPE_NAK_RETRANSMIT_RESPONSE,
-               FLAG_IS_RETRANSMIT);
-      return 1;
-    }
 
     // 优先级3：数据记录控制（PSH标志下，按控制信号优先级处理）
     if (ctrl_signal.comm_flag & COMM_FLAG_PSH) {
@@ -317,6 +317,10 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
         dev_state = DEV_STATE_IDLE;
         ICM45686_EnterLowPower();
         device_active = 0;
+        // 重置保活计时器，避免立即触发keepalive
+        NVIC_DisableIRQ(EXTI0_IRQn);
+        keepalive_timestamp = nowtime;
+        NVIC_EnableIRQ(EXTI0_IRQn);
         delay_ms(20);
         return 1;
       }
@@ -358,7 +362,7 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
             &ctrl_signal, CTRL_SIGNAL_START, "START");
         if (start_recording_result == 1) {
           time_sync(ctrl_signal.timestamp);
-          // 【关键】在 time_sync 之后立即设置
+          // 在 time_sync 之后立即设置
           // confirm_timeout，确保不会被中断穿插 禁用中断瞬间保证原子性
           NVIC_DisableIRQ(EXTI0_IRQn);
           confirm_timeout = nowtime;
@@ -388,7 +392,8 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
 
     // 优先级4：SYN同步信号（三次握手初始化）
     if (ctrl_signal.comm_flag & COMM_FLAG_SYN &&
-        ctrl_signal.packet_type & PACKET_TYPE_HANDSHAKES) {
+        ctrl_signal.packet_type & PACKET_TYPE_HANDSHAKES &&
+        ctrl_signal.packet_type & PACKET_TYPE_INITIALIZE) {
       printf("Pairing: 1st SYN handshake received (seq: %u)\r\n",
              ctrl_signal.sequence_num);
       handshaking = 1;
@@ -412,13 +417,25 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
       // 3. 同步时间戳
       time_sync(ctrl_signal.timestamp);
 
-      dev_state = DEV_STATE_HANDSHAKE;
+      // 3.5 重置超时计时器，确保在时间戳同步后立即开始计时
+      NVIC_DisableIRQ(EXTI0_IRQn);
+      confirm_timeout = nowtime;
+      NVIC_EnableIRQ(EXTI0_IRQn);
 
       // 4. 发送第二次握手包（携带单播地址）
       send_ack(&current_seq, last_target_id, COMM_FLAG_ACK | COMM_FLAG_SYN,
                CTRL_SIGNAL_START, "SYN acknowledged, unicast addr sent",
                PACKET_TYPE_HANDSHAKES | PACKET_TYPE_INITIALIZE,
                FLAG_VALID_SIGNAL);
+
+      dev_state = DEV_STATE_HANDSHAKE;
+
+      // 5. 保存第二次握手包的序列号，用于超时重传
+      // current_seq在send_ack中已经递增，所以第二次握手包的序列号是current_seq
+      handshake_seq = current_seq;
+
+      // 6. 重置重试计数
+      nak_retry_count = NAK_MAX_RETRY_COUNT;
 
       return 1;
     }
@@ -442,7 +459,13 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
         initialize();
         handshaking = 0;
         dev_state = DEV_STATE_IDLE; // 握手完成，回到空闲
+        // 确保保活计时器从当前时间开始，避免立即触发keepalive
+        NVIC_DisableIRQ(EXTI0_IRQn);
         keepalive_timestamp = nowtime;
+        confirm_timeout = nowtime;
+        NVIC_EnableIRQ(EXTI0_IRQn);
+        // 重置重试计数
+        nak_retry_count = NAK_MAX_RETRY_COUNT;
         return 1;
       }
       // 处理其他信号的二次确认（第三次握手）
@@ -526,6 +549,8 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
     if (ctrl_signal.packet_type &
         PACKET_TYPE_NAK_RETRANSMIT_REQUEST) // 要求重传
     {
+      printf("NAK signal(TIMEOUT) received (seq: %u)\r\n",
+             ctrl_signal.sequence_num);
       // 从发送缓冲区查找原包
       uint8_t original_data[PAYLOAD_SIZE];
       uint32_t original_timestamp;
@@ -538,18 +563,23 @@ uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {
         return 0;
       }
       return nak_retransmit_response(ctrl_signal.acknowledged_seq);
+    
     } else {
       printf("Signal received (seq: %u), no need for response\r\n",
              ctrl_signal.sequence_num);
       return 1;
     }
-  }
+  } else {
+      printf("Signal received (seq: %u), no need for response\r\n",
+             ctrl_signal.sequence_num);
+      return 1;
+    }
 
   // 未识别信号
   printf("Unrecognized control signal (flag: 0x%X, signal: 0x%X)\r\n",
          ctrl_signal.comm_flag, ctrl_signal.control_signal);
-  send_ack(&current_seq, last_target_id, COMM_FLAG_ERROR, 0x00,
-           "Unrecognized signal", PACKET_TYPE_CONTROL, FLAG_VALID_SIGNAL);
+  //  send_ack(&current_seq, last_target_id, COMM_FLAG_ERROR, 0x00,
+  //           "Unrecognized signal", PACKET_TYPE_CONTROL, FLAG_VALID_SIGNAL);
   return 0;
 }
 
@@ -562,7 +592,7 @@ uint8_t handshake_for_control_signal(const CtrlSignalTypedef *ctrl_signal,
     // 第二阶段：最终启动命令
     printf("Final %s command confirmed.\r\n", msg);
     return 1;
-  } else {
+  } else if (dev_state == DEV_STATE_IDLE || dev_state == DEV_STATE_PAUSED) {
     printf("1st %s signal received (seq: %u)\r\n", msg,
            ctrl_signal->sequence_num);
     send_ack(&current_seq, last_target_id, COMM_FLAG_SYN | COMM_FLAG_ACK,
@@ -570,28 +600,24 @@ uint8_t handshake_for_control_signal(const CtrlSignalTypedef *ctrl_signal,
              ctrl_signal->packet_type, FLAG_VALID_SIGNAL);
     dev_state = DEV_STATE_WAIT_CONFIRM;
     return 0;
+  } else {
+    return -1;
   }
 }
 
 // 构造NAK，请求ESP32主机重传指定序列号的包
 uint8_t nak_retransmit_request(uint32_t acknowledged_seq) {
-  // 取出发送队列中符合要求序号的包
-  CtrlSignalTypedef *last_signal;
-  if (!tx_queue_get_by_seq(&tx_queue, acknowledged_seq,
-                           (uint8_t *)last_signal)) {
-    printf("No cached signal found for acknowledged seq %d", acknowledged_seq);
-    return 0;
-  }
-  // 准备ack数据
+  // 准备NAK Request数据
   memset((void *)&send_ctrl_packet, 0, sizeof(CtrlSignalTypedef));
   send_ctrl_packet.main_id = allocated_device_id;
-  send_ctrl_packet.target_id = last_signal->target_id;
+  send_ctrl_packet.target_id = last_target_id;
   send_ctrl_packet.version_type = VERSION_TYPE;
 
-  send_ctrl_packet.control_signal = last_signal->control_signal;
-  send_ctrl_packet.comm_flag = last_signal->comm_flag;
+  send_ctrl_packet.control_signal = CTRL_SIGNAL_SYNC;
+  send_ctrl_packet.comm_flag = COMM_FLAG_TIMEOUT;
   send_ctrl_packet.timestamp = nowtime;
-  send_ctrl_packet.sequence_num = acknowledged_seq; // 序列号
+  send_ctrl_packet.sequence_num = current_seq; // 序列号
+  send_ctrl_packet.acknowledged_seq = acknowledged_seq;
 
   // 填充单播地址（仅在地址已生成时）
   if (memcmp(local_unicast_addr, "\x00\x00\x00\x00\x00", 5) != 0) {
@@ -599,8 +625,10 @@ uint8_t nak_retransmit_request(uint32_t acknowledged_seq) {
   }
 
   // 使用随机退避避免冲突
-  uint32_t random_delay = rand() % 10 + 15; // 随机延时
+  uint32_t random_delay = 6 * (rand() % 10) + 1; // 1-55ms随机延时，间隔6ms
   delay_ms(random_delay);
+
+  nak_retry_count--;
 
   // 发送数据
   return send_ctrl_signal((CtrlSignalTypedef *)&send_ctrl_packet, "NAK Request",
@@ -611,7 +639,7 @@ uint8_t nak_retransmit_request(uint32_t acknowledged_seq) {
 uint8_t nak_retransmit_response(uint32_t acknowledged_seq) {
   // 取出发送队列中要求序号的包
   CtrlSignalTypedef *last_signal;
-  if (!tx_queue_get_by_seq(&tx_queue, acknowledged_seq,
+  if (!tx_queue_get_by_seq(&tx_ctrl_queue, acknowledged_seq,
                            (uint8_t *)last_signal)) {
     printf("No cached signal found for acknowledged seq %d", acknowledged_seq);
     return 0;
@@ -620,7 +648,7 @@ uint8_t nak_retransmit_response(uint32_t acknowledged_seq) {
   memcpy((void *)&send_ctrl_packet, last_signal, sizeof(CtrlSignalTypedef));
 
   // 使用随机退避避免冲突
-  uint32_t random_delay = rand() % 10 + 15; // 随机延时
+  int random_delay = 6 * (rand() % 10) + 1; // 1-55ms随机延时，间隔6ms
   delay_ms(random_delay);
 
   // 发送数据

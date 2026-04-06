@@ -19,6 +19,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include <stdint.h>
+#include <cstdarg>
 
 #define CONTROLLER_ID 0xFE
 
@@ -181,6 +182,7 @@ typedef struct {
   bool received;            // 是否收到ACK
   uint8_t received_count;   // 收到ACK计数
   bool handshake_completed; // 三次握手是否完成
+  bool timed_out;           // 是否超时（用于区分正常完成和超时完成）
 } AckWaitCondition;
 
 // 【新增】ACK等待结果结构体（用于返回结果）
@@ -212,6 +214,14 @@ typedef struct {
 #define MAX_ACK_WAIT_MS 2000
 
 extern SemaphoreHandle_t g_print_mutex;
+
+void safe_print(const char *str);
+void safe_print(int n);
+void safe_println();
+void safe_println(int n);
+// void safe_println(const char *str);
+void safe_println(const char *format, ...);
+void safe_printf(const char *format, ...);
 
 void tx_queue_init(TxQueue *q);
 bool tx_queue_put(TxQueue *q, const uint8_t *data, uint32_t seq,
@@ -248,7 +258,7 @@ uint8_t send_ble_ack(uint8_t target_id, uint8_t comm_flag, uint8_t ctrl_signal,
                      uint32_t sequence_num, uint32_t timestamp,
                      uint8_t optional_alloc_id);
 
-void sensor_task(void *param);
+void boot_sensor_task(void *param);
 bool check_device_cache_has_seq(uint8_t device_idx, uint16_t target_seq);
 bool get_data_from_cache(uint8_t device_idx, uint16_t target_seq,
                          uint8_t *out_data);
@@ -265,8 +275,8 @@ void cancel_ack_waiter(uint8_t device_idx);
 void ack_processor_task(void *param);
 void nak_handler_task(void *param);
 void check_ack_timeouts();
-// 同步等待ACK完成的辅助函数
 AckWaitResult wait_for_all_acks(EventGroupHandle_t event_group,
-                                uint8_t device_count, uint32_t timeout_ms);
+                                uint8_t expected_device_count,
+                                uint32_t timeout_ms);
 
 #endif // _COMM_TYPEDEF_HPP_

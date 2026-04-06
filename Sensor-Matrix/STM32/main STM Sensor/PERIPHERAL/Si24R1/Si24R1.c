@@ -88,7 +88,7 @@ void SI24R1_Config(void) {
   // 配置寄存器:
   SI24R1_Write_Reg(W_REGISTER | SETUP_RETR, 0x1A); // 500us, 10次重发
   SI24R1_Write_Reg(W_REGISTER | FEATURE,
-                   0x05); // 使能动态载荷, 使能ACK载荷, 使能动态ACK
+	0x05); // 使能动态载荷, 使能ACK载荷, 不使能动态ACK
   SI24R1_Write_Reg(W_REGISTER | EN_AA, 0x01);     // 使能动态地址0000
   SI24R1_Write_Reg(W_REGISTER | EN_RXADDR, 0x01); // 使能接收地址
   SI24R1_Write_Reg(W_REGISTER | RF_CH, CHANNEL);  // 通道
@@ -271,7 +271,7 @@ void GPIO_Configuration(void) {
       NVIC_PriorityGroup_2); // 分组2（2位抢占优先级，2位子优先级）
   NVIC_InitStructure.NVIC_IRQChannel = EXTI0_IRQn;
   NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority =
-      0x01; // 中等抢占优先级（高于普通任务）
+      0x00; // 最高抢占优先级,确保Si24R1接收中断能及时响应
   NVIC_InitStructure.NVIC_IRQChannelSubPriority = 0x00; // 子优先级0
   NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
   NVIC_Init(&NVIC_InitStructure);

@@ -10,7 +10,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import '../models/ctrl_signal.dart';
-import '../models/mpu9250_data.dart';
+import '../models/imu_data_packet.dart';
 import '../services/model_manager.dart';
 import '../services/api_service.dart';
 import '../services/upload_manager.dart';
@@ -46,10 +46,10 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   // MPU9250数据相关
   List<AngleDataPoint> angleDataPoints = [];
   List<AccelDataPoint> accelDataPoints = []; // 新增
-  MPU9250Data? latestMPU9250Data;
-  List<MPU9250Data> sessionData = [];
-  Map<int, List<MPU9250Data>> sensorDataMap = {}; // 按传感器ID分组存储数据
-  Map<int, MPU9250Data> _latestSensorData = {};
+  IMUDataPacket? latestMPU9250Data;
+  List<IMUDataPacket> sessionData = [];
+  Map<int, List<IMUDataPacket>> sensorDataMap = {}; // 按传感器ID分组存储数据
+  Map<int, IMUDataPacket> _latestSensorData = {};
   Timer? _predictionTimer;
   int _requiredSensorCount = 2; // 需要的传感器数量，根据实际情况调整
   DateTime? connectionStartTime;
@@ -624,7 +624,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   // 处理传感器数据包
   void _handleSensorDataPacket(List<int> data) {
     if (data.length == 32) {
-      MPU9250Data? mpu9250Data = MPU9250Data.fromBytes(data);
+      IMUDataPacket? mpu9250Data = IMUDataPacket.fromBytes(data);
       if (mpu9250Data != null) {
         _processMPU9250DataBySensor(mpu9250Data);
         // 减少Toast频率，避免UI卡顿，只在录制状态下显示录制数据计数
@@ -673,7 +673,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   }
 
   // 按传感器ID处理MPU9250数据
-  void _processMPU9250DataBySensor(MPU9250Data data) {
+  void _processMPU9250DataBySensor(IMUDataPacket data) {
     try {
       // 数据有效性检查
       if (!_isValidAngleData(data)) {
@@ -745,7 +745,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     List<int> sortedSensorIds = _latestSensorData.keys.toList()..sort();
 
     for (int sensorId in sortedSensorIds) {
-      MPU9250Data data = _latestSensorData[sensorId]!;
+      IMUDataPacket data = _latestSensorData[sensorId]!;
       // 提取单个传感器的6特征（陀螺仪3轴+加速度3轴）
       List<double> singleSensorFeatures = _extract6AxisFeatures(data);
 
@@ -767,7 +767,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   }
 
   // 数据有效性检查
-  bool _isValidAngleData(MPU9250Data data) {
+  bool _isValidAngleData(IMUDataPacket data) {
     // 检查角度值是否在合理范围内
     if (data.anglePitch.abs() > 180 ||
         data.angleRoll.abs() > 180 ||
@@ -902,7 +902,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     });
   }
 
-  List<double> _extract6AxisFeatures(MPU9250Data data) {
+  List<double> _extract6AxisFeatures(IMUDataPacket data) {
     // 特征顺序严格匹配scaler_info.json：gyroX_dps → gyroY_dps → gyroZ_dps → accelX_mg → accelY_mg → accelZ_mg
     return [
       data.gyroDps[0].toDouble(),  // 陀螺仪X轴（°/s）
@@ -1078,13 +1078,13 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     csvContent.writeln(
       '# 数据格式: 传感器ID,包序号,数据标志,传感器ID,陀螺仪X,陀螺仪Y,陀螺仪Z,加速度X,加速度Y,加速度Z,俯仰角,横滚角,偏航角,时间戳,接收时间',
     );
-    csvContent.writeln('SensorID,${MPU9250Data.csvHeader()}');
+    csvContent.writeln('SensorID,${IMUDataPacket.csvHeader()}');
 
     // 按传感器ID排序并写入数据
     List<int> sortedSensorIds = sensorDataMap.keys.toList()..sort();
     for (int sensorId in sortedSensorIds) {
-      List<MPU9250Data> dataList = sensorDataMap[sensorId]!;
-      for (MPU9250Data data in dataList) {
+      List<IMUDataPacket> dataList = sensorDataMap[sensorId]!;
+      for (IMUDataPacket data in dataList) {
         csvContent.writeln('$sensorId,${data.toCsvString()}');
       }
     }
@@ -1116,7 +1116,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     // 按传感器ID组织数据
     sensorDataMap.forEach((sensorId, dataList) {
       List<Map<String, dynamic>> sensorDataJson = [];
-      for (MPU9250Data data in dataList) {
+      for (IMUDataPacket data in dataList) {
         sensorDataJson.add({
           'timestamp': data.receivedTime.toIso8601String(),
           'accelerometer': {
@@ -1169,13 +1169,13 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     // 按传感器ID排序并写入数据
     List<int> sortedSensorIds = sensorDataMap.keys.toList()..sort();
     for (int sensorId in sortedSensorIds) {
-      List<MPU9250Data> dataList = sensorDataMap[sensorId]!;
+      List<IMUDataPacket> dataList = sensorDataMap[sensorId]!;
       txtContent.writeln(
         '--- 传感器 ${sensorId.toString().padLeft(2, '0')} (${dataList.length}条数据) ---',
       );
 
       for (int i = 0; i < dataList.length; i++) {
-        MPU9250Data data = dataList[i];
+        IMUDataPacket data = dataList[i];
         txtContent.writeln('数据点 ${(i + 1).toString().padLeft(4, '0')}:');
         txtContent.writeln('  时间戳: ${data.receivedTime.toIso8601String()}');
         txtContent.writeln(
@@ -1237,9 +1237,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       csvContent.writeln('# 设备ID: $currentDeviceId');
       csvContent.writeln('# 数据点数量: ${sessionData.length}');
       csvContent.writeln('# 数据格式: CSV');
-      csvContent.writeln(MPU9250Data.csvHeader());
+      csvContent.writeln(IMUDataPacket.csvHeader());
 
-      for (MPU9250Data data in sessionData) {
+      for (IMUDataPacket data in sessionData) {
         csvContent.writeln(data.toCsvString());
       }
 
@@ -1306,9 +1306,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   }
 
   // 构建加速度图表
-  Widget _buildAccelChart(int sensorId, List<MPU9250Data> dataList) {
+  Widget _buildAccelChart(int sensorId, List<IMUDataPacket> dataList) {
     // 准备图表数据，只显示最近的数据点
-    List<MPU9250Data> recentData = dataList.length > maxDataPoints
+    List<IMUDataPacket> recentData = dataList.length > maxDataPoints
         ? dataList.sublist(dataList.length - maxDataPoints)
         : dataList;
 
@@ -1479,7 +1479,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   }
 
   // 构建陀螺仪图例
-  Widget _buildGyroLegend(int sensorId, MPU9250Data? latestData) {
+  Widget _buildGyroLegend(int sensorId, IMUDataPacket? latestData) {
     if (latestData == null) {
       return const SizedBox.shrink();
     }
@@ -1507,9 +1507,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   }
 
   // 构建陀螺仪图表
-  Widget _buildGyroChart(int sensorId, List<MPU9250Data> dataList) {
+  Widget _buildGyroChart(int sensorId, List<IMUDataPacket> dataList) {
     // 准备图表数据，只显示最近的数据点
-    List<MPU9250Data> recentData = dataList.length > maxDataPoints
+    List<IMUDataPacket> recentData = dataList.length > maxDataPoints
         ? dataList.sublist(dataList.length - maxDataPoints)
         : dataList;
 
@@ -1688,7 +1688,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   }
 
   // 构建加速度图例
-  Widget _buildAccelLegend(int sensorId, MPU9250Data? latestData) {
+  Widget _buildAccelLegend(int sensorId, IMUDataPacket? latestData) {
     if (latestData == null) {
       return const SizedBox.shrink();
     }
@@ -1761,9 +1761,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   }
 
   // 构建单个传感器的图表
-  Widget _buildSensorChart(int sensorId, List<MPU9250Data> dataList) {
+  Widget _buildSensorChart(int sensorId, List<IMUDataPacket> dataList) {
     // 准备图表数据，只显示最近的数据点
-    List<MPU9250Data> recentData = dataList.length > maxDataPoints
+    List<IMUDataPacket> recentData = dataList.length > maxDataPoints
         ? dataList.sublist(dataList.length - maxDataPoints)
         : dataList;
 
@@ -2119,7 +2119,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   }
 
   // 构建传感器图例
-  Widget _buildSensorLegend(int sensorId, MPU9250Data? latestData) {
+  Widget _buildSensorLegend(int sensorId, IMUDataPacket? latestData) {
     if (latestData == null) {
       return const SizedBox.shrink();
     }
