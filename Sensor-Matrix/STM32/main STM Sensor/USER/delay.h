@@ -29,5 +29,7 @@ void delay_ms(uint32_t nms);
 void delay_us(uint32_t nus);
 uint32_t GetSystemTime(void);
 void Initial_Timer3(void);
+uint32_t get_local_micros(void);
+uint32_t get_global_micros(void);
 
 #endif /* __DELAY_H */

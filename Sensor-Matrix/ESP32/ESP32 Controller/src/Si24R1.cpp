@@ -1,20 +1,36 @@
-#include <Arduino.h>
-#include <SPI.h>
+/*
+  ESP32-S3 Main Controller for Vibrant Motion Program
+  with:
+  Si24R1 2.4GHz Wireless Module
+  ESP32-S3 Microcontroller
+
+        Version 2.0.0, 260406 
+
+        control.cpp 
+
+  Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
+*/
+
+
+// #include <Arduino.h>
 #include <cstdint>
 #include "Si24R1.h"
+#include "print.h"
 
  // 全局SPI互斥锁
 extern SemaphoreHandle_t g_spi_mutex;
+
+// 在这里进行真正的内存分配和初始化
+SPIClass hspi(HSPI); 
 
 void SI24R1_Config(void) {
   digitalWrite(CE_PIN, LOW);
 
   // 基本配置
   SI24R1_Write_Reg(W_REGISTER | CONFIG, 0x0F);     // 开启CRC校验,开启接收模块
-  SI24R1_Write_Reg(W_REGISTER | SETUP_RETR, 0x1A); // 500us +10次重传
-  SI24R1_Write_Reg(W_REGISTER | FEATURE,
-                   0x07); // 使能动态载荷, 使能ACK载荷, 使能动态ACK
-  SI24R1_Write_Reg(W_REGISTER | EN_AA, 0x01);     // 使能P0自动应答
+  SI24R1_Write_Reg(W_REGISTER | SETUP_RETR, 0x00); // 0次重发，不需要重传
+  SI24R1_Write_Reg(W_REGISTER | FEATURE, 0x00);    // 关闭所有特性
+  SI24R1_Write_Reg(W_REGISTER | EN_AA, 0x00);     // 不使能P0自动应答
   SI24R1_Write_Reg(W_REGISTER | EN_RXADDR, 0x01); // 使能P0数据通道
   SI24R1_Write_Reg(W_REGISTER | RF_CH, CHANNEL);  // 设置频道
   SI24R1_Write_Reg(W_REGISTER | RF_SETUP, 0x0F);  // 2Mbps, 0dBm
@@ -155,27 +171,6 @@ void SI24R1_TxPacket(uint8_t *txbuf) {
   SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
 }
 
-// 设置为发送模式并指定目标单播地址字节
-void SI24R1_TX_Unicast_Mode(uint8_t *unicast_addr) {
-  digitalWrite(CE_PIN, LOW);
-
-  // 配置为发送模式
-  uint8_t config = SI24R1_Read_Reg(CONFIG);
-  config &= ~0x01; // PRIM_RX = 0
-  SI24R1_Write_Reg(W_REGISTER | CONFIG, config);
-
-  // 设置目标单播地址
-  SI24R1_Write_Buf(W_REGISTER | TX_ADDR, unicast_addr, 5);
-
-  // 清空发送缓冲区
-  digitalWrite(CSN_PIN, LOW);
-  SPIx_ReadWriteByte(FLUSH_TX);
-  digitalWrite(CSN_PIN, HIGH);
-
-  // 清除状态标志位
-  SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
-  delayMicroseconds(100);
-}
 
 // 设置为接收模式
 void SI24R1_RX_Mode(void) {

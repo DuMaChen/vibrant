@@ -100,7 +100,7 @@ uint8_t SPI2_ReadWriteByte(uint8_t data) {
   }
   SPI_I2S_SendData(SPI2, data);
 
-  timeout = 0xFFFF;
+  timeout = 1000;
   // 等待RXNE标志，带超时
   while (SPI_I2S_GetFlagStatus(SPI2, SPI_I2S_FLAG_RXNE) == RESET) {
     if (--timeout == 0) {

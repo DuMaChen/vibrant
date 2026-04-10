@@ -5,7 +5,6 @@
 #include "common.h"
 #include "control.h"
 #include <Arduino.h>
-#include <esp_mac.h> // 包含 MAC 相关 API
 
 #include <BLE2902.h>
 #include <BLEDevice.h>
@@ -26,15 +25,23 @@
 #include <string.h>
 #include <vector>
 
-// static_assert(PAYLOAD_SIZE == sizeof(CtrlSignalTypedef),
-//               "PAYLOAD_SIZE must match CtrlSignalTypedef size!");
-
-// 事件标志定义
-#define BOOT_SENSORS_EVENT (1 << 0)
+// 设备状态机定义
+typedef enum {
+    ESP32_STATE_NOT_INITIALIZED = 0, // ESP32尚未初始化，也未与设备建立连接
+    ESP32_STATE_CONNECTED_WITHOUT_INITIALIZED = 1, // ESP32连接到设备，但尚未启动
+    ESP32_STATE_BEACONING = 2, // ESP32完成启动后的节点发现，正常工作并等待指令
+    ESP32_STATE_RECORDING = 3, // ESP32正在录制，转发节点群发来的数据包
+    ESP32_STATE_PAUSED = 4, // ESP32暂停录制，可恢复或停止
+    ESP32_STATE_DISCONNECTED = 5, // ESP32与设备暂时断连，超时后自动重置
+    ESP32_STATE_ERROR = 255 // ESP32设备发生错误
+}MainControllerState;
 
 uint16_t get_active_nodes();
-void add_device(uint8_t device_id);
+void add_device(uint8_t device_id, uint32_t device_uid_hash);
+bool is_device_exist_by_hash(uint32_t uid_hash);
 int find_device_index(uint8_t device_id);
 void update_device_data(uint8_t device_id, uint16_t seq, uint8_t *data);
+
+uint8_t boot_sensors(void);
 
 #endif

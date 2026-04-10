@@ -19,6 +19,7 @@ import '../services/upload_manager.dart';
 enum PacketType {
   ackControl, // ACK控制信号包
   sensorData, // 传感器数据包
+  nodeHealth, // 节点健康通报包
   unknown, // 未知类型
 }
 
@@ -33,8 +34,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   List<BluetoothDevice> deviceList = [];
   List<BluetoothDevice> filteredDeviceList = [];
   BluetoothDevice? connectedDevice;
-  BluetoothCharacteristic? writeCharacteristic;
-  BluetoothCharacteristic? readCharacteristic;
+  BluetoothCharacteristic? controlCharacteristic;   // 只写 - 发控制命令
+  BluetoothCharacteristic? statusCharacteristic;    // Notify - 收状态
+  BluetoothCharacteristic? dataStreamCharacteristic; // Notify - 收IMU数据
   bool isScanning = false;
   bool isConnected = false;
 
@@ -43,10 +45,13 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   String sendData = "显示发送的数据";
   String receiveData = "显示接收的数据";
 
+  // static const String SERVICE_UUID = "你的128位服务UUID";
+
+
   // MPU9250数据相关
   List<AngleDataPoint> angleDataPoints = [];
   List<AccelDataPoint> accelDataPoints = []; // 新增
-  IMUDataPacket? latestMPU9250Data;
+  IMUDataPacket? latestIMUData;
   List<IMUDataPacket> sessionData = [];
   Map<int, List<IMUDataPacket>> sensorDataMap = {}; // 按传感器ID分组存储数据
   Map<int, IMUDataPacket> _latestSensorData = {};
@@ -281,6 +286,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
 
       // 设置连接超时
       await device.connect(timeout: const Duration(seconds: 15));
+      final mtu = await device.requestMtu(247);  // 请求247字节的MTU
       connectedDevice = device;
 
       // 初始化数据会话
@@ -292,66 +298,148 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       // 发现服务
       List<BluetoothService> services = await device.discoverServices();
 
-      bool foundCharacteristics = false;
+      bool foundService = false;
 
-      // 查找合适的服务和特征
+
       for (BluetoothService service in services) {
-        for (BluetoothCharacteristic characteristic
-            in service.characteristics) {
-          if (characteristic.properties.write) {
-            writeCharacteristic = characteristic;
-            foundCharacteristics = true;
+        for (BluetoothCharacteristic characteristic in service.characteristics) {
+          final uuidStr = characteristic.uuid.toString().toLowerCase();
+
+          // 匹配控制特征 (Write)
+          if (uuidStr == CONTROL_CHAR_UUID.toLowerCase()) {
+            if (characteristic.properties.write || characteristic.properties.writeWithoutResponse) {
+              controlCharacteristic = characteristic;
+              // print('✓ 控制特征已绑定: ${characteristic.uuid}');
+              // print('  支持Write: ${characteristic.properties.write}');
+              // print('  支持WriteNR: ${characteristic.properties.writeWithoutResponse}');
+            }
           }
-          if (characteristic.properties.read ||
-              characteristic.properties.notify) {
-            readCharacteristic = characteristic;
-            foundCharacteristics = true;
-            // 启用通知
+
+          // 匹配状态特征 (Notify)
+          else if (uuidStr == STATUS_CHAR_UUID.toLowerCase()) {
             if (characteristic.properties.notify) {
+              statusCharacteristic = characteristic;
+              // print('✓ 状态特征已绑定: ${characteristic.uuid}');
+
+              // 启用通知并监听
               await characteristic.setNotifyValue(true);
               characteristic.lastValueStream.listen(
-                (value) {
-                  _onDataReceived(value);
-                },
-                onError: (error) {
-                  print('数据接收流错误: $error');
-                  _showToast('数据接收出错');
-                },
+                    (value) => _onStatusReceived(value),
+                onError: (error) => print('状态流错误: $error'),
               );
             }
           }
+
+          // 匹配数据流特征 (Notify)
+          else if (uuidStr == DATA_STREAM_CHAR_UUID.toLowerCase()) {
+            if (characteristic.properties.notify) {
+              dataStreamCharacteristic = characteristic;
+              print('✓ 数据流特征已绑定: ${characteristic.uuid}');
+
+              // 启用通知并监听
+              await characteristic.setNotifyValue(true);
+              characteristic.lastValueStream.listen(
+                    (value) => _onDataStreamReceived(value),
+                onError: (error) => print('数据流错误: $error'),
+              );
+            }
+          }
+
+          foundService = controlCharacteristic != null
+              && statusCharacteristic != null
+              && dataStreamCharacteristic !=null;
         }
       }
 
-      if (!foundCharacteristics) {
-        throw Exception('未找到合适的蓝牙特征');
+      // 5. 验证所有必需特征是否找到
+      if (!foundService) {
+        throw Exception('未找到目标服务');
       }
 
+      if (controlCharacteristic == null) {
+        throw Exception('未找到控制特征');
+      }
+      if (statusCharacteristic == null) {
+        throw Exception('未找到状态特征');
+      }
+      if (dataStreamCharacteristic == null) {
+        throw Exception('未找到数据流特征');
+      }
+
+      isConnected = true;
       setState(() {
         isConnected = true;
       });
-      _showToast("连接成功，开始接收传感器数据...");
+      _showToast("连接成功，MTU: $mtu");
+
     } catch (e) {
-      print('连接设备失败: $e');
       _showToast("连接失败: $e");
-
-      // 清理连接状态
-      if (connectedDevice != null) {
-        try {
-          await connectedDevice!.disconnect();
-        } catch (disconnectError) {
-          print('断开连接时出错: $disconnectError');
-        }
-      }
-
-      setState(() {
-        connectedDevice = null;
-        isConnected = false;
-        writeCharacteristic = null;
-        readCharacteristic = null;
-      });
+      await disconnect();
     }
   }
+
+  // 发送控制命令到ESP32
+  Future<void> sendControlCommand(List<int> command) async {
+    if (controlCharacteristic == null || !isConnected) {
+      throw Exception('未连接或控制特征未就绪');
+    }
+
+    // 根据数据大小和紧急程度选择写入方式
+    final useWriteWithResponse = command.length <= 40; // 小数据用有响应
+
+    try {
+      await controlCharacteristic!.write(
+        command,
+        withoutResponse: !useWriteWithResponse,  // 大数据用无响应写入
+      );
+      print('控制命令已发送: ${command.map((e) => e.toRadixString(16)).join(' ')}');
+    } catch (e) {
+      print('发送控制命令失败: $e');
+      rethrow;
+    }
+  }
+
+  // 处理状态通知（低频，如电池、连接状态、错误码）
+  void _onStatusReceived(List<int> value) {
+    if (value.isEmpty) return;
+
+    print('收到状态数据: ${value.length} bytes');
+    // 解析状态帧...
+    // 例如: [状态码(1) + 载荷(n)]
+  }
+
+  // 处理IMU数据流（高频，大包247字节）
+  void _onDataStreamReceived(List<int> value) {
+    if (value.isEmpty) return;
+
+    // MTU 247 意味着每包最大244字节有效数据（3字节ATT头）
+    // 如果IMU数据更大，需要在这里做分包重组
+    print('收到IMU数据: ${value.length} bytes');
+
+    // TODO:解析IMU数据帧...
+    // 建议帧格式: [帧头(2) + 序列号(1) + 传感器数据(n) + 校验(1)]
+  }
+
+  Future<void> disconnect() async {
+    // 清理通知订阅
+    if (statusCharacteristic != null) {
+      await statusCharacteristic!.setNotifyValue(false);
+    }
+    if (dataStreamCharacteristic != null) {
+      await dataStreamCharacteristic!.setNotifyValue(false);
+    }
+
+    if (connectedDevice != null) {
+      await connectedDevice!.disconnect();
+    }
+
+    connectedDevice = null;
+    controlCharacteristic = null;
+    statusCharacteristic = null;
+    dataStreamCharacteristic = null;
+    isConnected = false;
+  }
+
 
   // 断开连接
   Future<void> _disconnectDevice() async {
@@ -363,14 +451,16 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       setState(() {
         connectedDevice = null;
         isConnected = false;
-        writeCharacteristic = null;
-        readCharacteristic = null;
+        controlCharacteristic = null;
+        statusCharacteristic = null;
+        dataStreamCharacteristic = null;
       });
       _showToast("设备已断开连接，数据已保存");
     }
   }
 
   // 发送数据
+  @Deprecated('废弃注释')
   Future<void> _sendData() async {
     String inputText = _inputController.text;
     if (inputText.isEmpty) {
@@ -682,7 +772,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       }
 
       setState(() {
-        latestMPU9250Data = data;
+        latestIMUData = data;
         // 录制状态下保存数据
         if (_isRecording) {
           if (sessionData.length > 10000) {

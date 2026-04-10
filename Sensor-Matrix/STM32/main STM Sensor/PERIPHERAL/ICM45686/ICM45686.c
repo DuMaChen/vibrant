@@ -5,7 +5,7 @@
   ICM45686 9-Axis IMU Sensor
   STM32F103C8T6 ARM Cortex-M3 Microcontroller
 	
-	Version 1.1.1, 260128 
+	Version 2.0.0, 260407
 	
 	ICM45686.c
 
@@ -30,6 +30,7 @@
 static inv_imu_device_t icm45686_dev;
 
 #define M_PI (float)3.1415926535
+	
 typedef struct {
   float x;
   float y;
@@ -39,10 +40,13 @@ typedef struct {
 // 姿态解算相关全局变量
 static volatile float exInt, eyInt, ezInt;                        // 误差积分
 static volatile float q0 = 1.0f, q1 = 0.0f, q2 = 0.0f, q3 = 0.0f; // 四元数
-static volatile uint32_t lastUpdate, now;                         // 时间戳
-static float gyro_offset[3] = {0};                                // 陀螺仪零偏
+static volatile uint32_t lastUpdate_us;                         // 时间戳
+// 全局零偏数组（原始 LSB 单位）
+static float gyro_offset[3] = {0, 0, 0};                                 // 陀螺仪零偏
 xyz_f_t north, west;                                              // 方向向量
 static float TTangles_gyro[7]; // 传感器原始数据缓存
+
+
 
 /************************** SPI读写函数 **************************/
 static int icm45686_read_regs(uint8_t reg, uint8_t *buf, uint32_t len) {
@@ -187,7 +191,7 @@ uint8_t ICM45686_Init(int use_ln, int accel_en, int gyro_en) {
   // 初始化姿态解算变量
   exInt = eyInt = ezInt = 0.0f;
   delay_ms(350);
-  lastUpdate = nowtime;
+  lastUpdate_us = get_global_micros();
 
   return ICM45686_OK;
 }
@@ -239,171 +243,203 @@ static float invSqrt(float x) {
 }
 
 // 计算陀螺仪方差（用于零偏校准）
-static void calGyroVariance(float data[], int length, float sqrResult[],
-                            float avgResult[]) {
-  static double Gyro_fill[3][300] = {0};
-  static double Gyro_total[3] = {0};
-  static double sqrGyro_total[3] = {0};
-  static int GyroinitFlag = 0;
-  static int GyroCount = 0;
-  double tmplen = length;
+//static void calGyroVariance(float data[], int length, float sqrResult[],
+//                            float avgResult[]) {
+//  static double Gyro_fill[3][300] = {0};
+//  static double Gyro_total[3] = {0};
+//  static double sqrGyro_total[3] = {0};
+//  static int GyroinitFlag = 0;
+//  static int GyroCount = 0;
+//  double tmplen = length;
 
-  for (int i = 0; i < 3; i++) {
-    if (GyroinitFlag) {
-      Gyro_total[i] -= Gyro_fill[i][GyroCount];
-      sqrGyro_total[i] -= Gyro_fill[i][GyroCount] * Gyro_fill[i][GyroCount];
-    }
-    Gyro_fill[i][GyroCount] = data[i];
-    Gyro_total[i] += data[i];
-    sqrGyro_total[i] += data[i] * data[i];
-  }
+//  for (int i = 0; i < 3; i++) {
+//    if (GyroinitFlag) {
+//      Gyro_total[i] -= Gyro_fill[i][GyroCount];
+//      sqrGyro_total[i] -= Gyro_fill[i][GyroCount] * Gyro_fill[i][GyroCount];
+//    }
+//    Gyro_fill[i][GyroCount] = data[i];
+//    Gyro_total[i] += data[i];
+//    sqrGyro_total[i] += data[i] * data[i];
+//  }
 
-  GyroCount++;
-  if (GyroCount >= length) {
-    GyroCount = 0;
-    GyroinitFlag = 1;
-  }
+//  GyroCount++;
+//  if (GyroCount >= length) {
+//    GyroCount = 0;
+//    GyroinitFlag = 1;
+//  }
 
-  if (GyroinitFlag) {
-    for (int i = 0; i < 3; i++) {
-      avgResult[i] = (float)(Gyro_total[i] / tmplen);
-      sqrResult[i] =
-          (float)((sqrGyro_total[i] - Gyro_total[i] * Gyro_total[i] / tmplen) /
-                  tmplen);
-    }
-  } else {
-    for (int i = 0; i < 3; i++) {
-      avgResult[i] = 0;
-      sqrResult[i] = 100;
-    }
-  }
-}
+//  if (GyroinitFlag) {
+//    for (int i = 0; i < 3; i++) {
+//      avgResult[i] = (float)(Gyro_total[i] / tmplen);
+//      sqrResult[i] =
+//          (float)((sqrGyro_total[i] - Gyro_total[i] * Gyro_total[i] / tmplen) /
+//                  tmplen);
+//    }
+//  } else {
+//    for (int i = 0; i < 3; i++) {
+//      avgResult[i] = 0;
+//      sqrResult[i] = 100;
+//    }
+//  }
+//}
 
 // 校准陀螺仪零偏
-void ICM45686_CalibrateGyro(void) {
-  float sqrResult[3], avgResult[3];
+void ICM45686_CalibrateGyro(float gyro[3]) {
+  static float Gyro_fill[3][100] = {0}; // 优化：由 double[300] 改为 float[100]，大幅节约RAM
+  static int GyroCount = 0;
   static int CalCount = 0;
-  float gyro_data[3] = {TTangles_gyro[3], TTangles_gyro[4], TTangles_gyro[5]};
+  static int is_filled = 0;
+  
+  // 存入新数据
+  Gyro_fill[0][GyroCount] = gyro[0];
+  Gyro_fill[1][GyroCount] = gyro[1];
+  Gyro_fill[2][GyroCount] = gyro[2];
+  
+  GyroCount++;
+  if (GyroCount >= 100) {
+      GyroCount = 0;
+      is_filled = 1;
+  }
 
-  calGyroVariance(gyro_data, 100, sqrResult, avgResult);
-  if (sqrResult[0] < 0.02f && sqrResult[1] < 0.02f && sqrResult[2] < 0.02f &&
-      CalCount >= 99) {
-    gyro_offset[0] = avgResult[0];
-    gyro_offset[1] = avgResult[1];
-    gyro_offset[2] = avgResult[2];
-    exInt = eyInt = ezInt = 0; // 重置误差积分
-    CalCount = 0;
-    // printf("陀螺仪校准完成\r\n");
-  } else if (CalCount < 100) {
-    CalCount++;
+  // 数组未满前不进行校准
+  if (!is_filled) return;
+
+  // 安全遍历求和（杜绝浮点相消导致的长期漂移）
+  float sum[3] = {0}, sum_sq[3] = {0};
+  for (int i = 0; i < 100; i++) {
+      for(int axis=0; axis<3; axis++) {
+          sum[axis] += Gyro_fill[axis][i];
+          sum_sq[axis] += Gyro_fill[axis][i] * Gyro_fill[axis][i];
+      }
+  }
+
+  float variance[3];
+  for (int axis = 0; axis < 3; axis++) {
+      float mean = sum[axis] / 100.0f;
+      // 方差 = E[X^2] - (E[X])^2
+      variance[axis] = (sum_sq[axis] / 100.0f) - (mean * mean);
+  }
+
+  // 判断是否处于绝对静止状态（阈值 0.02f 对应 dps 已经非常严格）
+  if (variance[0] < 0.02f && variance[1] < 0.02f && variance[2] < 0.02f) {
+      CalCount++;
+      if (CalCount >= 100) { // 连续约 1 秒静止
+          gyro_offset[0] = sum[0] / 100.0f;
+          gyro_offset[1] = sum[1] / 100.0f;
+          gyro_offset[2] = sum[2] / 100.0f;
+          exInt = eyInt = ezInt = 0.0f; // 重置积分，消除累积误差
+          CalCount = 0;
+          // printf("Gyro Calibrated!\r\n"); // 调试用
+      }
+  } else {
+      CalCount = 0; // 一旦有震动，打断校准计时
   }
 }
 
-// AHRS姿态更新（Madgwick算法）
-#define Kp 0.5f   // 比例增益
-#define Ki 0.001f // 积分增益
-static void IMU_AHRSupdate(float gx, float gy, float gz, float ax, float ay,
-                           float az) {
-  float norm, halfT;
-  float vx, vy, vz;
-  float ex, ey, ez;
-  float tempq0, tempq1, tempq2, tempq3;
-  float q0q0, q0q1, q0q2, q0q3, q1q1, q1q2, q1q3, q2q2, q2q3, q3q3;
+// Mahony 算法增益
+#define Kp 0.5f 
+#define Ki 0.001f
+/**
+ * @brief  获取AI模型所需的四元数和线性加速度特征
+ * @param  quat_out     输出参数：四元数数组 (缩放系数 10000)
+ * @param  lin_acc_out  输出参数：线性加速度数组 (单位 mg)
+ * @param  raw_acc      输出参数：供直接打包的原始加速度
+ * @param  raw_gyro     输出参数：供直接打包的原始角速度
+ */
+void ICM45686_GetAHRSFeatures(int16_t *quat_out, int16_t *lin_acc_out, int16_t *raw_acc_out, int16_t *raw_gyro_out) 
+{
+    float accel[3], gyro[3], temp;
+    
+    // 假设此函数读取后，accel已经是g，gyro已经是dps
+    ICM45686_GetRawData(accel, gyro, &temp); 
+    
+    // 执行实时校准
+    ICM45686_CalibrateGyro(gyro);
 
-  // 计算时间间隔（微秒转秒，取半）
-  now = nowtime;
-  if (now < lastUpdate) {
-    halfT =
-        (float)(now + (0xFFFF - lastUpdate)) / 100000000.0f; // 假设定时器16位
-  } else {
-    halfT = (float)(now - lastUpdate) / 100000000.0f;
-  }
-  lastUpdate = now;
+    // 1. 保存原始 16 位 LSB 数据供无线发送 (逆向除以 SCALE)
+    // 这样上位机收到后依然能还原出真实的 float，同时无线端只传输 2字节
+    for(int i=0; i<3; i++) {
+        raw_acc_out[i]  = (int16_t)(accel[i] / ACCEL_SCALE);
+        raw_gyro_out[i] = (int16_t)(gyro[i] / GYRO_SCALE);
+    }
 
-  // 加速度计数据归一化
-  norm = invSqrt(ax * ax + ay * ay + az * az);
-  ax *= norm;
-  ay *= norm;
-  az *= norm;
+    // 2. 陀螺仪去零偏并转换为 rad/s 
+    float gx = (gyro[0] - gyro_offset[0]) * (M_PI / 180.0f);
+    float gy = (gyro[1] - gyro_offset[1]) * (M_PI / 180.0f);
+    float gz = (gyro[2] - gyro_offset[2]) * (M_PI / 180.0f);
 
-  // 四元数相关中间量
-  q0q0 = q0 * q0;
-  q0q1 = q0 * q1;
-  q0q2 = q0 * q2;
-  q0q3 = q0 * q3;
-  q1q1 = q1 * q1;
-  q1q2 = q1 * q2;
-  q1q3 = q1 * q3;
-  q2q2 = q2 * q2;
-  q2q3 = q2 * q3;
-  q3q3 = q3 * q3;
+    // 3. 计算时间间隔 dt (微秒时钟)
+    uint32_t now = get_global_micros(); 
+    if (lastUpdate_us == 0) lastUpdate_us = now; 
+    float dt = (float)(now - lastUpdate_us) / 1000000.0f;
+    lastUpdate_us = now;
+    float halfT = dt * 0.5f;
 
-  // 估计重力方向向量
-  vx = 2 * (q1q3 - q0q2);
-  vy = 2 * (q0q1 + q2q3);
-  vz = q0q0 - q1q1 - q2q2 + q3q3;
+    // 4. 加速度计数据归一化
+    // 注意：accel 已经是 g 为单位，直接用即可，不需要再除系数
+    float ax = accel[0], ay = accel[1], az = accel[2];
+    float norm = invSqrt(ax * ax + ay * ay + az * az);
+    ax *= norm; ay *= norm; az *= norm;
 
-  // 计算方向向量（用于导航）
-  north.x = 1 - 2 * (q3q3 + q2q2);
-  north.y = 2 * (-q0q3 + q1q2);
-  north.z = 2 * (q0q2 - q1q3);
-  west.x = 2 * (q0q3 + q1q2);
-  west.y = 1 - 2 * (q3q3 + q1q1);
-  west.z = 2 * (-q0q1 + q2q3);
+    // 5. Mahony 核心解算
+    float vx = 2.0f * (q1 * q3 - q0 * q2);
+    float vy = 2.0f * (q0 * q1 + q2 * q3);
+    float vz = q0 * q0 - q1 * q1 - q2 * q2 + q3 * q3;
 
-  // 计算误差（加速度计与估计重力的叉积）
-  ex = ay * vz - az * vy;
-  ey = az * vx - ax * vz;
-  ez = ax * vy - ay * vx;
+    float ex = ay * vz - az * vy;
+    float ey = az * vx - ax * vz;
+    float ez = ax * vy - ay * vx;
 
-  // 误差积分
-  if (ex != 0 && ey != 0 && ez != 0) {
     exInt += ex * Ki * halfT;
     eyInt += ey * Ki * halfT;
     ezInt += ez * Ki * halfT;
 
-    // 校正陀螺仪数据
     gx += Kp * ex + exInt;
     gy += Kp * ey + eyInt;
     gz += Kp * ez + ezInt;
-  }
 
-  // 四元数微分方程更新
-  tempq0 = q0 + (-q1 * gx - q2 * gy - q3 * gz) * halfT;
-  tempq1 = q1 + (q0 * gx + q2 * gz - q3 * gy) * halfT;
-  tempq2 = q2 + (q0 * gy - q1 * gz + q3 * gx) * halfT;
-  tempq3 = q3 + (q0 * gz + q1 * gy - q2 * gx) * halfT;
+    float tempq0 = q0 + (-q1 * gx - q2 * gy - q3 * gz) * halfT;
+    float tempq1 = q1 + ( q0 * gx + q2 * gz - q3 * gy) * halfT;
+    float tempq2 = q2 + ( q0 * gy - q1 * gz + q3 * gx) * halfT;
+    float tempq3 = q3 + ( q0 * gz + q1 * gy - q2 * gx) * halfT;
 
-  // 四元数归一化
-  norm = invSqrt(tempq0 * tempq0 + tempq1 * tempq1 + tempq2 * tempq2 +
-                 tempq3 * tempq3);
-  q0 = tempq0 * norm;
-  q1 = tempq1 * norm;
-  q2 = tempq2 * norm;
-  q3 = tempq3 * norm;
+    norm = invSqrt(tempq0 * tempq0 + tempq1 * tempq1 + tempq2 * tempq2 + tempq3 * tempq3);
+    q0 = tempq0 * norm; q1 = tempq1 * norm; q2 = tempq2 * norm; q3 = tempq3 * norm;
+
+    // 6. 核心特征输出：计算剥离重力的“纯线性加速度” (mg)
+    // accel[i]是带重力的绝对物理加速度(g)，v系列是1g重力在各轴的投影
+    lin_acc_out[0] = (int16_t)((accel[0] - vx) * 1000.0f);
+    lin_acc_out[1] = (int16_t)((accel[1] - vy) * 1000.0f);
+    lin_acc_out[2] = (int16_t)((accel[2] - vz) * 1000.0f);
+
+    // 7. 核心特征输出：缩放四元数
+    quat_out[0] = (int16_t)(q0 * 10000.0f);
+    quat_out[1] = (int16_t)(q1 * 10000.0f);
+    quat_out[2] = (int16_t)(q2 * 10000.0f);
+    quat_out[3] = (int16_t)(q3 * 10000.0f);
 }
 
 // 获取姿态角（yaw/pitch/roll，单位：度）
-void ICM45686_GetYawPitchRoll(float *ypr) {
-  float accel[3], gyro[3], temp;
-  ICM45686_GetRawData(accel, gyro, &temp); // 读取最新数据
-  ICM45686_CalibrateGyro();                // 实时校准陀螺仪
+//void ICM45686_GetYawPitchRoll(float *ypr) {
+//  float accel[3], gyro[3], temp;
+//  ICM45686_GetRawData(accel, gyro, &temp); // 读取最新数据
+//  ICM45686_CalibrateGyro();                // 实时校准陀螺仪
 
-  // 陀螺仪数据去零偏并转换为弧度/秒
-  float gx = (gyro[0] - gyro_offset[0]) * M_PI / 180.0f;
-  float gy = (gyro[1] - gyro_offset[1]) * M_PI / 180.0f;
-  float gz = (gyro[2] - gyro_offset[2]) * M_PI / 180.0f;
+//  // 陀螺仪数据去零偏并转换为弧度/秒
+//  float gx = (gyro[0] - gyro_offset[0]) * M_PI / 180.0f;
+//  float gy = (gyro[1] - gyro_offset[1]) * M_PI / 180.0f;
+//  float gz = (gyro[2] - gyro_offset[2]) * M_PI / 180.0f;
 
-  // 更新姿态
-  IMU_AHRSupdate(gx, gy, gz, accel[0], accel[1], accel[2]);
+//  // 更新姿态
+//  IMU_AHRSupdate(gx, gy, gz, accel[0], accel[1], accel[2]);
 
-  // 四元数转欧拉角
-  ypr[0] = -atan2(2 * (q1 * q2 + q0 * q3), -2 * (q2 * q2 + q3 * q3) + 1) * 180 /
-           M_PI;                                         // yaw
-  ypr[1] = -asin(-2 * (q1 * q3 - q0 * q2)) * 180 / M_PI; // pitch
-  ypr[2] = atan2(2 * (q2 * q3 + q0 * q1), -2 * (q1 * q1 + q2 * q2) + 1) * 180 /
-           M_PI; // roll
-}
+//  // 四元数转欧拉角
+//  ypr[0] = -atan2(2 * (q1 * q2 + q0 * q3), -2 * (q2 * q2 + q3 * q3) + 1) * 180 /
+//           M_PI;                                         // yaw
+//  ypr[1] = -asin(-2 * (q1 * q3 - q0 * q2)) * 180 / M_PI; // pitch
+//  ypr[2] = atan2(2 * (q2 * q3 + q0 * q1), -2 * (q1 * q1 + q2 * q2) + 1) * 180 /
+//           M_PI; // roll
+//}
 
 // 获取原始数据缓存
 void ICM45686_GetRawCache(float *cache) {

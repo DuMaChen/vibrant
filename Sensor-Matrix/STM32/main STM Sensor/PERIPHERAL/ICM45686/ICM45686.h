@@ -5,7 +5,7 @@
   ICM45686 9-Axis IMU Sensor
   STM32F103C8T6 ARM Cortex-M3 Microcontroller
 	
-	Version 1.1.1, 260128 
+	Version 2.0.0, 260407
 	
 	ICM45686.h
 
@@ -37,13 +37,13 @@ uint8_t ICM45686_Init(int use_ln, int accel_en, int gyro_en);
 int ICM45686_GetRawData(float accel_mg[3], float gyro_dps[3], float *temp_degc);
 
 static float invSqrt(float x);
-static void calGyroVariance(float data[], int length, float sqrResult[],
-                            float avgResult[]);
-void ICM45686_CalibrateGyro(void);
-static void IMU_AHRSupdate(float gx, float gy, float gz, float ax, float ay,
-                           float az);
+//static void calGyroVariance(float data[], int length, float sqrResult[],
+//                            float avgResult[]);
+//void ICM45686_CalibrateGyro(void);
+void ICM45686_CalibrateGyro(float gyro[3]);
+void ICM45686_GetAHRSFeatures(int16_t *quat_out, int16_t *lin_acc_out, int16_t *raw_acc, int16_t *raw_gyro);
 
-void ICM45686_GetYawPitchRoll(float *ypr);
+//void ICM45686_GetYawPitchRoll(float *ypr);
 void ICM45686_GetRawCache(float *cache);
 
 void ICM45686_EnterShutdown(void);

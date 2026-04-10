@@ -54,8 +54,9 @@ void USART1_Init(uint32_t baudrate)
     USART_ITConfig(USART1, USART_IT_TC, ENABLE);
     
     // 配置NVIC
+		NVIC_PriorityGroupConfig(NVIC_PriorityGroup_4); // 4位全部用于抢占优先级
     NVIC_InitStructure.NVIC_IRQChannel = USART1_IRQn;
-    NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 1;
+    NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 5; // 串口打印属于低贱任务，闲时慢慢打即可
     NVIC_InitStructure.NVIC_IRQChannelSubPriority = 1;
     NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
     NVIC_Init(&NVIC_InitStructure);
@@ -78,13 +79,21 @@ void usart_start_tx(void)
 // 重定向printf到USART1（非阻塞版本）
 int fputc(int ch, FILE *f)
 {
-    // 将字符放入环形缓冲区
+	// 1. 关闭串口中断，进入临界区，防止此时 TC 中断触发
+    USART_ITConfig(USART1, USART_IT_TC, DISABLE);
+    // 2. 将字符放入环形缓冲区
     ringbuf_put(&print_rb, (uint8_t *)&ch, 1);
     
-    // 如果发送空闲，启动发送
+    // 3. 如果发送处于空闲状态，则手动“点火”触发第一个字节发送
     if (!usart_tx_busy) {
-        usart_start_tx();
+        usart_tx_busy = 1;
+        uint8_t tx_byte;
+        ringbuf_get(&print_rb, &tx_byte, 1);
+        USART_SendData(USART1, tx_byte); 
     }
+    
+    // 4. 重新打开串口中断，离开临界区
+    USART_ITConfig(USART1, USART_IT_TC, ENABLE);
     
     return ch;
 }

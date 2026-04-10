@@ -86,10 +86,9 @@ void SI24R1_Config(void) {
   GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
 
   // 配置寄存器:
-  SI24R1_Write_Reg(W_REGISTER | SETUP_RETR, 0x1A); // 500us, 10次重发
-  SI24R1_Write_Reg(W_REGISTER | FEATURE,
-	0x05); // 使能动态载荷, 使能ACK载荷, 不使能动态ACK
-  SI24R1_Write_Reg(W_REGISTER | EN_AA, 0x01);     // 使能动态地址0000
+  SI24R1_Write_Reg(W_REGISTER | SETUP_RETR, 0x00); // 0次重发，不需要重传
+  SI24R1_Write_Reg(W_REGISTER | FEATURE, 0x00);
+  SI24R1_Write_Reg(W_REGISTER | EN_AA, 0x00);     // 不使能自动应答
   SI24R1_Write_Reg(W_REGISTER | EN_RXADDR, 0x01); // 使能接收地址
   SI24R1_Write_Reg(W_REGISTER | RF_CH, CHANNEL);  // 通道
   SI24R1_Write_Reg(W_REGISTER | RF_SETUP, 0x0F);  // 2Mbps, 0dBm
@@ -141,31 +140,71 @@ uint8_t SI24R1_Check(void) {
   return 0; // 存在
 }
 
+// 发送模式
+void SI24R1_TX_Mode(void) {
+  // 进入临界区，防止此时外部中断打断 SPI 通信
+  NVIC_DisableIRQ(EXTI0_IRQn);
+
+  GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+
+  // 配置为发送模式 (PRIM_RX = 0)
+  uint8_t config = SI24R1_Read_Reg(CONFIG);
+  config &= ~0x01; 
+  SI24R1_Write_Reg(W_REGISTER | CONFIG, config);
+
+  // 清空发送缓冲区
+  GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+  SPIx_ReadWriteByte(FLUSH_TX);
+  GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+
+  // 清除状态标志
+  SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT | RX_DR);
+  
+  // 留出一点点时间让芯片内部状态机切换
+  delay_us(20); 
+  
+  // 此时不解锁，因为马上要发数据
+}
+
+
 // 发送数据包
 void SI24R1_TxPacket(uint8_t *txbuf) {
-  GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+  // 注意：调用此函数前必须已调用 SI24R1_TX_Mode()，此时在锁内
 
-  // 写TX_PAYLOAD
+  // 将 32 字节写入 TX FIFO
   SI24R1_Write_Buf(W_TX_PAYLOAD, txbuf, PAYLOAD_SIZE);
 
-  // 启动发送
+  // 触发发射：CE 产生一个大于 10us 的高电平脉冲
   GPIO_SetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
-  delay_us(300); // 延时300us以确保数据包发送完成
-  GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+  delay_us(15); 
+  GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN); // 迅速拉低，节省功耗，芯片会自动完成本次 FIFO 的发送
+
+  uint32_t timeout = 4000; 
+  uint8_t status = 0;
+  while (1) {
+    status = SI24R1_Read_Reg(STATUS);
+    if (status & (TX_DS | MAX_RT)) break; // 只要完成或失败都跳出
+    if (--timeout == 0) break;
+  }
 	
-	delay_us(250); // 新增：等待模式切换稳定
+	if ((status & MAX_RT) || timeout == 0) {
+    SI24R1_Write_Reg(FLUSH_TX, 0);
+  }
+
+  // 发射结束，清除标志位
+  SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
 }
 
 // 接收模式
 void SI24R1_RX_Mode(void) {
   GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
 
-  // 设置为接收模式
+  // 设置为接收模式 (PRIM_RX = 1)
   uint8_t config = SI24R1_Read_Reg(CONFIG);
-  config |= 0x01; // PRIM_RX = 1
+  config |= 0x01; 
   SI24R1_Write_Reg(W_REGISTER | CONFIG, config);
 
-  // 清除RX FIFO
+  // 清除 RX FIFO
   GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
   SPIx_ReadWriteByte(FLUSH_RX);
   GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
@@ -173,54 +212,40 @@ void SI24R1_RX_Mode(void) {
   // 清除所有中断标志位
   SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR | TX_DS | MAX_RT);
 
-  // 延时250us以确保进入接收模式
-  delay_us(250);
-
+  // 启动接收
   GPIO_SetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
+  
+  // 【时序修正】：从 CE 拉高到 PLL 锁定完毕能够接收空中信号，芯片手册规定需 130us。
+  // 这个延时必须放在 CE 拉高之后！
+  delay_us(130); 
+
+  // 解锁！离开临界区。此时 EXTI0 恢复工作，一旦有信号飞来，立即进入中断。
+  NVIC_EnableIRQ(EXTI0_IRQn);
 }
 
-void SI24R1_EnableDualAddressListening(uint8_t *unicast_addr, const uint8_t *broadcast_addr) {
-  GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN); // 进入配置模式
+//void SI24R1_EnableDualAddressListening(uint8_t *unicast_addr, const uint8_t *broadcast_addr) {
+//  GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN); // 进入配置模式
 
-  // 使能P0（单播）和P1（广播）接收通道
-  SI24R1_Write_Reg(W_REGISTER | EN_RXADDR, 0x03); // 0b00000011
+//  // 使能P0（单播）和P1（广播）接收通道
+//  SI24R1_Write_Reg(W_REGISTER | EN_RXADDR, 0x03); // 0b00000011
 
-  // 配置P0为单播地址
-  SI24R1_Write_Buf(W_REGISTER | RX_ADDR_P0, unicast_addr, 5);
-  // 配置P1为广播地址
-  SI24R1_Write_Buf(W_REGISTER | RX_ADDR_P1, (uint8_t*)broadcast_addr, 5);
+//  // 配置P0为单播地址
+//  SI24R1_Write_Buf(W_REGISTER | RX_ADDR_P0, unicast_addr, 5);
+//  // 配置P1为广播地址
+//  SI24R1_Write_Buf(W_REGISTER | RX_ADDR_P1, (uint8_t*)broadcast_addr, 5);
 
-  // 设置两个通道的数据长度（与 payload 一致）
-  SI24R1_Write_Reg(W_REGISTER | RX_PW_P0, PAYLOAD_SIZE);
-  SI24R1_Write_Reg(W_REGISTER | RX_PW_P1, PAYLOAD_SIZE);
+//  // 设置两个通道的数据长度（与 payload 一致）
+//  SI24R1_Write_Reg(W_REGISTER | RX_PW_P0, PAYLOAD_SIZE);
+//  SI24R1_Write_Reg(W_REGISTER | RX_PW_P1, PAYLOAD_SIZE);
 
-  // 清除中断标志和FIFO
-  SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR | TX_DS | MAX_RT);
-  GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
-  SPIx_ReadWriteByte(FLUSH_RX);
-  GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+//  // 清除中断标志和FIFO
+//  SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR | TX_DS | MAX_RT);
+//  GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
+//  SPIx_ReadWriteByte(FLUSH_RX);
+//  GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
 
-  delay_us(250);
-  GPIO_SetBits(SI24R1_CE_PORT, SI24R1_CE_PIN); // 进入接收模式
-}
-
-// 发送模式
-void SI24R1_TX_Mode(void) {
-  GPIO_ResetBits(SI24R1_CE_PORT, SI24R1_CE_PIN);
-
-  // 设置为发送模式
-  uint8_t config = SI24R1_Read_Reg(CONFIG);
-  config &= ~0x01; // PRIM_RX = 0
-  SI24R1_Write_Reg(W_REGISTER | CONFIG, config);
-
-  // ???????
-  GPIO_ResetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
-  SPIx_ReadWriteByte(FLUSH_TX);
-  GPIO_SetBits(SI24R1_CSN_PORT, SI24R1_CSN_PIN);
-
-  // ??????
-  SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
-}
+//  GPIO_SetBits(SI24R1_CE_PORT, SI24R1_CE_PIN); // 进入接收模式
+//}
 
 // 进入掉电模式
 void SI24R1_EnterPowerDown(void) {
@@ -267,11 +292,9 @@ void GPIO_Configuration(void) {
   EXTI_Init(&EXTI_InitStructure);
 
   // 4. 配置NVIC中断优先级
-  NVIC_PriorityGroupConfig(
-      NVIC_PriorityGroup_2); // 分组2（2位抢占优先级，2位子优先级）
+  NVIC_PriorityGroupConfig(NVIC_PriorityGroup_4); // 4位全部用于抢占优先级
   NVIC_InitStructure.NVIC_IRQChannel = EXTI0_IRQn;
-  NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority =
-      0x00; // 最高抢占优先级,确保Si24R1接收中断能及时响应
+  NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 2; // Si24R1 接收中断优先级中等，第一时间把数据搬进内存队列
   NVIC_InitStructure.NVIC_IRQChannelSubPriority = 0x00; // 子优先级0
   NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
   NVIC_Init(&NVIC_InitStructure);

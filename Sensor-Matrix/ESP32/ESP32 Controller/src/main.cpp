@@ -4,7 +4,7 @@
   Si24R1 2.4GHz Wireless Module
   ESP32-S3 Microcontroller
 
-        Version 1.2.2, 260227
+        Version 2.0.1, 260410
 
         main.cpp
 
@@ -12,13 +12,12 @@
 */
 
 #include "main.h"
-#include "control.h "
+#include "Si24R1.h"
+#include "bleControl.h"
 #include "control.h"
+#include "print.h"
 #include <Arduino.h>
 #include <cstdint>
-
-EventGroupHandle_t boot_sensors_event_group = NULL;
-TaskHandle_t boot_sensors_task_handle = NULL;
 
 // 全局打印互斥锁
 SemaphoreHandle_t g_print_mutex = NULL;
@@ -26,12 +25,13 @@ SemaphoreHandle_t g_print_mutex = NULL;
 SemaphoreHandle_t g_spi_mutex = NULL;
 // 全局发送队列互斥锁
 SemaphoreHandle_t g_txqueue_mutex = NULL;
+// 接收队列互斥锁
+SemaphoreHandle_t g_rxqueue_mutex = NULL;
 
 // 全局变量
 uint8_t rx_buffer[PAYLOAD_SIZE];
 uint32_t last_tx_time = 0;
 uint32_t start_sync_cd = 0;
-uint32_t received_count = 0;
 uint32_t current_seq = 1;
 
 CtrlQueue g_tx_queue; // ESP32发送缓冲区
@@ -39,40 +39,58 @@ CtrlQueue g_rx_queue; // ESP32接收缓冲区
 
 // 维护当前正在广播的全局信标帧
 RF_Packet_t current_beacon;
-bool has_valid_beacon = false;
+volatile bool has_valid_beacon = false;
+volatile uint32_t last_beacon_time;
+
+// 维护Flutter应用程序发来的上一条指令
+BleControlPkt_t latest_ble_signal;
 
 // 串口复位命令检测相关变量
 char serialResetCmd[4] = {0}; // 存储接收"RST"命令
 uint8_t serialCmdIndex = 0;   // 命令字符索引
 
-std::vector<DeviceInfo> connected_devices; // 设备列表
-bool is_initialized = false; // 指示设备是否完成全部初始化，可开始工作
+std::vector<DeviceInfo> connected_devices;  // 设备列表
+MainControllerState current_state; // ESP32主控设备当前状态
 
 // BLE 配置
 #define bleServerName "ESP32-S3-RF-BLE"
+// 1个主服务
 #define SERVICE_UUID "91bad492-b950-4226-aa2b-4ede9fa42f59"
-#define RF_DATA_CHARACTERISTIC_UUID "cba1d466-344c-4be3-ab3f-189f80dd7518"
 
-bool deviceConnected = false; // BLE设备连接状态
-BLECharacteristic
-    rfDataCharacteristic(RF_DATA_CHARACTERISTIC_UUID,
-                         BLECharacteristic::PROPERTY_READ |
-                             BLECharacteristic::PROPERTY_WRITE |
-                             BLECharacteristic::PROPERTY_NOTIFY |
-                             BLECharacteristic::PROPERTY_INDICATE); // BLE特征
+// 3个独立特征的 UUID
+#define CONTROL_CHAR_UUID                                                      \
+  "11111111-344c-4be3-ab3f-189f80dd7518" // 控制 (接收Flutter写)
+#define STATUS_CHAR_UUID                                                       \
+  "22222222-344c-4be3-ab3f-189f80dd7518" // 状态 (向Flutter发Notify)
+#define DATA_STREAM_CHAR_UUID                                                  \
+  "cba1d466-344c-4be3-ab3f-189f80dd7518" // 数据流 (向Flutter发Notify)
+
+// 定义为全局指针，方便在主循环中调用 .notify() 发送数据
+BLECharacteristic *pControlCharacteristic = nullptr;
+BLECharacteristic *pStatusCharacteristic = nullptr;
+BLECharacteristic *pDataStreamCharacteristic = nullptr;
 
 // BLE服务器回调
 class MyServerCallbacks : public BLEServerCallbacks {
   void onConnect(BLEServer *pServer) {
-    deviceConnected = true;
+    if (!connected_devices.empty() &&
+        current_state == ESP32_STATE_DISCONNECTED) {
+      current_state = ESP32_STATE_BEACONING;
+      // TODO: 告知Flutter设备已连接，并告知连接设备列表、状态等信息
+
+    } else {
+      current_state = ESP32_STATE_CONNECTED_WITHOUT_INITIALIZED;
+    }
+
     safe_println("BLE CONNECTED");
     // 连接后禁用广告，减少资源占用
     delay(200);
     pServer->getAdvertising()->stop();
+    // 不需要主动设 MTU，等待 Flutter 调用 requestMtu(247) 即可
   };
 
   void onDisconnect(BLEServer *pServer) {
-    deviceConnected = false;
+    current_state = ESP32_STATE_DISCONNECTED;
     safe_println("BLE DISCONNECTED");
     // 断开后重新开始广播
     delay(200);
@@ -80,13 +98,23 @@ class MyServerCallbacks : public BLEServerCallbacks {
   }
 };
 
-// 检测到BLE特征被写后的回调，即监测手机端来的BLE控制信号
-class MyCharacteristicCallbacks : public BLECharacteristicCallbacks {
+class ControlCharacteristicCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic *pCharacteristic) {
-    std::string value = pCharacteristic->getValue();
-    if (value.length() == sizeof(CtrlSignalTypedef)) {
-      // 调用解析函数处理控制信号
-      analyze_ble_ctrl((uint8_t *)value.c_str());
+    std::string rxValue = pCharacteristic->getValue();
+
+    if (rxValue.length() > 0) {
+      // 将接收到的原始字节流转控制结构体
+      if (rxValue.length() == sizeof(BleControlPkt_t)) {
+        BleControlPkt_t *ctrlPkt = (BleControlPkt_t *)rxValue.data();
+
+        analyze_ble_ctrl(ctrlPkt);
+        // TODO: 将收到的指令压入主循环的队列，或者直接修改系统的 global state
+        // 比如: target_system_state = ctrlPkt->cmd_type;
+
+        // 收到指令后，稍后可通过 Status Characteristic 回复 ACK
+      } else {
+        safe_println("ERR:Control BLE Segment size mismatch!");
+      }
     }
   }
 };
@@ -103,6 +131,12 @@ void setup() {
   }
 
   safe_println("P.VibrantMotion, ESP32-S3 Unit, Ver %02X", VERSION_TYPE);
+
+  g_spi_mutex = xSemaphoreCreateMutex();
+  if (g_spi_mutex == NULL) {
+    while (1)
+      ;
+  }
 
   // 初始化Si24R1
   pinMode(CE_PIN, OUTPUT);
@@ -123,48 +157,81 @@ void setup() {
   }
   SI24R1_Config();
   SI24R1_RX_Mode();
-  safe_println("Si24R1 initialized");
+  safe_println("Wireless OK");
 
-  // 初始化发送缓冲区
-  tx_queue_init(&g_tx_queue);
-  ctrl_queue_init(&g_ctrl_queue);
-
-  srand(millis()); // 初始化随机数发生器
-
-  g_spi_mutex = xSemaphoreCreateMutex();
-  if (g_spi_mutex == NULL) {
-    while (1)
-      ;
-  }
   g_txqueue_mutex = xSemaphoreCreateMutex();
   if (g_txqueue_mutex == NULL) {
     while (1)
       ;
   }
 
+  g_rxqueue_mutex = xSemaphoreCreateMutex();
+  if (g_rxqueue_mutex == NULL) {
+    while (1)
+      ;
+  }
+
+  // 初始化发送缓冲区
+  ctrl_queue_init(&g_tx_queue);
+  ctrl_queue_init(&g_rx_queue);
+
+  srand(millis()); // 初始化随机数发生器
+
   // 初始化BLE
+
   BLEDevice::init(bleServerName);
+  BLEDevice::setMTU(247); // 必须设置最大 MTU 支持，允许底层协商达到 247 字节
+
   BLEServer *pServer = BLEDevice::createServer();
   pServer->setCallbacks(new MyServerCallbacks());
 
   // 创建服务和特征
   BLEService *pService = pServer->createService(SERVICE_UUID);
-  pService->addCharacteristic(&rfDataCharacteristic);
-  rfDataCharacteristic.setCallbacks(new MyCharacteristicCallbacks());
-  // 添加BLE2902描述符（必须，用于客户端启用通知）
-  BLEDescriptor rfDataDesc(BLEUUID((uint16_t)0x2901)); // 特征用户描述符UUID
-  rfDataDesc.setValue(
-      "RF Received Data"); // 自定义特征名称（手机端会显示这个字符串）
-  rfDataCharacteristic.addDescriptor(&rfDataDesc);
-  rfDataCharacteristic.addDescriptor(new BLE2902());
+
+  // 控制特征，只写
+  pControlCharacteristic = pService->createCharacteristic(
+      CONTROL_CHAR_UUID,
+      BLECharacteristic::PROPERTY_WRITE |
+          BLECharacteristic::PROPERTY_WRITE_NR // 允许无响应写入，速度更快
+  );
+  pControlCharacteristic->setCallbacks(new ControlCharacteristicCallbacks());
+  // 挂载名称描述符
+  // 【注意】不需要加 BLE2902，因为这个特征不向外发 Notify
+  BLEDescriptor *pCtrlDesc = new BLEDescriptor((uint16_t)0x2901);
+  pCtrlDesc->setValue("Control Stream");
+  pControlCharacteristic->addDescriptor(pCtrlDesc);
+
+  // 状态特征，NOTIFY Only
+  pStatusCharacteristic = pService->createCharacteristic(
+      STATUS_CHAR_UUID, BLECharacteristic::PROPERTY_NOTIFY);
+  pStatusCharacteristic->addDescriptor(
+      new BLE2902()); // 【必须】允许客户端订阅通知
+  BLEDescriptor *pStatusDesc = new BLEDescriptor((uint16_t)0x2901);
+  pStatusDesc->setValue("Status Stream");
+  pStatusCharacteristic->addDescriptor(pStatusDesc);
+
+  // 数据流特征，NOTIFY Only
+  pDataStreamCharacteristic = pService->createCharacteristic(
+      DATA_STREAM_CHAR_UUID, BLECharacteristic::PROPERTY_NOTIFY);
+  pDataStreamCharacteristic->addDescriptor(new BLE2902()); // 【必须】
+  BLEDescriptor *pDataDesc = new BLEDescriptor((uint16_t)0x2901);
+  pDataDesc->setValue("IMU Data Stream");
+  pDataStreamCharacteristic->addDescriptor(pDataDesc);
 
   pService->start();
   BLEAdvertising *pAdvertising = BLEDevice::getAdvertising();
   pAdvertising->addServiceUUID(SERVICE_UUID);
   pAdvertising->setScanResponse(true);
-  pAdvertising->setMinPreferred(0x06); // 广告间隔配置
+  pAdvertising->setMinPreferred(0x06);
+  pAdvertising->setMinPreferred(0x12);
   pServer->getAdvertising()->start();
-  safe_println("BLE initialized.");
+  safe_println("BLE OK");
+  safe_println("MoCap Refined. Turn on your App and Connect:");
+
+  // 初始化全局变量
+  memset(&latest_ble_signal, 0, sizeof(latest_ble_signal));
+
+  boot_sensors();
 }
 
 void loop() {
@@ -204,14 +271,13 @@ void loop() {
   }
 
   // 定期广播信标帧
-  unsigned long current_time = millis();
-  if (current_time - last_beacon_time >= BEACON_INTERVAL_MS) {
+  unsigned long current_time = micros();
+  if (current_time - last_beacon_time >= TDMA_SLOT) {
     last_beacon_time = current_time;
 
     // 尝试从发送队列取出最新的配置帧 (如有新的状态指令，覆盖当前信标)
     RF_Packet_t new_beacon;
-    // 假设您的队列出队函数返回 0/true 表示成功拿到数据
-    if (ctrl_queue_dequeue(&g_tx_queue, &new_beacon)) {
+    if (ctrl_queue_dequeue(&g_tx_queue, &g_txqueue_mutex, &new_beacon)) {
       memcpy(&current_beacon, &new_beacon, sizeof(RF_Packet_t));
       has_valid_beacon = true;
     }
@@ -220,9 +286,9 @@ void loop() {
     if (has_valid_beacon) {
       // 更新全局微秒级时间戳，这是所有 STM32 节点进行 TDMA 对齐的绝对基准！
       if (current_beacon.header.packet_type == PACKET_TYPE_CONTROL) {
-        current_beacon.payload.sync_ctrl.global_timestamp = micros();
+        current_beacon.payload.ctrl.global_timestamp = micros();
       }
-
+      safe_println("BN [%u]", current_seq);
       // 切换模式并发送
       broadcast_beacon_packet(&current_beacon);
     }
@@ -240,15 +306,14 @@ void loop() {
 
     switch (rf->header.packet_type) {
     case PACKET_TYPE_CONTROL:
-      ctrl_queue_enqueue(&g_rx_queue, rf);
+      ctrl_queue_enqueue(&g_rx_queue, &g_rxqueue_mutex, rf);
       break;
     case PACKET_TYPE_DATA:
-      add_device(rf->header.node_id); // 确保设备已在列表
       update_device_data(rf->header.node_id, rf->payload.imu.seq_num,
                          rx_buffer);
 
       // TODO: 数据转发给上层
-      safe_print("Received Sensor Data: ID=");
+      safe_print("Recv Node Data: ID=");
       safe_print(rf->payload.imu.seq_num);
       safe_print(", from #");
       safe_printf("%02X", rf->header.node_id);
@@ -261,14 +326,19 @@ void loop() {
 }
 
 // 添加新设备
-void add_device(uint8_t device_id) {
+void add_device(uint8_t device_id, uint32_t device_uid_hash) {
   if (find_device_index(device_id) == -1) {
-    connected_devices[device_count].device_id = device_id;
-    connected_devices[device_count].last_seq = 0;
-    connected_devices[device_count].device_state = DEVICE_STATE_OK;
-    memset(connected_devices[device_count].latest_data, 0, PAYLOAD_SIZE);
 
-    safe_println("Added new device: 0x%02X", device_id);
+    DeviceInfo new_device;
+    new_device.device_id = device_id;
+    new_device.device_uid_hash = device_uid_hash;
+    new_device.last_seq = 0;
+    new_device.device_state = DEVICE_STATE_OK;
+    memset(new_device.latest_data, 0, PAYLOAD_SIZE);
+
+    connected_devices.push_back(new_device);
+
+    safe_println("Added node: 0x%02X", device_id);
   }
 }
 
@@ -282,134 +352,133 @@ uint16_t get_active_nodes() {
   return result;
 }
 
-// 通过三次握手，自动唤醒周围的STM32从机
+// 辅助函数：通过 hash
+// 检查设备是否已经存在（防止同一个节点多次重发请求导致重复添加）
+bool is_device_exist_by_hash(uint32_t uid_hash) {
+  for (const auto &node : connected_devices) {
+    if (node.device_uid_hash == uid_hash)
+      return true;
+  }
+  return false;
+}
+
+// 通过三次握手(ALOHA阶段)，自动唤醒周围的STM32从机
 uint8_t boot_sensors() {
-  // 向传感器群发送设备发现信号
+  safe_println("Starting sensor discovery...");
+
+  // 1. 向传感器群发送设备发现信号 (DISCOVERY)
   RF_Packet_t syn_signal;
-  memset(&syn_signal, 0, sizeof(syn_signal)); // 先整体清零
-  beacon_signal.header.packet_type = PACKET_TYPE_INITIALIZE_DISCOVERY;
-  beacon_signal.header.node_id = 0xFE;
+  memset(&syn_signal, 0, sizeof(syn_signal));
+  syn_signal.header.packet_type =
+      PACKET_TYPE_INITIALIZE_DISCOVERY; // 使用讨论好的宏
+  syn_signal.header.node_id = 0xFE;
 
-  // 发送SYN
-  send_ctrl_signal(&syn_signal, "SYN (First handshake)",
-                   PACKET_TYPE_HANDSHAKES | PACKET_TYPE_INITIALIZE,
-                   FLAG_VALID_SIGNAL);
-  current_seq++;
+  // 2. 收集从机的注册请求 (带超时机制)
+  const uint32_t HANDSHAKE_TIMEOUT = 1000;
+  uint32_t start_time = millis();
+  uint8_t valid_ack_count = 0;
+  uint8_t next_available_id = 1; // 从1开始分配ID
 
-  // 2. 初始化ACK收集变量
-  CtrlQueue ack_queue;
-  ctrl_queue_init(&ack_queue); // 初始化队列
-  uint8_t valid_ack_count = 0; // 有效从机计数
+  // 清空之前可能残留的设备列表
+  connected_devices.clear();
 
-  const uint32_t HANDSHAKE_TIMEOUT = 600; // 超时时间
-  const uint32_t start_time = millis();
-  uint8_t next_available_id = 1; // 从0开始分配ID
+  // 切换到发送模式并广播发现包
+  broadcast_beacon_packet(&syn_signal);
 
-  // 3. 等待从机ACK（第二次握手）
   while (millis() - start_time < HANDSHAKE_TIMEOUT) {
-    volatile uint8_t status = SI24R1_Read_Reg(STATUS);
+    uint8_t status = SI24R1_Read_Reg(STATUS);
     if (status & RX_DR) {
-      uint8_t rx_buf[PAYLOAD_SIZE];
-      SI24R1_Read_Buf(R_RX_PAYLOAD, rx_buf, PAYLOAD_SIZE);
-      SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
+      uint8_t rx_buffer[PAYLOAD_SIZE];
+      SI24R1_Read_Buf(R_RX_PAYLOAD, rx_buffer, PAYLOAD_SIZE);
+      SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR); // 清除标志
 
-      CtrlSignalTypedef *rx_signal = (CtrlSignalTypedef *)rx_buf;
-      if (!ctrl_queue_enqueue(&ack_queue, rx_signal)) {
-        safe_println("ACK queue full! Dropping packet.");
-      } else {
-        safe_println("ACK cached");
+      RF_Packet_t *rx_signal = (RF_Packet_t *)rx_buffer;
+      safe_println("Got REQ");
+
+      // 判断是否是节点的注册请求 (节点上报 UID Hash)
+      if (rx_signal->header.packet_type == PACKET_TYPE_REQUEST_ID) {
+        uint32_t uid_hash = rx_signal->payload.reg.uid_hash;
+
+        // 查重：防止同一个节点发了两次导致分配两个不同ID
+        if (!is_device_exist_by_hash(uid_hash)) {
+          add_device(next_available_id++, uid_hash);
+          valid_ack_count++;
+        }
       }
     }
+    // 短暂让出CPU，防止看门狗复位
+    delay(1);
   }
-  delay(110);
 
-  // 4. 处理第二次握手包，提取单播地址并发送第三次握手
-  CtrlSignalTypedef rx_signal;
-  while (ctrl_queue_dequeue(&ack_queue, &rx_signal)) {
-    auto rx_checksum = calc_checksum(&rx_signal);
-    if (rx_checksum != rx_signal.checksum) {
-      safe_println(
-          "Invalid checksum: Expected 0x%02X, Got 0x%02X. Sending NAK:",
-          rx_checksum, rx_signal.checksum);
-      continue;
-    }
+  // 3. 创建以5个节点一分页的设备ID-UID映射表，并广播它
+  uint8_t total_nodes = connected_devices.size();
 
-    // 验证是否为有效第二次握手包（ACK+SYN)
-    if ((rx_signal.comm_flag & COMM_FLAG_ACK) &&
-        (rx_signal.comm_flag & COMM_FLAG_SYN) &&
-        (rx_signal.target_id == CONTROLLER_ID ||
-         rx_signal.target_id == TARGET_BROADCAST) &&
-        rx_signal.packet_type & PACKET_TYPE_INITIALIZE &&
-        rx_signal.packet_type & PACKET_TYPE_HANDSHAKES) {
+  if (total_nodes > 0) {
+    uint8_t total_pages = (total_nodes + 4) / 5; // 向上取整计算总页数
 
-      // 提取STM32发送的单播地址
-      uint8_t stm32_unicast_addr[5];
-      memcpy(stm32_unicast_addr, rx_signal.unicast_addr,
-             5); // 从第二次握手包获取单播地址
+    // 由于没有ACK，我们将全套分页映射表循环广播 3 次
+    for (uint8_t repeat = 0; repeat < 3; repeat++) {
 
-      // 分配设备ID并记录
-      uint8_t assigned_id = next_available_id++;
-      valid_ack_count++;
-      safe_println("Assigning ID 0x%02X to device 0x%02X ", assigned_id,
-                   rx_signal.main_id);
+      for (uint8_t page = 0; page < total_pages; page++) {
+        RF_Packet_t assign_pkt;
+        memset(&assign_pkt, 0, sizeof(assign_pkt));
+        assign_pkt.header.packet_type = PACKET_TYPE_ASSIGN_ID;
+        assign_pkt.header.node_id = 0x00;
 
-      delay(1);
-      // 5. 发送第三次握手包（按提取的单播地址发送）
-      // CtrlSignalTypedef third_ack_signal;
-      // memset(&third_ack_signal, 0, sizeof(third_ack_signal));
-      // third_ack_signal.main_id = CONTROLLER_ID;
-      // third_ack_signal.target_id = rx_signal.main_id;
-      // third_ack_signal.control_signal = CTRL_SIGNAL_START;
-      // third_ack_signal.comm_flag = COMM_FLAG_ACK;
-      // third_ack_signal.sequence_num = rx_signal.sequence_num + 1;
-      // third_ack_signal.timestamp = micros();
-      // third_ack_signal.alloc_id = assigned_id;
-      // third_ack_signal.checksum = 0;
-      // third_ack_signal.checksum = calc_checksum(&third_ack_signal);
+        assign_pkt.payload.assign.total_nodes = total_nodes;
+        assign_pkt.payload.assign.page_index = page;
 
-      // if (current_seq != third_ack_signal.sequence_num)
-      //   current_seq = third_ack_signal.sequence_num;
+        uint8_t start_idx = page * 5;
+        uint8_t nodes_in_this_page = 0;
 
-      // // 按STM32提供的单播地址发送第三次握手
-      // send_ctrl_signal(&third_ack_signal, "ACK (Third handshake)",
-      //                  PACKET_TYPE_HANDSHAKES | PACKET_TYPE_INITIALIZE,
-      //                  FLAG_VALID_SIGNAL, stm32_unicast_addr);
+        // 填充本页的最多5个映射关系
+        for (uint8_t i = 0; i < 5; i++) {
+          if (start_idx + i < total_nodes) {
+            assign_pkt.payload.assign.mapping[i].uid_hash =
+                connected_devices[start_idx + i].device_uid_hash;
+            assign_pkt.payload.assign.mapping[i].assigned_id =
+                connected_devices[start_idx + i].device_id;
+            nodes_in_this_page++;
+          }
+        }
+        assign_pkt.payload.assign.count_in_page = nodes_in_this_page;
 
-      // 记录单播地址到DeviceInfo
-      add_device(assigned_id); // 先添加设备
-      int dev_idx = find_device_index(assigned_id);
-      if (dev_idx != -1) {
-        memcpy(connected_devices[dev_idx].unicast_addr, stm32_unicast_addr,
-               5); // 保存单播地址
+        // 立刻发送该页
+        broadcast_beacon_packet(&assign_pkt);
+
+        delay(3); // 稍微停顿，给STM32留出解析包的CPU时间，防止包粘连
       }
-
-      memset(&rx_signal, 0, sizeof(rx_signal));
-    } else {
-      safe_println("Invalid ACK packet, skipped");
+      delay(15); // 每轮完整映射发完后，停顿一下再发下一轮
     }
   }
 
-  // 握手结束后强制重置接收模式，确保寄存器状态正常
-  SI24R1_RX_Mode();
-  // 清除所有可能残留的中断标志
-  SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR | TX_DS | MAX_RT);
-  // 清空接收FIFO
-  digitalWrite(CSN_PIN, LOW);
-  SPIx_ReadWriteByte(FLUSH_RX);
-  digitalWrite(CSN_PIN, HIGH);
-
-  // 5. 汇总结果
-  safe_println("Handshake completed. Total %d subsensors responded.",
+  // 汇总结果
+  safe_println("Handshake completed. Total %d nodes responded.",
                valid_ack_count);
 
-  is_initialized = true;
+  if (valid_ack_count > 0) {
+    current_state = ESP32_STATE_BEACONING;
+    // 初始化后，开始广播帧
+    common_beacon();
+  }
+
   return valid_ack_count;
 }
 
 // 查找设备在列表中的索引
 int find_device_index(uint8_t device_id) {
-  for (int i = 0; i < device_count; i++) {
+  for (int i = 0; i < connected_devices.size(); i++) {
     if (connected_devices[i].device_id == device_id) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+// 根据UID哈希查找设备在列表中的索引
+int find_device_index(uint32_t device_uid_hash) {
+  for (int i = 0; i < connected_devices.size(); i++) {
+    if (connected_devices[i].device_uid_hash == device_uid_hash) {
       return i;
     }
   }
@@ -427,184 +496,4 @@ void update_device_data(uint8_t device_id, uint16_t seq, uint8_t *data) {
   }
 }
 
-uint8_t send_ble_ack(uint8_t target_id, uint8_t comm_flag, uint8_t ctrl_signal,
-                     uint32_t sequence_num, uint32_t timestamp,
-                     uint8_t optional_alloc_id = 0x00) {
-  // 发送BLE ACK
-  // BLE_SegmentTypedef ack_signal;
-  // memset(&ack_signal, 0, offsetof(BLE_SegmentTypedef, data_packets));
-  // ack_signal.version_type = VERSION_TYPE;
-  // ack_signal.control_signal = ctrl_signal;
-  // ack_signal.comm_flag = comm_flag;
-  // ack_signal.timestamp = timestamp;
-  // ack_signal.sequence_num = sequence_num;
-  // get_ble_mac(ack_signal.controller_mac_addr);
-  CtrlSignalTypedef ack_signal;
-  memset(&ack_signal, 0, sizeof(ack_signal));
-  ack_signal.main_id = CONTROLLER_ID;
-  ack_signal.target_id = target_id;
-  ack_signal.version_type = VERSION_TYPE;
-  ack_signal.control_signal = ctrl_signal;
-  ack_signal.comm_flag = comm_flag;
-  ack_signal.sequence_num = sequence_num;
-  ack_signal.timestamp = timestamp;
-  ack_signal.alloc_id = optional_alloc_id;
-  memset(ack_signal.reserved, 0, sizeof(ack_signal.reserved));
-  ack_signal.checksum = 0;
-  ack_signal.checksum = calc_checksum(&ack_signal);
-  uint8_t data[PAYLOAD_SIZE];
-  memcpy(data, &ack_signal, PAYLOAD_SIZE);
-  rfDataCharacteristic.setValue(data, PAYLOAD_SIZE);
-  rfDataCharacteristic.notify();
-  delay(10); // 给BLE一点处理时间
-  return 1;  // 成功
-}
 
-uint8_t analyze_ble_ctrl(uint8_t *ack_data) {
-  // 检查输入数据指针有效性
-  if (ack_data == nullptr) {
-    safe_println("Invalid ack data pointer");
-    return 0xFF; // 无效指针错误
-  }
-
-  // 将接收数据转换为控制信号结构
-  CtrlSignalTypedef *ctrl_signal = (CtrlSignalTypedef *)ack_data;
-
-  // 1. 校验和验证
-  uint8_t calculated_checksum = calc_checksum(ctrl_signal);
-  if (calculated_checksum != ctrl_signal->checksum) {
-    safe_println("Checksum mismatch: calculated 0x%02X, received 0x%02X",
-                 calculated_checksum, ctrl_signal->checksum);
-
-    return 1; // 校验和错误
-  }
-
-  // 2. 目标ID验证（必须是当前控制器ID或广播地址）
-  if (ctrl_signal->target_id != CONTROLLER_ID &&
-      ctrl_signal->target_id != TARGET_BROADCAST) {
-    safe_println("Invalid target ID: 0x%02X (expected 0x%02X or 0x%02X)",
-                 ctrl_signal->target_id, CONTROLLER_ID, TARGET_BROADCAST);
-
-    return 2; // 目标ID错误
-  }
-
-  // 3. 控制信号合法性验证（仅允许定义的位组合）
-  const uint8_t VALID_CTRL_MASK =
-      CTRL_SIGNAL_EMERGENCY_STOP | CTRL_SIGNAL_RESET | CTRL_SIGNAL_STOP |
-      CTRL_SIGNAL_PAUSE | CTRL_SIGNAL_RESUME | CTRL_SIGNAL_START |
-      CTRL_SIGNAL_CALIBRATE | CTRL_SIGNAL_SYNC;
-  if ((ctrl_signal->control_signal & ~VALID_CTRL_MASK) != 0) {
-    safe_println("Invalid control signal: 0x%02X (invalid bits set)",
-                 ctrl_signal->control_signal);
-
-    return 3; // 控制信号包含无效位
-  }
-
-  // 4. 通信标志合法性验证（仅允许定义的标志组合）
-  const uint8_t VALID_COMM_MASK =
-      COMM_FLAG_SYN | COMM_FLAG_ACK | COMM_FLAG_URG | COMM_FLAG_RST |
-      COMM_FLAG_FIN | COMM_FLAG_PSH | COMM_FLAG_TIMEOUT | COMM_FLAG_ERROR;
-  if ((ctrl_signal->comm_flag & ~VALID_COMM_MASK) != 0) {
-    safe_println("Invalid comm flags: 0x%02X (invalid bits set)",
-                 ctrl_signal->comm_flag);
-
-    return 4; // 通信标志包含无效位
-  }
-
-  // 所有验证通过，开始解析
-  uint8_t last_sequence_num =
-      ctrl_signal->sequence_num + 1; // 记录上次收到的序列号
-
-  // 解析控制信号（框架）
-  if (ctrl_signal->control_signal & CTRL_SIGNAL_EMERGENCY_STOP) {
-    safe_println("[BLESignal] Emergency resume signal detected");
-    start_sync_cd = 5000; // 启动同步CD计时
-    if (is_initialized &&
-        send_ble_ack(CONTROLLER_ID, COMM_FLAG_ACK, CTRL_SIGNAL_EMERGENCY_STOP,
-                     last_sequence_num, micros())) {
-      if (emergency_stop() == 0) {
-        return 0; // 成功
-      }
-    }
-  } else if (ctrl_signal->control_signal & CTRL_SIGNAL_RESET) {
-    safe_println("[BLESignal] RESET");
-    start_sync_cd = 5000; // 启动同步CD计时
-    if (send_ble_ack(CONTROLLER_ID, COMM_FLAG_ACK, CTRL_SIGNAL_RESET,
-                     last_sequence_num, micros())) {
-      // 初始化：唤醒传感器 发送事件给传感器任务，避免直接调用
-      xEventGroupSetBits(boot_sensors_event_group, BOOT_SENSORS_EVENT);
-      // 发送BLE确认回复
-      send_ble_ack(ctrl_signal->main_id, COMM_FLAG_ACK, CTRL_SIGNAL_RESET,
-                   ctrl_signal->sequence_num, micros());
-    }
-  } else if (ctrl_signal->control_signal & CTRL_SIGNAL_STOP) {
-    safe_println("[BLESignal] STOP");
-    start_sync_cd = 5000; // 启动同步CD计时
-    if (is_initialized &&
-        send_ble_ack(CONTROLLER_ID, COMM_FLAG_ACK, CTRL_SIGNAL_STOP,
-                     last_sequence_num, micros())) {
-      if (stop_recoring() == 0) {
-        return 0; // 成功
-      }
-    }
-  } else if (ctrl_signal->control_signal & CTRL_SIGNAL_PAUSE) {
-    safe_println("[BLESignal] PAUSE");
-    start_sync_cd = 5000; // 启动同步CD计时
-    if (is_initialized &&
-        send_ble_ack(CONTROLLER_ID, COMM_FLAG_ACK, CTRL_SIGNAL_PAUSE,
-                     last_sequence_num, micros())) {
-      if (pause_recording() == 0) {
-        return 0; // 成功
-      }
-    }
-  } else if (ctrl_signal->control_signal & CTRL_SIGNAL_RESUME) {
-    safe_println("[BLESignal] RESUME");
-    start_sync_cd = 5000; // 启动同步CD计时
-    if (is_initialized &&
-        send_ble_ack(CONTROLLER_ID, COMM_FLAG_ACK, CTRL_SIGNAL_RESUME,
-                     last_sequence_num, micros())) {
-      if (resume_recording() == 0) {
-        return 0; // 成功
-      }
-    }
-  } else if (ctrl_signal->control_signal & CTRL_SIGNAL_START) {
-    safe_println("[BLESignal] START");
-    if (is_initialized &&
-        send_ble_ack(CONTROLLER_ID, COMM_FLAG_ACK, CTRL_SIGNAL_START,
-                     last_sequence_num, micros())) {
-      if (start_recoring() == 0) {
-        return 0; // 成功
-      }
-    }
-  } else if (ctrl_signal->control_signal & CTRL_SIGNAL_CALIBRATE) {
-    safe_println("[BLESignal] CALIBRATE");
-    start_sync_cd = 5000; // 启动同步CD计时
-    if (is_initialized &&
-        send_ble_ack(CONTROLLER_ID, COMM_FLAG_ACK, CTRL_SIGNAL_CALIBRATE,
-                     last_sequence_num, micros())) {
-      if (calibrate_icm() == 0) {
-        return 0; // 成功
-      }
-    }
-  } else if (ctrl_signal->control_signal & CTRL_SIGNAL_SYNC) {
-    start_sync_cd = 5000; // 启动同步CD计时
-    safe_println("[BLESignal] SYNC");
-    // TODO: 实现同步逻辑
-  }
-
-  return 0; // 解析成功
-}
-
-/**
- * 获取本机蓝牙 MAC 地址 (6字节)
- * @param mac_dest 存储 MAC 地址的数组指针 (至少 6 字节)
- */
-void get_ble_mac(uint8_t *mac_dest) {
-  // ESP_MAC_BT 表示获取蓝牙模块的专用 MAC 地址
-  esp_err_t ret = esp_read_mac(mac_dest, ESP_MAC_BT);
-
-  if (ret != ESP_OK) {
-    safe_println("Get MAC address failed");
-    memset(mac_dest, 0, 6);
-  }
-}

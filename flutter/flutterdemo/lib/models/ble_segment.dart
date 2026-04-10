@@ -1,376 +1,296 @@
 import 'dart:typed_data';
-import 'ctrl_signal.dart';
-import 'imu_data_packet.dart';
 
-/// BLE分段数据结构（ESP32上位机通信专用）
-/// 对应C结构体 BLE_SegmentTypedef
-class BLESegment {
-  // 版本号(高8位)+信号类型(低8位)
-  final int versionType;
-  // 整个结构体的总长度（包含data_packets）
-  final int length;
-  // ESP32主控MAC地址 (6字节)
-  final List<int> controllerMacAddr;
-  // 时间戳（毫秒级）
-  final int timestamp;
-  // 序列号
-  final int sequenceNum;
-  // 控制信号（同原CtrlSignal定义）
-  final int controlSignal;
-  // 通信标志（同原CtrlSignal定义）
-  final int commFlag;
-  // 响应的从机数量
-  final int respondedSubsensorNum;
-  // 校验和（前N字节累加和低8位）
-  final int checksum;
-  // IMU数据包包列表
-  final List<IMUDataPacket> dataPackets;
-  // 本地接收时间
-  final DateTime receivedTime;
 
-  BLESegment({
-    required this.versionType,
-    required this.length,
-    required this.controllerMacAddr,
-    required this.timestamp,
-    required this.sequenceNum,
-    required this.controlSignal,
-    required this.commFlag,
-    required this.respondedSubsensorNum,
-    required this.checksum,
-    required this.dataPackets,
-  }) : receivedTime = DateTime.now();
 
-  /// 计算校验和（匹配C端逻辑）
-  int calculateChecksum() {
-    int sum = 0;
-    // 累加固定字段
-    sum += (versionType >> 8) & 0xFF; // version_type高字节
-    sum += versionType & 0xFF;        // version_type低字节
-    sum += (length >> 8) & 0xFF;      // length高字节
-    sum += length & 0xFF;             // length低字节
+// ==================== 协议常量定义 ====================
 
-    // MAC地址6字节
-    for (int i = 0; i < 6; i++) {
-      sum += controllerMacAddr[i];
-    }
+// UUID（必须与ESP32完全一致）
+const String CONTROL_CHAR_UUID = "11111111-344c-4be3-ab3f-189f80dd7518";    // Write
+const String STATUS_CHAR_UUID = "22222222-344c-4be3-ab3f-189f80dd7518";      // Notify
+const String DATA_STREAM_CHAR_UUID = "cba1d466-344c-4be3-ab3f-189f80dd7518";   // Notify
 
-    // timestamp 4字节
-    sum += (timestamp >> 24) & 0xFF;
-    sum += (timestamp >> 16) & 0xFF;
-    sum += (timestamp >> 8) & 0xFF;
-    sum += timestamp & 0xFF;
+// 控制命令类型（与ESP32端枚举对应）
+class CmdType {
+  static const int CTRL_SIGNAL_EMERGENCY_STOP = 0x80;   // 紧急停止
+  static const int CTRL_SIGNAL_RESET = 0x40; // 复位
+  static const int CTRL_SIGNAL_STOP = 0x20;     // 停止
+  static const int CTRL_SIGNAL_PAUSE = 0x10;     // 暂停
+  static const int CTRL_SIGNAL_RESUME = 0x08; // 继续
+  static const int CTRL_SIGNAL_START = 0x04;     // 开始
+  static const int CTRL_SIGNAL_CALIBRATE = 0x02;     // 校准
+  static const int CTRL_SIGNAL_SYNC = 0x01;     // 同步
+}
 
-    // sequence_num 4字节
-    sum += (sequenceNum >> 24) & 0xFF;
-    sum += (sequenceNum >> 16) & 0xFF;
-    sum += (sequenceNum >> 8) & 0xFF;
-    sum += sequenceNum & 0xFF;
+// 状态包类型
+class StatusType {
+  static const int BLE_NOTIFY_ACK = 0x01;    // 指令确认
+  static const int BLE_NOTIFY_STATUS = 0x02; // 周期健康状态
+}
 
-    sum += controlSignal;
-    sum += commFlag;
-    sum += respondedSubsensorNum;
+// 系统状态
+class SysState {
+  static const int ESP32_STATE_NOT_INITIALIZED  = 0; // ESP32尚未初始化，也未与设备建立连接
+  static const int ESP32_STATE_CONNECTED_WITHOUT_INITIALIZED = 1; // ESP32连接到设备，但尚未启动
+  static const int ESP32_STATE_BEACONING = 2; // ESP32完成启动后的节点发现，正常工作并等待指令
+  static const int ESP32_STATE_RECORDING= 3; // ESP32正在录制，转发节点群发来的数据包
+  static const int ESP32_STATE_PAUSED= 4; // ESP32暂停录制，可恢复或停止
+  static const int ESP32_STATE_DISCONNECTED= 5; // ESP32与设备暂时断连，超时后自动重置
+  static const int ESP32_STATE_ERROR= 255; // ESP32设备发生错误
 
-    // 累加IMU数据包（每个32字节）
-    for (var packet in dataPackets) {
-      final packetBytes = _imuPacketToBytes(packet);
-      for (var b in packetBytes) {
-        sum += b;
-      }
-    }
+}
 
-    return sum & 0xFF; // 取低8位
-  }
+// ACK结果码
+class AckResult {
+  static const int SUCCESS = 0x00;
+  static const int FAILED = 0x01;
+  static const int STATE_CONFLICT = 0x02;
+}
 
-  /// 将IMU数据包转为字节数组（供校验和计算）
-  Uint8List _imuPacketToBytes(IMUDataPacket packet) {
-    final byteData = ByteData(32);
-    int offset = 0;
+// ==================== 数据模型 ====================
 
-    byteData.setUint16(offset, packet.pktSeq, Endian.little);
-    offset += 2;
-    byteData.setUint8(offset++, packet.dataFlag);
-    byteData.setUint8(offset++, packet.sensorId);
+/// 控制指令包（Flutter -> ESP32）
+class BleControlPacket {
+  final int cmdType;
+  final int cmdSeq;
+  final int flutterTime; // 毫秒时间戳
+  final List<int> params; // 4字节参数
 
-    // 陀螺仪原始值
-    byteData.setInt16(offset, packet.gyroRaw[0], Endian.little);
-    offset += 2;
-    byteData.setInt16(offset, packet.gyroRaw[1], Endian.little);
-    offset += 2;
-    byteData.setInt16(offset, packet.gyroRaw[2], Endian.little);
-    offset += 2;
+  BleControlPacket({
+    required this.cmdType,
+    required this.cmdSeq,
+    this.flutterTime = 0,
+    this.params = const [0, 0, 0, 0],
+  });
 
-    // 加速度原始值
-    byteData.setInt16(offset, packet.accelRaw[0], Endian.little);
-    offset += 2;
-    byteData.setInt16(offset, packet.accelRaw[1], Endian.little);
-    offset += 2;
-    byteData.setInt16(offset, packet.accelRaw[2], Endian.little);
-    offset += 2;
-
-    // 角度数据
-    byteData.setFloat32(offset, packet.anglePitch, Endian.little);
-    offset += 4;
-    byteData.setFloat32(offset, packet.angleRoll, Endian.little);
-    offset += 4;
-    byteData.setFloat32(offset, packet.angleYaw, Endian.little);
-    offset += 4;
-
-    // 时间戳
-    byteData.setUint32(offset, packet.timestamp, Endian.little);
-
-    return byteData.buffer.asUint8List();
-  }
-
-  /// 从字节数组解析BLESegment
-  static BLESegment? fromBytes(List<int> data) {
-    if (data.length < 24) { // 固定字段最小长度: 2+2+6+4+4+1+1+1+1 = 24
-      print('BLE数据包长度错误: ${data.length} bytes, 最小需要24 bytes');
-      return null;
-    }
-
-    try {
-      final uint8List = Uint8List.fromList(data);
-      final byteData = ByteData.view(uint8List.buffer);
-      int offset = 0;
-
-      // 解析固定字段
-      final versionType = byteData.getUint16(offset, Endian.little);
-      offset += 2;
-
-      final length = byteData.getUint16(offset, Endian.little);
-      offset += 2;
-
-      // MAC地址 6字节
-      final controllerMacAddr = uint8List.sublist(offset, offset + 6);
-      offset += 6;
-
-      final timestamp = byteData.getUint32(offset, Endian.little);
-      offset += 4;
-
-      final sequenceNum = byteData.getUint32(offset, Endian.little);
-      offset += 4;
-
-      final controlSignal = byteData.getUint8(offset++);
-      final commFlag = byteData.getUint8(offset++);
-      final respondedSubsensorNum = byteData.getUint8(offset++);
-      final checksum = byteData.getUint8(offset++);
-
-      // 解析IMU数据包（剩余字节按32字节/个拆分）
-      final List<IMUDataPacket> dataPackets = [];
-      final remainingBytes = data.length - offset;
-      if (remainingBytes > 0 && remainingBytes % 32 == 0) {
-        while (offset < data.length) {
-          final imuBytes = data.sublist(offset, offset + 32);
-          final imuPacket = IMUDataPacket.fromBytes(imuBytes);
-          if (imuPacket != null) {
-            dataPackets.add(imuPacket);
-          }
-          offset += 32;
-        }
-      }
-
-      // 构建对象并验证校验和
-      final segment = BLESegment(
-        versionType: versionType,
-        length: length,
-        controllerMacAddr: controllerMacAddr,
-        timestamp: timestamp,
-        sequenceNum: sequenceNum,
-        controlSignal: controlSignal,
-        commFlag: commFlag,
-        respondedSubsensorNum: respondedSubsensorNum,
-        checksum: checksum,
-        dataPackets: dataPackets,
-      );
-
-      // 校验和验证
-      if (segment.calculateChecksum() != checksum) {
-        print('BLE校验和验证失败: 计算值=${segment.calculateChecksum()}, 接收值=$checksum');
-        return null;
-      }
-
-      // 验证总长度
-      if (segment.length != data.length) {
-        print('BLE长度验证失败: 声明长度=$length, 实际长度=${data.length}');
-        return null;
-      }
-
-      return segment;
-    } catch (e) {
-      print('BLE数据解析错误: $e');
-      return null;
-    }
-  }
-
-  /// 转换为字节数组（用于发送到ESP32）
   Uint8List toBytes() {
-    // 计算总长度：固定24字节 + IMU数据包数量*32
-    final totalLength = 24 + dataPackets.length * 32;
-    final byteData = ByteData(totalLength);
-    int offset = 0;
-
-    // 写入固定字段
-    byteData.setUint16(offset, versionType, Endian.little);
-    offset += 2;
-
-    byteData.setUint16(offset, totalLength, Endian.little);
-    offset += 2;
-
-    // MAC地址
-    for (int i = 0; i < 6; i++) {
-      byteData.setUint8(offset++, controllerMacAddr[i]);
+    final buffer = ByteData(10);
+    buffer.setUint8(0, cmdType);
+    buffer.setUint8(1, cmdSeq);
+    buffer.setUint32(2, flutterTime, Endian.little);
+    for (int i = 0; i < 4; i++) {
+      buffer.setUint8(6 + i, params[i]);
     }
+    return buffer.buffer.asUint8List();
+  }
+}
 
-    byteData.setUint32(offset, timestamp, Endian.little);
-    offset += 4;
+/// ACK确认包（ESP32 -> Flutter）
+class BleAckData {
+  final int ackCmdType;
+  final int ackCmdSeq;
+  final int resultCode;
 
-    byteData.setUint32(offset, sequenceNum, Endian.little);
-    offset += 4;
+  BleAckData({
+    required this.ackCmdType,
+    required this.ackCmdSeq,
+    required this.resultCode,
+  });
 
-    byteData.setUint8(offset++, controlSignal);
-    byteData.setUint8(offset++, commFlag);
-    byteData.setUint8(offset++, respondedSubsensorNum);
+  factory BleAckData.fromBytes(List<int> bytes) {
+    if (bytes.length < 3) throw FormatException('ACK包长度不足');
+    return BleAckData(
+      ackCmdType: bytes[0],
+      ackCmdSeq: bytes[1],
+      resultCode: bytes[2],
+    );
+  }
 
-    // 先留空校验和，最后计算填充
-    offset += 1;
-
-    // 写入IMU数据包
-    for (var packet in dataPackets) {
-      final packetBytes = _imuPacketToBytes(packet);
-      for (var b in packetBytes) {
-        byteData.setUint8(offset++, b);
-      }
+  bool get isSuccess => resultCode == AckResult.SUCCESS;
+  String get resultText {
+    switch (resultCode) {
+      case AckResult.SUCCESS: return '成功';
+      case AckResult.FAILED: return '失败';
+      case AckResult.STATE_CONFLICT: return '状态冲突';
+      default: return '未知($resultCode)';
     }
-
-    // 计算并填充校验和
-    final calculatedChecksum = calculateChecksum();
-    byteData.setUint8(23, calculatedChecksum); // 校验和在第24字节（索引23）
-
-    return byteData.buffer.asUint8List();
   }
+}
 
-  /// 转换为字符串（调试用）
-  @override
-  String toString() {
-    final macStr = controllerMacAddr.map((b) => b.toRadixString(16).padLeft(2, '0')).join(':');
-    return 'BLESegment{'
-        'versionType: 0x${versionType.toRadixString(16).padLeft(4, '0')}, '
-        'length: $length, '
-        'controllerMac: $macStr, '
-        'timestamp: $timestamp, '
-        'sequenceNum: $sequenceNum, '
-        'controlSignal: 0x${controlSignal.toRadixString(16).padLeft(2, '0')}, '
-        'commFlag: 0x${commFlag.toRadixString(16).padLeft(2, '0')}, '
-        'respondedSubsensorNum: $respondedSubsensorNum, '
-        'checksum: 0x${checksum.toRadixString(16).padLeft(2, '0')}, '
-        'dataPacketsCount: ${dataPackets.length}'
-        '}';
-  }
+/// 节点健康状态
+class NodeHealth {
+  final int nodeId;
+  final int battery;     // 0-100
+  final int packetLoss;  // 0-100 或 RSSI
 
-  /// 构建控制指令（无IMU数据）
-  static BLESegment createControlSegment({
-    required List<int> controllerMacAddr,
-    required int sequenceNum,
-    required int controlSignal,
-    required int commFlag,
-    required int respondedSubsensorNum,
-    int versionType = 0x0100, // 默认版本1.0
-  }) {
-    return BLESegment(
-      versionType: versionType,
-      length: 24, // 仅固定字段，无IMU数据
-      controllerMacAddr: controllerMacAddr,
-      timestamp: DateTime.now().microsecondsSinceEpoch ~/ 1000, // 转毫秒
-      sequenceNum: sequenceNum,
-      controlSignal: controlSignal,
-      commFlag: commFlag,
-      respondedSubsensorNum: respondedSubsensorNum,
-      checksum: 0, // 会在toBytes时自动计算
-      dataPackets: [],
-    );
-  }
+  NodeHealth({
+    required this.nodeId,
+    required this.battery,
+    required this.packetLoss,
+  });
 
-  /// 创建启动设备控制信号
-  /// 发送指令码：0x40 (CTRL_SIGNAL_RESET)
-  static BLESegment createStartDeviceSignal(int sequenceNum) {
-    return BLESegment(
-      length: CtrlSignalConstants.bleSegmentDefaultLength,
-      versionType: CtrlSignalConstants.versionType,
-      sequenceNum: sequenceNum,
-      timestamp: DateTime.now().microsecondsSinceEpoch,
-      controlSignal: CtrlSignalConstants.ctrlSignalReset,
-      commFlag: CtrlSignalConstants.commFlagSyn,
-    );
-  }
-
-  /// 创建开始录制控制信号
-  /// 发送指令码：0x04(CTRL_SIGNAL_START)
-  static BLESegment createStartRecordingSignal(int sequenceNum) {
-    return BLESegment(
-      mainId: CtrlSignalConstants.mainControlId,
-      targetId: CtrlSignalConstants.sensorId,
-      versionType: CtrlSignalConstants.versionType,
-      sequenceNum: sequenceNum,
-      timestamp: DateTime.now().microsecondsSinceEpoch,
-      controlSignal: CtrlSignalConstants.ctrlSignalStart,
-      commFlag: CtrlSignalConstants.commFlagPsh,
-    );
-  }
-
-  /// 创建停止录制控制信号
-  /// 发送指令码：0x20 (CTRL_SIGNAL_STOP)
-  static BLESegment createStopRecordingSignal(int sequenceNum) {
-    return BLESegment(
-      mainId: CtrlSignalConstants.mainControlId,
-      targetId: CtrlSignalConstants.sensorId,
-      versionType: CtrlSignalConstants.versionType,
-      sequenceNum: sequenceNum,
-      timestamp: DateTime.now().microsecondsSinceEpoch,
-      controlSignal: CtrlSignalConstants.ctrlSignalStop,
-      commFlag: CtrlSignalConstants.commFlagPsh,
-    );
-  }
-
-  /// 创建暂停录制控制信号
-  /// 发送指令码：0x10 (CTRL_SIGNAL_PAUSE)
-  static BLESegment createPauseRecordingSignal(int sequenceNum) {
-    return BLESegment(
-      mainId: CtrlSignalConstants.mainControlId,
-      targetId: CtrlSignalConstants.sensorId,
-      versionType: CtrlSignalConstants.versionType,
-      sequenceNum: sequenceNum,
-      timestamp: DateTime.now().microsecondsSinceEpoch,
-      controlSignal: CtrlSignalConstants.ctrlSignalPause,
-      commFlag: CtrlSignalConstants.commFlagPsh,
-    );
-  }
-
-  /// 创建恢复录制控制信号
-  /// 发送指令码：0x08 (CTRL_SIGNAL_RESUME)
-  static BLESegment createResumeRecordingSignal(int sequenceNum) {
-    return BLESegment(
-      mainId: CtrlSignalConstants.mainControlId,
-      targetId: CtrlSignalConstants.sensorId,
-      versionType: CtrlSignalConstants.versionType,
-      sequenceNum: sequenceNum,
-      timestamp: DateTime.now().microsecondsSinceEpoch,
-      controlSignal: CtrlSignalConstants.ctrlSignalResume,
-      commFlag: CtrlSignalConstants.commFlagPsh,
-    );
-  }
-
-  /// 创建停止设备控制信号（紧急停止）
-  /// 发送指令码：0x80 (CTRL_SIGNAL_EMERGENCY_STOP)
-  static BLESegment createStopDeviceSignal(int sequenceNum) {
-    return BLESegment(
-      mainId: CtrlSignalConstants.mainControlId,
-      targetId: CtrlSignalConstants.sensorId,
-      versionType: CtrlSignalConstants.versionType,
-      sequenceNum: sequenceNum,
-      timestamp: DateTime.now().microsecondsSinceEpoch,
-      controlSignal: CtrlSignalConstants.ctrlSignalEmergencyStop,
-      commFlag: CtrlSignalConstants.commFlagRst,
+  factory NodeHealth.fromBytes(List<int> bytes, int offset) {
+    if (bytes.length < offset + 3) throw FormatException('节点健康数据长度不足');
+    return NodeHealth(
+      nodeId: bytes[offset],
+      battery: bytes[offset + 1],
+      packetLoss: bytes[offset + 2],
     );
   }
 }
+
+/// 周期健康状态包
+class BleHealthData {
+  final int sysState;
+  final int activeNodes;
+  final List<NodeHealth> nodes;
+
+  BleHealthData({
+    required this.sysState,
+    required this.activeNodes,
+    required this.nodes,
+  });
+
+  factory BleHealthData.fromBytes(List<int> bytes) {
+    if (bytes.length < 2) throw FormatException('健康包长度不足');
+    final sysState = bytes[0];
+    final activeNodes = bytes[1];
+    final nodes = <NodeHealth>[];
+
+    // 解析节点状态（每个节点3字节）
+    for (int i = 0; i < activeNodes && i < 15; i++) {
+      final offset = 2 + i * 3;
+      if (bytes.length >= offset + 3) {
+        nodes.add(NodeHealth.fromBytes(bytes, offset));
+      }
+    }
+
+    return BleHealthData(
+      sysState: sysState,
+      activeNodes: activeNodes,
+      nodes: nodes,
+    );
+  }
+
+  String get sysStateText {
+    switch (sysState) {
+      case SysState.STATE_STANDBY: return '待命';
+      case SysState.STATE_RECORDING: return '录制中';
+      case SysState.STATE_PAUSED: return '暂停';
+      case SysState.STATE_ERROR: return '错误';
+      default: return '未知($sysState)';
+    }
+  }
+}
+
+/// IMU数据帧
+class ImuDataFrame {
+  final int nodeId;
+  final int timestampUs;  // 微秒时间戳
+  final List<double> accel;    // g
+  final List<double> gyro;     // dps
+  final List<double> linearAcc; // g
+  final List<double> quat;     // x,y,z,w
+
+  ImuDataFrame({
+    required this.nodeId,
+    required this.timestampUs,
+    required this.accel,
+    required this.gyro,
+    required this.linearAcc,
+    required this.quat,
+  });
+
+  factory ImuDataFrame.fromBytes(List<int> bytes, int offset) {
+    if (bytes.length < offset + 31) throw FormatException('IMU帧长度不足');
+
+    final buffer = ByteData.sublistView(Uint8List.fromList(bytes), offset);
+
+    return ImuDataFrame(
+      nodeId: buffer.getUint8(0),
+      timestampUs: buffer.getUint32(1, Endian.little),
+      accel: [
+        buffer.getInt16(5, Endian.little) / 1000.0, // 假设单位为mg，转为g
+        buffer.getInt16(7, Endian.little) / 1000.0,
+        buffer.getInt16(9, Endian.little) / 1000.0,
+      ],
+      gyro: [
+        buffer.getInt16(11, Endian.little) / 10.0,  // 假设单位为0.1dps
+        buffer.getInt16(13, Endian.little) / 10.0,
+        buffer.getInt16(15, Endian.little) / 10.0,
+      ],
+      linearAcc: [
+        buffer.getInt16(17, Endian.little) / 1000.0,
+        buffer.getInt16(19, Endian.little) / 1000.0,
+        buffer.getInt16(21, Endian.little) / 1000.0,
+      ],
+      quat: [
+        buffer.getInt16(23, Endian.little) / 16384.0, // Q15格式转浮点
+        buffer.getInt16(25, Endian.little) / 16384.0,
+        buffer.getInt16(27, Endian.little) / 16384.0,
+        buffer.getInt16(29, Endian.little) / 16384.0,
+      ],
+    );
+  }
+}
+
+/// 数据流包（批量IMU数据）
+class BleDataStreamPacket {
+  final int frameCount;
+  final List<ImuDataFrame> frames;
+
+  BleDataStreamPacket({
+    required this.frameCount,
+    required this.frames,
+  });
+
+  factory BleDataStreamPacket.fromBytes(List<int> bytes) {
+    if (bytes.isEmpty) throw FormatException('数据流包为空');
+    final frameCount = bytes[0];
+    if (frameCount < 1 || frameCount > 7) {
+      throw FormatException('非法帧数量: $frameCount');
+    }
+
+    final frames = <ImuDataFrame>[];
+    for (int i = 0; i < frameCount; i++) {
+      final offset = 1 + i * 31;
+      if (bytes.length >= offset + 31) {
+        frames.add(ImuDataFrame.fromBytes(bytes, offset));
+      }
+    }
+
+    return BleDataStreamPacket(frameCount: frameCount, frames: frames);
+  }
+}
+
+// ==================== BLE管理器 ====================
+
+
+
+// ==================== 使用示例 ====================
+
+/*
+void main() async {
+  final ble = BleManager();
+
+  // 设置回调
+  ble.onAckReceived = (ack) {
+    print('ACK: 命令${ack.ackCmdType} -> ${ack.resultText}');
+  };
+
+  ble.onHealthStatus = (health) {
+    print('系统状态: ${health.sysStateText}');
+    for (final node in health.nodes) {
+      print('  节点${node.nodeId}: 电量${node.battery}%');
+    }
+  };
+
+  ble.onImuData = (packet) {
+    for (final frame in packet.frames) {
+      print('IMU[${frame.nodeId}]: accel=${frame.accel}');
+    }
+  };
+
+  ble.onError = (err) => print('错误: $err');
+  ble.onDisconnected = () => print('已断开');
+
+  // 扫描并连接...
+  final device = await scanAndSelectDevice();
+  await ble.connect(device);
+
+  // 发送命令
+  final success = await ble.startRecording();
+  print('开始录制: $success');
+
+  // 接收数据...
+}
+*/

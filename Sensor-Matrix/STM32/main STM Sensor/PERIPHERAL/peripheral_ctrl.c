@@ -23,6 +23,8 @@ extern uint8_t local_unicast_addr[5];
 extern const uint8_t RX_ADDRESS[5]; // 引用Si24R1中的广播地址
 
 
+
+
 // 外设复位（高优先级，复用初始化逻辑）
 void peripheral_reset(void) {
   // 1. 先关闭所有外设，避免复位冲突
@@ -38,7 +40,7 @@ void peripheral_reset(void) {
   if (SI24R1_Check() == 0) { // 检查Si24R1是否存在
     SI24R1_Config();         // 复用配置函数
     SI24R1_RX_Mode();        // 进入接收模式
-		SI24R1_EnableDualAddressListening(local_unicast_addr, RX_ADDRESS);
+		// SI24R1_EnableDualAddressListening(local_unicast_addr, RX_ADDRESS);
   }
 
   // 4. 重新初始化ICM45686

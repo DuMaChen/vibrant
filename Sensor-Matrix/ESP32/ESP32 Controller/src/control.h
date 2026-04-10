@@ -4,7 +4,7 @@
   Si24R1 2.4GHz Wireless Module
   ESP32-S3 Microcontroller
 
-        Version 2.0.0, 260406 
+        Version 2.0.1, 260410
 
         control.h
 
@@ -28,7 +28,7 @@
 #define CTRL_SIGNAL_LEN 32 // 控制信号长度
 
 #define PACKET_TYPE_INITIALIZE_DISCOVERY 0x01 // 该包为初始化从机使用的发现包
-#define PACKET_TYPE_ACCEPT_ID 0x02 // 该包为STM32响应初始化包，提供自己的UID
+#define PACKET_TYPE_REQUEST_ID 0x02 // 该包为STM32响应初始化包，提供自己的UID并要求分配ID
 #define PACKET_TYPE_ASSIGN_ID 0x04 // 该包为ESP32向STM32节点群广播的ID分配表 
 #define PACKET_TYPE_BEACON 0x08 // 该包为ESP32定期发送的信标包，STM32只在收到信标后的固定时隙发包
 #define PACKET_TYPE_CONTROL 0x10 // 该包为ESP32广播的控制信号包
@@ -49,7 +49,7 @@
 #define CACHE_SIZE 24        // 每个设备缓存的数据包数量
 #define SEQ_DIFF_THRESHOLD 2 // 序号差阈值
 #define MAX_DEVICES 15
-#define TDMA_SLOT 5000 // 默认时隙宽度为5000us=5ms
+#define TDMA_SLOT 50000 // 默认时隙宽度为50000us=50ms
 
 // 射频信号定义
 
@@ -134,14 +134,15 @@ typedef enum {
   DEVICE_STATE_DISCONNECTED = 1,
   DEVICE_STATE_SUSPENDED = 2,
   DEVICE_STATE_TIMEOUT = 3
-} DeviceStateFlag;
+} NodeStateFlag;
 
 // 扩展设备信息结构体
 typedef struct {
   uint8_t device_id;                 // 设备ID
+  uint32_t device_uid_hash;          // 设备UID哈希值
   uint32_t last_seq;                 // 最后接收的序列号
-  DeviceStateFlag device_state;                 // 设备状态
-  uint8_t latest_data[PAYLOAD_SIZE]; // 最新数据包
+  NodeStateFlag device_state;                 // 设备状态
+  uint8_t latest_data[PAYLOAD_SIZE]; // 最新数据
 } DeviceInfo;
 
 // 控制信号队列配置
@@ -155,33 +156,25 @@ typedef struct {
 
 
 void ctrl_queue_init(CtrlQueue *queue);
-bool ctrl_queue_enqueue(CtrlQueue *queue, const RF_Packet_t *signal);
-bool ctrl_queue_dequeue(CtrlQueue *queue, RF_Packet_t *signal);
+bool ctrl_queue_enqueue(CtrlQueue *queue, SemaphoreHandle_t *mutex, const RF_Packet_t *signal) ;
+bool ctrl_queue_dequeue(CtrlQueue *queue, SemaphoreHandle_t *mutex, RF_Packet_t *signal);
 
 void broadcast_beacon_packet(RF_Packet_t *beacon_pkt);
 uint8_t prepare_beacons(uint8_t packet_type, const char *extra_info,
                          void *optional_data);
 
-uint8_t boot_sensors(void);
+
 uint8_t reset_sensors(void);
-uint8_t start_recoring(void);
-uint8_t stop_recoring(void);
+uint8_t start_recording(void);
+uint8_t stop_recording(void);
 uint8_t pause_recording(void);
 uint8_t resume_recording(void);
 uint8_t calibrate_icm(void);
 uint8_t emergency_stop(void);
+uint8_t common_beacon(void);
 
-                                        
-uint8_t analyze_ble_ctrl(uint8_t *ack_data);
-uint8_t send_ble_ack(uint8_t target_id, uint8_t comm_flag, uint8_t ctrl_signal,
-                     uint32_t sequence_num, uint32_t timestamp,
-                     uint8_t optional_alloc_id);
-
-bool check_device_cache_has_seq(uint8_t device_idx, uint16_t target_seq);
-bool get_data_from_cache(uint8_t device_idx, uint16_t target_seq,
-                         uint8_t *out_data);
 
 void print_rf_packet(const uint8_t *signal);
-void get_ble_mac(uint8_t *mac_dest);
+
 
 #endif // _COMM_TYPEDEF_HPP_

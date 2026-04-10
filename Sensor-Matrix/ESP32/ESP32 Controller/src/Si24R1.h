@@ -15,6 +15,7 @@
 #define SI24R1_H_
 
 #include <Arduino.h>
+#include <SPI.h>
 
 // Si24R1寄存器定义 (兼容nRF24L01+)
 #define CONFIG          0x00
@@ -73,7 +74,7 @@ const uint8_t RX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x01}; // 接收地址
 const uint8_t TX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x00}; // 发送地址
 
 // SPI设置 (使用ESP32-S3的VSPI)
-SPIClass hspi(HSPI);
+extern SPIClass hspi;
 #define HSPI_SCK        14
 #define HSPI_MISO       12
 #define HSPI_MOSI       13
@@ -89,7 +90,6 @@ uint8_t SI24R1_Check(void);
 void SI24R1_TxPacket(uint8_t *txbuf);
 void SI24R1_RX_Mode(void);
 void SI24R1_TX_Mode(void);
-void printStatus(uint8_t status);
 void SI24R1_Print_Status(uint8_t status);
 void SI24R1_Print_Registers(void);
 

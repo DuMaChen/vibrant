@@ -53,14 +53,18 @@ volatile uint32_t acknowledged_seq = 1;
 volatile uint32_t last_received_seq = 0;         // 最后成功接收的包序列号
 volatile uint8_t rx_queue_full_flag = 0; // RX队列满标志（用于中断中标记）
 
-uint8_t local_unicast_addr[5] = {0x00, 0x00, 0x00, 0x00, 0x00}; // 本机单播地址
+// TDMA 控制变量
+extern uint32_t tdma_slot_us;   // 每个节点分配到的时隙宽度 (例如：800us)
+extern uint32_t tdma_frame_us;  // 整个系统一帧的总时间 (例如：10000us，即100Hz)
+uint32_t next_tdma_tx_time = 0; // 下次该我发射的绝对微秒时间点
+
+// uint8_t local_unicast_addr[5] = {0x00, 0x00, 0x00, 0x00, 0x00}; // 本机单播地址
 
 uint8_t allocated_device_id = 0x00;
 
 inv_imu_device_t icm45686_dev;
 
-volatile float ypr[3]; // 姿态角数据
-IMU45686_DataTypedef imu_data;
+Payload_IMU_t imu_data;
 
 rx_queue_t rx_queue;
 tx_queue_t tx_queue;      // 发送缓冲队列（IMU数据包），用于错误重传
@@ -68,12 +72,10 @@ tx_queue_t tx_ctrl_queue; // 发送缓冲队列（控制信号）
 
 // 状态变量
 volatile DeviceState dev_state = DEV_STATE_NOT_INITIALIZED;
-uint32_t confirm_timeout = 0; // 等待确认超时计数器
-uint32_t handshake_seq = 0;   // 保存第二次握手包的序列号，用于超时重传
 
 void rx_queue_init(rx_queue_t *q);
 
-void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data);
+void IMU_DataPkt_Fill(Payload_IMU_t *imu_data);
 uint8_t send_imu_data(void);
 
 int main(void) {
@@ -90,7 +92,6 @@ int main(void) {
   tx_queue_init(&tx_queue);      // 初始化发送缓冲队列
   tx_queue_init(&tx_ctrl_queue); // 初始化发送缓冲队列
 	
-	nav_waiter_init();
 
   // 初始化GPIO，用于Si24R1
   GPIO_Configuration();
@@ -113,67 +114,56 @@ int main(void) {
 
   printf("Sensor initialized. Waiting for activate.\r\n");
 
-  while (1) {
-    uint32_t last_timestamp = nowtime;
+  uint32_t last_beacon_rx_time = get_global_micros();
 
-    // 检查RX队列是否满（在中断中设置的标志）
+  while (1) {
+    // 1. 处理接收队列中的命令与信标 (队列机制天然保护了中断)
     if (rx_queue_full_flag) {
-      printf("RX queue full! Packet dropped.\r\n");
+      printf("RX Q full! Dropped.\r\n");
       rx_queue_full_flag = 0;
     }
 
     static uint8_t packet[PAYLOAD_SIZE];
     while (rx_queue_get(&rx_queue, packet)) {
-      // 解析控制信号
-      //      			 printf("Recv:");
-      //      		   uint8_t *ctrl_signal_ptr = (uint8_t *)&packet;
-      //      		   for (int i = 0; i < PAYLOAD_SIZE; i++) {
-      //      			   printf("%02X ", ctrl_signal_ptr[i]);
-      //      		  }
-      //						 printf("\r\n");
+      
+      // 更新信标收到时间，用于断连超时检测
+      last_beacon_rx_time = get_global_micros();
+      
+      // 解析命令。由于不在中断内执行，如果这里是 ALOHA 寻呼，
+      // 内部调用的 delay_ms(hash_delay) 退避是绝对安全的，不会阻塞 EXTI0 继续接收信号！
       analyze_control_signal(packet, PAYLOAD_SIZE);
     }
-		
-		nav_waiter_process();
 
-    if (dev_state == DEV_STATE_WAIT_CONFIRM || dev_state == DEV_STATE_ARMED) {
-
-    }
-
-    if (dev_state == DEV_STATE_IDLE) {
-      // 空闲状态下，每隔30s发送保活包
-      uint32_t elapsed;
-      if (last_timestamp >= keepalive_timestamp) {
-        elapsed = last_timestamp - keepalive_timestamp;
-      } else {
-        // 时间戳回绕，计算回绕后的时间差
-        elapsed = (UINT32_MAX - keepalive_timestamp) + last_timestamp + 1;
-      }
-
-      if (elapsed > 30000) {
-        printf("Sending Keep-alive signal\r\n");
-        send_keepalive();
-        keepalive_timestamp = last_timestamp;
-      }
-    }
-    // 仅在录制中发送数据包
-    if (dev_state == DEV_STATE_RECORDING) {
-      // 读取ICM45686数据
-      IMU_DataPkt_Fill(&imu_data);
-      // 每1s发送一次数据包
-      if (last_timestamp - last_tx_time > (1000 + allocated_device_id * 5)) {
-        // printf("IMU pkg To be sent: ");
-        // uint8_t *ctrl_signal_ptr = (uint8_t *)&imu_data;
-        // for (int i = 0; i < PAYLOAD_SIZE; i++) {
-        //   printf("%02X ", ctrl_signal_ptr[i]);
-        // }
+    // 2. TDMA 严格时隙发射逻辑 (IMU数据)
+    if (dev_state == DEV_STATE_RECORDING && allocated_device_id != 0) {
+      
+      uint32_t current_global = get_global_micros();
+      
+      // 使用带符号强转 (int32_t)，解决 32位 uint 溢出反转导致的时间比较错误
+      if ((int32_t)(current_global - next_tdma_tx_time) >= 0) {
+        
+        // 1. 采样传感器最新数据
+        IMU_DataPkt_Fill(&imu_data);
+        
+        // 2. 极速发送 (严格占用自己时隙，发送完毕自动切回 RX)
         send_imu_data();
-        last_tx_time = last_timestamp;
+        
+        // 3. 规划下一次发射时间 (顺延一个完整帧的时间)
+        next_tdma_tx_time += tdma_frame_us;
       }
     }
 
-    // CPU空闲，降低功耗
-    delay_ms(1);
+    // 3. 脱网超时保护 (取代旧的 keepalive 机制)
+    if (dev_state != DEV_STATE_IDLE && allocated_device_id != 0) {
+       // 如果超过 2 秒 (2,000,000 微秒) 没有收到任何 ESP32 信标
+       if ((int32_t)(get_global_micros() - last_beacon_rx_time) > 2000000) {
+           printf("Connection Lost! Reverting to IDLE.\r\n");
+           dev_state = DEV_STATE_IDLE;
+           allocated_device_id = 0; // 丢弃 ID，准备重新接受 ALOHA 寻呼
+           // 可选: 
+				   ICM45686_EnterLowPower();
+       }
+    }
   }
 }
 
@@ -186,76 +176,18 @@ uint8_t initialize(void) {
 }
 
 uint8_t send_imu_data(void) {
-  uint8_t status;
-  uint32_t tx_timeout = 0;
-  imu_data.pkt_seq = current_seq;
+  // 1. 填充包的序列号
+  imu_data.seq_num = current_seq++;
 
-  // 发送前禁用中断，避免SPI冲突
-  NVIC_DisableIRQ(EXTI0_IRQn);
+  // 2. 将全局绝对偏移时间填入（可选，方便上位机对齐）
+  imu_data.local_time_delta = get_global_micros() & 0xFFFF;
 
-  // 切换到发送模式
+  // 3. 发送
   SI24R1_TX_Mode();
-  // 发送数据包
-  SI24R1_TxPacket((uint8_t *)(&imu_data));
-  delay_us(50);
-
-  while (1) {
-    status = SI24R1_Read_Reg(STATUS);
-    if ((status & TX_DS) || (status & MAX_RT))
-      break;
-    if (tx_timeout++ > 1000) {
-      printf("TX timeout!\r\n");
-      // 超时后强制复位FIFO和状态
-      SI24R1_Write_Reg(FLUSH_TX, NOP);
-      SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
-      return 0; // 发送失败
-    }
-    delay_us(10); // 延长单次等待，减少CPU占用
-  }
-
-  if (status & TX_DS) {
-    // 发送成功，将数据包加入发送缓冲队列
-    if (!tx_queue_put(&tx_queue, (uint8_t *)&imu_data, imu_data.pkt_seq,
-                      nowtime)) {
-      printf("TX queue full! Oldest packet removed.\r\n");
-    }
-  } else if (status & MAX_RT) {
-    // 达到最大重传次数，仍然缓存数据包
-    if (!tx_queue_put(&tx_queue, (uint8_t *)&imu_data, imu_data.pkt_seq,
-                      nowtime)) {
-      printf("TX queue full! Oldest packet removed.\r\n");
-    }
-  }
-
-  SI24R1_Write_Reg(W_REGISTER | STATUS, TX_DS | MAX_RT);
-  delay_us(20); // 等待寄存器写入生效
-
-  // 验证FIFO是否清空
-  uint8_t fifo_status = SI24R1_Read_Reg(FIFO_STATUS);
-  if (!(fifo_status & TX_EMPTY)) {
-    SI24R1_Write_Reg(FLUSH_TX, NOP); // 再次清理FIFO
-    delay_us(10);
-  }
-
-  // 打印发送结果
-  if (status & TX_DS) {
-    printf("#%02X Sent [%u] (ACK)\r\n", allocated_device_id, imu_data.pkt_seq);
-  } else if (status & MAX_RT) {
-    printf("#%02X Sent [%u] (MAX RT)\r\n", allocated_device_id,
-           imu_data.pkt_seq);
-  } else {
-    printf("#%02X Sent [%u] (timeout)\r\n", allocated_device_id,
-           imu_data.pkt_seq);
-  }
-
-  current_seq++;
-  acknowledged_seq++;
-
-  // 切换到接收模式
+  SI24R1_TxPacket((uint8_t *)&imu_data);
   SI24R1_RX_Mode();
-  // 发送完成后重新使能中断
-  NVIC_EnableIRQ(EXTI0_IRQn);
-  return 1; // 发送成功
+  
+  return 1; // 始终返回成功，由上位机根据 seq 序号来判断掉帧率
 }
 
 // ==================== 发送缓冲队列操作函数 ====================
@@ -410,9 +342,8 @@ void EXTI0_IRQHandler(void) {
   }
 }
 
-void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data) {
-  // 1. 初始化data_flag：高4位固定为0xF0（结构标识），低3位初始为0
-  imu_data->data_flag = 0xF0;
+void IMU_DataPkt_Fill(Payload_IMU_t *imu_data) {
+
 
   // 2. 读取传感器原始数据并判断有效性
   float accel[3], gyro[3];
@@ -426,24 +357,15 @@ void IMU_DataPkt_Fill(IMU45686_DataTypedef *imu_data) {
     imu_data->gyro[0] = (int16_t)(gyro[0] * 1000.0f);
     imu_data->gyro[1] = (int16_t)(gyro[1] * 1000.0f);
     imu_data->gyro[2] = (int16_t)(gyro[2] * 1000.0f);
-    // 设置原始数据有效标志（低3位bit0）
-    imu_data->data_flag |= 0x01; // 对应ICM_RAW_DATA_VALID（0xF1）
-                                 // 3. 解算姿态角并判断有效性
-    float ypr[3];
-    ICM45686_GetYawPitchRoll(ypr);
-    // 填充角度数据
-    imu_data->yaw = ypr[0];
-    imu_data->pitch = ypr[1];
-    imu_data->roll = ypr[2];
-    // 设置角度数据有效标志（低3位bit1）
-    imu_data->data_flag |= 0x02; // 对应ICM_YAWPITCHROLL_VALID（0xF2）
-  }
 
-  // 4. 填充时间戳并设置有效性（默认时间戳有效）
-  imu_data->timestamp = nowtime;
-  imu_data->data_flag |=
-      0x04; // 设置时间戳有效标志（低3位bit2，对应ICM_TIME_VALID（0xF4）
-
-  // 5. 填充传感器ID
-  imu_data->sensor_id = allocated_device_id;
+    imu_data->local_time_delta = get_global_micros() & 0xFFFF;
+  
+  // 直接调用重构后的AHRS函数，将数据完美填入 imu_data 这个联合体结构中！
+  ICM45686_GetAHRSFeatures(
+      imu_data->quat, 
+      imu_data->linear_acc, 
+      imu_data->accel, 
+      imu_data->gyro
+  );
+	}
 }
