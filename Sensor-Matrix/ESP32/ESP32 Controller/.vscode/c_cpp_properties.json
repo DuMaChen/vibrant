@@ -10,8 +10,8 @@
             "includePath": [
                 "I:/project-vibrant-motion/Sensor-Matrix/ESP32/ESP32 Controller/include",
                 "I:/project-vibrant-motion/Sensor-Matrix/ESP32/ESP32 Controller/src",
-                "C:/Users/1/.platformio/packages/framework-arduinoespressif32/libraries/BLE/src",
                 "C:/Users/1/.platformio/packages/framework-arduinoespressif32/libraries/SPI/src",
+                "C:/Users/1/.platformio/packages/framework-arduinoespressif32/libraries/BLE/src",
                 "C:/Users/1/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32s3/include/newlib/platform_include",
                 "C:/Users/1/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32s3/include/freertos/include",
                 "C:/Users/1/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32s3/include/freertos/include/esp_additions/freertos",
@@ -249,8 +249,8 @@
                 "path": [
                     "I:/project-vibrant-motion/Sensor-Matrix/ESP32/ESP32 Controller/include",
                     "I:/project-vibrant-motion/Sensor-Matrix/ESP32/ESP32 Controller/src",
-                    "C:/Users/1/.platformio/packages/framework-arduinoespressif32/libraries/BLE/src",
                     "C:/Users/1/.platformio/packages/framework-arduinoespressif32/libraries/SPI/src",
+                    "C:/Users/1/.platformio/packages/framework-arduinoespressif32/libraries/BLE/src",
                     "C:/Users/1/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32s3/include/newlib/platform_include",
                     "C:/Users/1/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32s3/include/freertos/include",
                     "C:/Users/1/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32s3/include/freertos/include/esp_additions/freertos",

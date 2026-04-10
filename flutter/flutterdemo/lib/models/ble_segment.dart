@@ -163,10 +163,11 @@ class BleHealthData {
 
   String get sysStateText {
     switch (sysState) {
-      case SysState.STATE_STANDBY: return '待命';
-      case SysState.STATE_RECORDING: return '录制中';
-      case SysState.STATE_PAUSED: return '暂停';
-      case SysState.STATE_ERROR: return '错误';
+      case SysState.ESP32_STATE_NOT_INITIALIZED: return '未连接到设备';
+      case SysState.ESP32_STATE_CONNECTED_WITHOUT_INITIALIZED: return '蓝牙已连接 请按启动设备键';
+      case SysState.ESP32_STATE_BEACONING: return '设备已就绪';
+      case SysState.ESP32_STATE_RECORDING: return '录制中';
+      case SysState.ESP32_STATE_PAUSED: return '暂停录制';
       default: return '未知($sysState)';
     }
   }
@@ -199,14 +200,14 @@ class ImuDataFrame {
       nodeId: buffer.getUint8(0),
       timestampUs: buffer.getUint32(1, Endian.little),
       accel: [
-        buffer.getInt16(5, Endian.little) / 1000.0, // 假设单位为mg，转为g
-        buffer.getInt16(7, Endian.little) / 1000.0,
-        buffer.getInt16(9, Endian.little) / 1000.0,
+        buffer.getInt16(5, Endian.little) / 1.0,
+        buffer.getInt16(7, Endian.little) / 1.0,
+        buffer.getInt16(9, Endian.little) / 1.0,
       ],
       gyro: [
-        buffer.getInt16(11, Endian.little) / 10.0,  // 假设单位为0.1dps
-        buffer.getInt16(13, Endian.little) / 10.0,
-        buffer.getInt16(15, Endian.little) / 10.0,
+        buffer.getInt16(11, Endian.little) / 1.0,  // 假设单位为0.1dps
+        buffer.getInt16(13, Endian.little) / 1.0,
+        buffer.getInt16(15, Endian.little) / 1.0,
       ],
       linearAcc: [
         buffer.getInt16(17, Endian.little) / 1000.0,
@@ -214,10 +215,10 @@ class ImuDataFrame {
         buffer.getInt16(21, Endian.little) / 1000.0,
       ],
       quat: [
-        buffer.getInt16(23, Endian.little) / 16384.0, // Q15格式转浮点
-        buffer.getInt16(25, Endian.little) / 16384.0,
-        buffer.getInt16(27, Endian.little) / 16384.0,
-        buffer.getInt16(29, Endian.little) / 16384.0,
+        buffer.getInt16(23, Endian.little) / 10000.0,
+        buffer.getInt16(25, Endian.little) / 10000.0,
+        buffer.getInt16(27, Endian.little) / 10000.0,
+        buffer.getInt16(29, Endian.little) / 10000.0,
       ],
     );
   }

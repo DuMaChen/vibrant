@@ -279,166 +279,6 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     }
   }
 
-  // 连接设备
-  Future<void> _connectToDevice(BluetoothDevice device) async {
-    try {
-      _showToast("正在连接到 ${device.platformName}...");
-
-      // 设置连接超时
-      await device.connect(timeout: const Duration(seconds: 15));
-      final mtu = await device.requestMtu(247);  // 请求247字节的MTU
-      connectedDevice = device;
-
-      // 初始化数据会话
-      connectionStartTime = DateTime.now();
-      currentDeviceId = device.remoteId.toString();
-      sessionData.clear();
-      angleDataPoints.clear();
-
-      // 发现服务
-      List<BluetoothService> services = await device.discoverServices();
-
-      bool foundService = false;
-
-
-      for (BluetoothService service in services) {
-        for (BluetoothCharacteristic characteristic in service.characteristics) {
-          final uuidStr = characteristic.uuid.toString().toLowerCase();
-
-          // 匹配控制特征 (Write)
-          if (uuidStr == CONTROL_CHAR_UUID.toLowerCase()) {
-            if (characteristic.properties.write || characteristic.properties.writeWithoutResponse) {
-              controlCharacteristic = characteristic;
-              // print('✓ 控制特征已绑定: ${characteristic.uuid}');
-              // print('  支持Write: ${characteristic.properties.write}');
-              // print('  支持WriteNR: ${characteristic.properties.writeWithoutResponse}');
-            }
-          }
-
-          // 匹配状态特征 (Notify)
-          else if (uuidStr == STATUS_CHAR_UUID.toLowerCase()) {
-            if (characteristic.properties.notify) {
-              statusCharacteristic = characteristic;
-              // print('✓ 状态特征已绑定: ${characteristic.uuid}');
-
-              // 启用通知并监听
-              await characteristic.setNotifyValue(true);
-              characteristic.lastValueStream.listen(
-                    (value) => _onStatusReceived(value),
-                onError: (error) => print('状态流错误: $error'),
-              );
-            }
-          }
-
-          // 匹配数据流特征 (Notify)
-          else if (uuidStr == DATA_STREAM_CHAR_UUID.toLowerCase()) {
-            if (characteristic.properties.notify) {
-              dataStreamCharacteristic = characteristic;
-              print('✓ 数据流特征已绑定: ${characteristic.uuid}');
-
-              // 启用通知并监听
-              await characteristic.setNotifyValue(true);
-              characteristic.lastValueStream.listen(
-                    (value) => _onDataStreamReceived(value),
-                onError: (error) => print('数据流错误: $error'),
-              );
-            }
-          }
-
-          foundService = controlCharacteristic != null
-              && statusCharacteristic != null
-              && dataStreamCharacteristic !=null;
-        }
-      }
-
-      // 5. 验证所有必需特征是否找到
-      if (!foundService) {
-        throw Exception('未找到目标服务');
-      }
-
-      if (controlCharacteristic == null) {
-        throw Exception('未找到控制特征');
-      }
-      if (statusCharacteristic == null) {
-        throw Exception('未找到状态特征');
-      }
-      if (dataStreamCharacteristic == null) {
-        throw Exception('未找到数据流特征');
-      }
-
-      isConnected = true;
-      setState(() {
-        isConnected = true;
-      });
-      _showToast("连接成功，MTU: $mtu");
-
-    } catch (e) {
-      _showToast("连接失败: $e");
-      await disconnect();
-    }
-  }
-
-  // 发送控制命令到ESP32
-  Future<void> sendControlCommand(List<int> command) async {
-    if (controlCharacteristic == null || !isConnected) {
-      throw Exception('未连接或控制特征未就绪');
-    }
-
-    // 根据数据大小和紧急程度选择写入方式
-    final useWriteWithResponse = command.length <= 40; // 小数据用有响应
-
-    try {
-      await controlCharacteristic!.write(
-        command,
-        withoutResponse: !useWriteWithResponse,  // 大数据用无响应写入
-      );
-      print('控制命令已发送: ${command.map((e) => e.toRadixString(16)).join(' ')}');
-    } catch (e) {
-      print('发送控制命令失败: $e');
-      rethrow;
-    }
-  }
-
-  // 处理状态通知（低频，如电池、连接状态、错误码）
-  void _onStatusReceived(List<int> value) {
-    if (value.isEmpty) return;
-
-    print('收到状态数据: ${value.length} bytes');
-    // 解析状态帧...
-    // 例如: [状态码(1) + 载荷(n)]
-  }
-
-  // 处理IMU数据流（高频，大包247字节）
-  void _onDataStreamReceived(List<int> value) {
-    if (value.isEmpty) return;
-
-    // MTU 247 意味着每包最大244字节有效数据（3字节ATT头）
-    // 如果IMU数据更大，需要在这里做分包重组
-    print('收到IMU数据: ${value.length} bytes');
-
-    // TODO:解析IMU数据帧...
-    // 建议帧格式: [帧头(2) + 序列号(1) + 传感器数据(n) + 校验(1)]
-  }
-
-  Future<void> disconnect() async {
-    // 清理通知订阅
-    if (statusCharacteristic != null) {
-      await statusCharacteristic!.setNotifyValue(false);
-    }
-    if (dataStreamCharacteristic != null) {
-      await dataStreamCharacteristic!.setNotifyValue(false);
-    }
-
-    if (connectedDevice != null) {
-      await connectedDevice!.disconnect();
-    }
-
-    connectedDevice = null;
-    controlCharacteristic = null;
-    statusCharacteristic = null;
-    dataStreamCharacteristic = null;
-    isConnected = false;
-  }
 
 
   // 断开连接
@@ -460,78 +300,10 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   }
 
   // 发送数据
-  @Deprecated('废弃注释')
-  Future<void> _sendData() async {
-    String inputText = _inputController.text;
-    if (inputText.isEmpty) {
-      inputText = "Hello BLE";
-    }
-
-    if (writeCharacteristic == null) {
-      _showToast("发送失败，请检查连接");
-      return;
-    }
-
-    try {
-      List<int> data = inputText.codeUnits;
-      await writeCharacteristic!.write(data);
-      _appendToSendData(inputText);
-      _showToast("数据发送成功");
-    } catch (e) {
-      _showToast("发送失败，请检查连接");
-    }
-  }
+  // 已移至ble_manager_service
 
   // 发送控制信号
-  Future<void> _sendControlSignal(CtrlSignal signal, String description) async {
-    if (writeCharacteristic == null) {
-      _showToast("发送失败，请检查连接");
-      return;
-    }
-
-    try {
-      // 1. 准备发送数据
-      List<int> data = signal.toBytes();
-      final sentSequenceNum = signal.sequenceNum;
-      final sentControlSignal = signal.controlSignal;
-
-      // 2. 初始化等待ACK的Completer
-      _ackCompleter = Completer<bool>();
-      _waitingAckSequenceNum =
-          sentSequenceNum; // 期望ACK序列号为发送序列号（匹配main.cpp逻辑）
-      _waitingAckControlSignal = sentControlSignal;
-
-      Timer(const Duration(seconds: 1), () {
-        // 安全检查：先判断_ackCompleter是否为null，再检查是否完成
-        if (_ackCompleter != null && !_ackCompleter!.isCompleted) {
-          _ackCompleter!.complete(false);
-          _showToast("$description 超时未收到ACK");
-          _resetAckWaitingState();
-        }
-      });
-
-      // 4. 发送控制信号
-      await writeCharacteristic!.write(data);
-      String hexString = data
-          .map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase())
-          .join(' ');
-      _appendToSendData('$description: $hexString');
-      print('发送控制信号: $signal，等待ACK...');
-
-      // 5. 等待ACK验证结果
-      final ackValid = await _ackCompleter!.future;
-      if (ackValid) {
-        _showToast("$description 发送成功（已收到有效ACK）");
-        print('$description 收到有效ACK');
-      } else {
-        _showToast("$description 未收到有效ACK");
-      }
-    } catch (e) {
-      _showToast("发送失败: $e");
-      print('发送控制信号失败: $e');
-      _resetAckWaitingState();
-    }
-  }
+  // 已移至ble_manager_service
 
   // 重置ACK等待状态
   void _resetAckWaitingState() {
@@ -566,171 +338,15 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     });
   }
 
-  // 开始录制 - 发送指令码：0x04 (CTRL_SIGNAL_START)
-  Future<void> _startRecording() async {
-    // 清空之前的录制数据
-    sessionData.clear();
-
-    CtrlSignal signal = CtrlSignal.createStartRecordingSignal(
-      ++_sequenceNumber,
-    );
-    await _sendControlSignal(signal, "开始录制");
-    setState(() {
-      _isRecording = true;
-      _isRecordingPaused = false;
-      _canStartRecording = false; // 开始录制后，该按钮禁用
-      _canStopRecording = true; // 停止录制按钮启用
-      _canResumeRecording = false; // 恢复录制按钮禁用
-    });
-  }
-
-  // 停止录制 - 发送指令码：0x20 (CTRL_SIGNAL_STOP)
-  Future<void> _stopRecording() async {
-    CtrlSignal signal = CtrlSignal.createStopRecordingSignal(++_sequenceNumber);
-    await _sendControlSignal(signal, "停止录制");
-
-    // 保存录制的数据
-    await _saveRecordingData();
-
-    setState(() {
-      _isRecording = false;
-      _isRecordingPaused = false;
-      _canStartRecording = true; // 停止录制后，开始录制按钮启用
-      _canStopRecording = false; // 停止录制按钮禁用
-      _canResumeRecording = false; // 恢复录制按钮禁用
-    });
-  }
-
-  // 暂停录制 - 发送指令码：0x10 (CTRL_SIGNAL_PAUSE)
-  Future<void> _pauseRecording() async {
-    CtrlSignal signal = CtrlSignal.createPauseRecordingSignal(
-      ++_sequenceNumber,
-    );
-    await _sendControlSignal(signal, "暂停录制");
-    setState(() {
-      _isRecording = false;
-      _isRecordingPaused = true;
-      _canStartRecording = false; // 暂停后，开始录制按钮禁用
-      _canStopRecording = true; // 停止录制按钮保持启用
-      _canResumeRecording = true; // 恢复录制按钮启用
-    });
-  }
-
-  // 恢复录制 - 发送指令码：0x08 (CTRL_SIGNAL_RESUME)
-  Future<void> _resumeRecording() async {
-    CtrlSignal signal = CtrlSignal.createResumeRecordingSignal(
-      ++_sequenceNumber,
-    );
-    await _sendControlSignal(signal, "恢复录制");
-    setState(() {
-      _isRecording = true;
-      _isRecordingPaused = false;
-      _canStartRecording = false; // 恢复录制后，开始录制按钮禁用
-      _canStopRecording = true; // 停止录制按钮保持启用
-      _canResumeRecording = false; // 恢复录制按钮禁用
-    });
-  }
+  // 开始录制...
+  // 这些方法已移至ble_manager_service
 
   // 接收数据处理
-  void _onDataReceived(List<int> data) {
-    try {
-      if (!mounted) return;
+  // 已移至ble_manager_service
 
-      String hexString = data
-          .map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase())
-          .join(' ');
-      _appendToReceiveData(hexString);
-
-      // 识别数据包类型
-      PacketType packetType = _identifyPacketType(data);
-
-      switch (packetType) {
-        case PacketType.ackControl:
-          _handleAckControlPacket(data);
-          break;
-
-        case PacketType.sensorData:
-          // 仅在录制状态时处理传感器数据包
-          if (_isRecording) {
-            _handleSensorDataPacket(data);
-          } else {
-            _showToast("收到传感器数据包，但未在录制状态 (${data.length}字节)");
-          }
-          break;
-
-        case PacketType.unknown:
-        default:
-          _showToast("收到未知数据包 $hexString (${data.length}字节)");
-          break;
-      }
-    } catch (e) {
-      print('数据接收处理错误: $e');
-      _showToast("数据处理出错: $e");
-    }
-  }
-
-  // 处理ACK控制信号包
-  void _handleAckControlPacket(List<int> data) {
-    // 1. 转换数据类型并尝试解析出控制信号（包含ACK信息）
-    final uint8Data = Uint8List.fromList(data); // 转换为Uint8List
-    final ackSignal = CtrlSignal.fromBytes(uint8Data);
-    if (ackSignal == null) {
-      _showToast("收到无效格式的ACK包");
-      return;
-    }
-
-    // 2. 检查是否是当前等待的ACK
-    if (_waitingAckSequenceNum == null ||
-        _waitingAckControlSignal == null ||
-        _ackCompleter == null) {
-      _showToast("收到未预期的ACK包: ${ackSignal.toString()}");
-      return;
-    }
-
-    // 3. 验证ACK关键信息（匹配main.cpp中analyze_ble_ctrl的ACK逻辑）
-    final isAckValid =
-        ackSignal.sequenceNum == _waitingAckSequenceNum && // 序列号匹配（发送序列号+1）
-            (ackSignal.commFlag & CtrlSignalConstants.commFlagAck) !=
-                0 && // 包含ACK标志
-            ackSignal.controlSignal == _waitingAckControlSignal; // 控制信号类型匹配
-
-    // 4. 处理验证结果
-    if (isAckValid) {
-      _showToast("收到有效ACK: ${ackSignal.toString()}");
-      _ackCompleter!.complete(true);
-    } else {
-      _showToast(
-        "收到不匹配的ACK: 期望[seq: $_waitingAckSequenceNum, signal: 0x${_waitingAckControlSignal!.toRadixString(16)}], 实际[seq: ${ackSignal.sequenceNum}, signal: 0x${ackSignal.controlSignal.toRadixString(16)}]",
-      );
-      // 不完成Completer，等待超时或正确ACK
-    }
-
-    // 5. 验证通过后重置等待状态
-    if (isAckValid) {
-      _resetAckWaitingState();
-    }
-  }
 
   // 处理传感器数据包
-  void _handleSensorDataPacket(List<int> data) {
-    if (data.length == 32) {
-      MPU9250Data? mpu9250Data = MPU9250Data.fromBytes(data);
-      if (mpu9250Data != null) {
-        _processMPU9250DataBySensor(mpu9250Data);
-        // 减少Toast频率，避免UI卡顿，只在录制状态下显示录制数据计数
-        if (sessionData.length % 100 == 0) {
-          _showToast("已录制${sessionData.length}条运动数据");
-        }
-      } else {
-        _showToast("传感器数据解析失败");
-      }
-    } else {
-      String hexString = data
-          .map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase())
-          .join(' ');
-      _showToast("传感器数据包长度异常: $hexString (${data.length}字节)");
-    }
-  }
+  // 已移至ble_manager_service
 
   // 添加发送数据到显示区域
   void _appendToSendData(String data) {
@@ -762,8 +378,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     });
   }
 
-  // 按传感器ID处理MPU9250数据
-  void _processMPU9250DataBySensor(MPU9250Data data) {
+  // 按传感器ID处理IMU数据
+  // TODO:需要重写
+  void _processIMUDataBySensor(MPU9250Data data) {
     try {
       // 数据有效性检查
       if (!_isValidAngleData(data)) {

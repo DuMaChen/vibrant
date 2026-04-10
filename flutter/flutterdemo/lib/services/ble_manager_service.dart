@@ -35,6 +35,27 @@ class BleManager {
 
   // ==================== 连接管理 ====================
 
+  Future<void> _connectToDevice(BluetoothDevice device) async {
+    try {
+      _showToast("正在连接到 ${device.platformName}...");
+
+      // 设置连接超时
+      await device.connect(timeout: const Duration(seconds: 15));
+      final mtu = await device.requestMtu(247);  // 请求247字节的MTU
+      connectedDevice = device;
+
+      // 初始化数据会话
+      connectionStartTime = DateTime.now();
+      currentDeviceId = device.remoteId.toString();
+      sessionData.clear();
+      angleDataPoints.clear();
+
+      // 发现服务
+      List<BluetoothService> services = await device.discoverServices();
+
+
+  }
+
   Future<void> connect(BluetoothDevice device) async {
     try {
       // 1. 连接
@@ -52,69 +73,84 @@ class BleManager {
 
       // 3. 发现服务
       final services = await device.discoverServices();
+
       bool foundService = false;
 
-      for (final service in services) {
-        if (service.uuid.toString().toLowerCase() == SERVICE_UUID.toLowerCase()) {
-          foundService = true;
 
-          for (final char in service.characteristics) {
-            final uuid = char.uuid.toString().toLowerCase();
+      for (BluetoothService service in services) {
+        for (BluetoothCharacteristic characteristic in service.characteristics) {
+          final uuidStr = characteristic.uuid.toString().toLowerCase();
 
-            // 控制特征（Write）
-            if (uuid == CONTROL_CHAR_UUID.toLowerCase()) {
-              _controlChar = char;
-              print('✓ 控制特征绑定: ${char.properties}');
-            }
-            // 状态特征（Notify）
-            else if (uuid == STATUS_CHAR_UUID.toLowerCase()) {
-              _statusChar = char;
-              if (char.properties.notify) {
-                await char.setNotifyValue(true);
-                char.lastValueStream.listen(
-                  _onStatusReceived,
-                  onError: (e) => onError?.call('状态流错误: $e'),
-                );
-                print('✓ 状态通知已启用');
-              }
-            }
-            // 数据流特征（Notify）
-            else if (uuid == DATA_STREAM_CHAR_UUID.toLowerCase()) {
-              _dataStreamChar = char;
-              if (char.properties.notify) {
-                await char.setNotifyValue(true);
-                char.lastValueStream.listen(
-                  _onDataStreamReceived,
-                  onError: (e) => onError?.call('数据流错误: $e'),
-                );
-                print('✓ 数据流通知已启用');
-              }
+          // 匹配控制特征 (Write)
+          if (uuidStr == CONTROL_CHAR_UUID.toLowerCase()) {
+            if (characteristic.properties.write || characteristic.properties.writeWithoutResponse) {
+              controlCharacteristic = characteristic;
+              // print('✓ 控制特征已绑定: ${characteristic.uuid}');
+              // print('  支持Write: ${characteristic.properties.write}');
+              // print('  支持WriteNR: ${characteristic.properties.writeWithoutResponse}');
             }
           }
-          break;
+
+          // 匹配状态特征 (Notify)
+          else if (uuidStr == STATUS_CHAR_UUID.toLowerCase()) {
+            if (characteristic.properties.notify) {
+              statusCharacteristic = characteristic;
+              // print('✓ 状态特征已绑定: ${characteristic.uuid}');
+
+              // 启用通知并监听
+              await characteristic.setNotifyValue(true);
+              characteristic.lastValueStream.listen(
+                    (value) => _onStatusReceived(value),
+                onError: (error) => print('状态流错误: $error'),
+              );
+            }
+          }
+
+          // 匹配数据流特征 (Notify)
+          else if (uuidStr == DATA_STREAM_CHAR_UUID.toLowerCase()) {
+            if (characteristic.properties.notify) {
+              dataStreamCharacteristic = characteristic;
+              print('✓ 数据流特征已绑定: ${characteristic.uuid}');
+
+              // 启用通知并监听
+              await characteristic.setNotifyValue(true);
+              characteristic.lastValueStream.listen(
+                    (value) => _onDataStreamReceived(value),
+                onError: (error) => print('数据流错误: $error'),
+              );
+            }
+          }
+
+          foundService = controlCharacteristic != null
+              && statusCharacteristic != null
+              && dataStreamCharacteristic !=null;
         }
       }
 
-      // 4. 验证
-      if (!foundService) throw Exception('未找到服务 $SERVICE_UUID');
-      if (_controlChar == null) throw Exception('未找到控制特征');
-      if (_statusChar == null) throw Exception('未找到状态特征');
-      if (_dataStreamChar == null) throw Exception('未找到数据流特征');
+      // 5. 验证所有必需特征是否找到
+      if (!foundService) {
+        throw Exception('未找到目标服务');
+      }
 
-      // 5. 监听断开
-      device.connectionState.listen((state) {
-        if (state == BluetoothConnectionState.disconnected) {
-          _cleanup();
-          onDisconnected?.call();
-        }
-      });
+      if (controlCharacteristic == null) {
+        throw Exception('未找到控制特征');
+      }
+      if (statusCharacteristic == null) {
+        throw Exception('未找到状态特征');
+      }
+      if (dataStreamCharacteristic == null) {
+        throw Exception('未找到数据流特征');
+      }
 
       isConnected = true;
-      print('✓ 连接完成，准备就绪');
+      // setState(() {
+      //   isConnected = true;
+      // });
+      // _showToast("连接成功，MTU: $mtu");
 
     } catch (e) {
+      _showToast("连接失败: $e");
       await disconnect();
-      throw e;
     }
   }
 
@@ -176,7 +212,7 @@ class BleManager {
     try {
       // 发送（小数据用有响应，大数据用无响应）
       final data = packet.toBytes();
-      final useResponse = data.length <= 20;
+      final useResponse = data.length <= 40;
 
       await _controlChar!.write(
         data.toList(),
