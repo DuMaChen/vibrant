@@ -15,6 +15,7 @@
 #define BLE_CONTROL_H_
 
 
+#include "control.h"
 #include "main.h"
 #include <cstdint>
 #include <esp_mac.h> // 包含 MAC 相关 API
@@ -73,17 +74,10 @@ typedef struct {
 // Data Stream Char 载荷 (ESP32 -> Flutter)
 // Notify (高频触发)
 
-// 如果每个 IMU 数据包都触发一次 BLE Notify，BLE 协议栈会崩溃。
-// 必须将多个节点的数据“打包(Batch)”后集中上报！
-
-// 单个 IMU 数据帧 ( 31 字节)
+// 单个 IMU 数据帧 , 31B
 typedef struct {
     uint8_t  node_id;       
-    uint32_t timestamp_us;  // 强烈建议ESP32将其转换为全局对齐时间后再发给Flutter
-    int16_t  accel[3];
-    int16_t  gyro[3];
-    int16_t  linear_acc[3]; // AI模型所需特征
-    int16_t  quat[4];       // AI模型所需特征
+    Payload_IMU_t imu_data; // IMU数据
 } ImuDataFrame_t;
 
 // 假设 BLE MTU 协商到了 247 字节，最大载荷约 244 字节。
@@ -101,6 +95,7 @@ typedef struct {
 uint8_t send_ble_ack();
 uint8_t send_ble_nak();
 uint8_t analyze_ble_ctrl(BleControlPkt_t *ctrlPkt);
+uint8_t send_imu_data();
 
 void get_ble_mac(uint8_t *mac_dest);
 

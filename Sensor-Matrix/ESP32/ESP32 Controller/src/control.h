@@ -49,7 +49,7 @@
 #define CACHE_SIZE 24        // 每个设备缓存的数据包数量
 #define SEQ_DIFF_THRESHOLD 2 // 序号差阈值
 #define MAX_DEVICES 15
-#define TDMA_SLOT 50000 // 默认时隙宽度为50000us=50ms
+#define TDMA_SLOT 150 // 默认时隙宽度为150ms
 
 // 射频信号定义
 
@@ -147,17 +147,62 @@ typedef struct {
 
 // 控制信号队列配置
 #define CTRL_QUEUE_SIZE 16 // 队列最大容量
-typedef struct {
-  RF_Packet_t buffer[CTRL_QUEUE_SIZE];
-  volatile uint8_t head;  // 队头索引
-  volatile uint8_t tail;  // 队尾索引
-  volatile uint8_t count; // 当前元素数量
-} CtrlQueue;
+
+template <typename T>
+struct CtrlQueue {
+    T buffer[CTRL_QUEUE_SIZE];
+    volatile uint8_t head;
+    volatile uint8_t tail;
+    volatile uint8_t count;
+    SemaphoreHandle_t *mutex;
+};
 
 
-void ctrl_queue_init(CtrlQueue *queue);
-bool ctrl_queue_enqueue(CtrlQueue *queue, SemaphoreHandle_t *mutex, const RF_Packet_t *signal) ;
-bool ctrl_queue_dequeue(CtrlQueue *queue, SemaphoreHandle_t *mutex, RF_Packet_t *signal);
+// template <typename T>
+// void ctrl_queue_init(CtrlQueue<T> *queue, SemaphoreHandle_t *mutex);
+// template <typename T>
+// bool ctrl_queue_enqueue(CtrlQueue<T> *queue, const T *item);
+// template <typename T>
+// bool ctrl_queue_dequeue(CtrlQueue<T> *queue, T *item);
+
+// 初始化队列
+template <typename T>
+void ctrl_queue_init(CtrlQueue<T> *queue, SemaphoreHandle_t *mutex) {
+    memset(queue, 0, sizeof(CtrlQueue<T>));
+    queue->mutex = mutex;
+}
+
+// 非阻塞入队（队列满则丢弃）
+template <typename T>
+bool ctrl_queue_enqueue(CtrlQueue<T> *queue, const T *item) {
+    xSemaphoreTake(*(queue->mutex), portMAX_DELAY);
+    if (queue->count >= CTRL_QUEUE_SIZE) {
+        xSemaphoreGive(*(queue->mutex));
+        safe_println("Queue full, dropping item");
+        return false;
+    }
+    queue->buffer[queue->tail] = *item;
+    queue->tail = (queue->tail + 1) % CTRL_QUEUE_SIZE;
+    queue->count++;
+    xSemaphoreGive(*(queue->mutex));
+    return true;
+}
+
+// 非阻塞出队（队列为空则返回false）
+template <typename T>
+bool ctrl_queue_dequeue(CtrlQueue<T> *queue, T *item) {
+    xSemaphoreTake(*(queue->mutex), portMAX_DELAY);
+    if (queue->count == 0) {
+        xSemaphoreGive(*(queue->mutex));
+        return false;
+    }
+    *item = queue->buffer[queue->head];
+    queue->head = (queue->head + 1) % CTRL_QUEUE_SIZE;
+    queue->count--;
+    xSemaphoreGive(*(queue->mutex));
+    return true;
+}
+
 
 void broadcast_beacon_packet(RF_Packet_t *beacon_pkt);
 uint8_t prepare_beacons(uint8_t packet_type, const char *extra_info,
@@ -174,7 +219,8 @@ uint8_t emergency_stop(void);
 uint8_t common_beacon(void);
 
 
-void print_rf_packet(const uint8_t *signal);
+// template <>
+// inline void print_rf_packet<RF_Packet_t>(const uint8_t *signal) ;
 
 
 #endif // _COMM_TYPEDEF_HPP_

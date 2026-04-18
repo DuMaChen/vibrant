@@ -4,7 +4,7 @@
   Si24R1 2.4GHz Wireless Module
   ESP32-S3 Microcontroller
 
-        Version 2.0.1, 260410
+        Version 2.1.0, 260415
 
         main.cpp
 
@@ -18,6 +18,14 @@
 #include "print.h"
 #include <Arduino.h>
 #include <cstdint>
+#include <string>
+
+template <typename T>
+extern void ctrl_queue_init(CtrlQueue<T> *queue, SemaphoreHandle_t *mutex);
+template <typename T>
+extern bool ctrl_queue_enqueue(CtrlQueue<T> *queue, const T *item);
+template <typename T>
+extern bool ctrl_queue_dequeue(CtrlQueue<T> *queue, T *item);
 
 // 全局打印互斥锁
 SemaphoreHandle_t g_print_mutex = NULL;
@@ -27,6 +35,8 @@ SemaphoreHandle_t g_spi_mutex = NULL;
 SemaphoreHandle_t g_txqueue_mutex = NULL;
 // 接收队列互斥锁
 SemaphoreHandle_t g_rxqueue_mutex = NULL;
+// IMU数据队列互斥锁
+SemaphoreHandle_t g_ble_imuqueue_mutex = NULL;
 
 // 全局变量
 uint8_t rx_buffer[PAYLOAD_SIZE];
@@ -34,13 +44,16 @@ uint32_t last_tx_time = 0;
 uint32_t start_sync_cd = 0;
 uint32_t current_seq = 1;
 
-CtrlQueue g_tx_queue; // ESP32发送缓冲区
-CtrlQueue g_rx_queue; // ESP32接收缓冲区
+CtrlQueue<RF_Packet_t> g_tx_queue; // ESP32发送缓冲区
+CtrlQueue<RF_Packet_t> g_rx_queue; // ESP32接收缓冲区
+CtrlQueue<ImuDataFrame_t> g_imu_data_queue; // IMU数据缓冲区
 
 // 维护当前正在广播的全局信标帧
 RF_Packet_t current_beacon;
 volatile bool has_valid_beacon = false;
 volatile uint32_t last_beacon_time;
+
+std::string b_s;
 
 // 维护Flutter应用程序发来的上一条指令
 BleControlPkt_t latest_ble_signal;
@@ -108,10 +121,7 @@ class ControlCharacteristicCallbacks : public BLECharacteristicCallbacks {
         BleControlPkt_t *ctrlPkt = (BleControlPkt_t *)rxValue.data();
 
         analyze_ble_ctrl(ctrlPkt);
-        // TODO: 将收到的指令压入主循环的队列，或者直接修改系统的 global state
-        // 比如: target_system_state = ctrlPkt->cmd_type;
 
-        // 收到指令后，稍后可通过 Status Characteristic 回复 ACK
       } else {
         safe_println("ERR:Control BLE Segment size mismatch!");
       }
@@ -171,9 +181,17 @@ void setup() {
       ;
   }
 
+  g_ble_imuqueue_mutex = xSemaphoreCreateMutex();
+  if (g_ble_imuqueue_mutex == NULL) {
+    while (1)
+      ;
+  }
+
   // 初始化发送缓冲区
-  ctrl_queue_init(&g_tx_queue);
-  ctrl_queue_init(&g_rx_queue);
+  ctrl_queue_init(&g_tx_queue, &g_txqueue_mutex);
+  ctrl_queue_init(&g_rx_queue, &g_rxqueue_mutex);
+  ctrl_queue_init(&g_imu_data_queue, &g_ble_imuqueue_mutex);
+  
 
   srand(millis()); // 初始化随机数发生器
 
@@ -272,12 +290,12 @@ void loop() {
 
   // 定期广播信标帧
   unsigned long current_time = micros();
-  if (current_time - last_beacon_time >= TDMA_SLOT) {
+  if (current_time - last_beacon_time >= (uint32_t)TDMA_SLOT * 1000) {
     last_beacon_time = current_time;
 
     // 尝试从发送队列取出最新的配置帧 (如有新的状态指令，覆盖当前信标)
     RF_Packet_t new_beacon;
-    if (ctrl_queue_dequeue(&g_tx_queue, &g_txqueue_mutex, &new_beacon)) {
+    if (ctrl_queue_dequeue(&g_tx_queue, &new_beacon)) {
       memcpy(&current_beacon, &new_beacon, sizeof(RF_Packet_t));
       has_valid_beacon = true;
     }
@@ -288,11 +306,26 @@ void loop() {
       if (current_beacon.header.packet_type == PACKET_TYPE_CONTROL) {
         current_beacon.payload.ctrl.global_timestamp = micros();
       }
-      safe_println("BN [%u]", current_seq);
+      switch (current_state) {
+        case ESP32_STATE_BEACONING:
+          b_s = "BN";
+          break;
+        case ESP32_STATE_RECORDING:
+          b_s = "RC";
+          break;
+        case ESP32_STATE_PAUSED:
+          b_s = "PS";
+          break;
+        default:
+          b_s = "??";
+          break;
+      }
+      safe_println("%s [%u]", b_s.c_str(), current_seq);
       // 切换模式并发送
       broadcast_beacon_packet(&current_beacon);
     }
   }
+
 
   // 处理Si24R1接收
   uint8_t status = SI24R1_Read_Reg(STATUS);
@@ -306,22 +339,31 @@ void loop() {
 
     switch (rf->header.packet_type) {
     case PACKET_TYPE_CONTROL:
-      ctrl_queue_enqueue(&g_rx_queue, &g_rxqueue_mutex, rf);
+      ctrl_queue_enqueue(&g_rx_queue, rf);
       break;
     case PACKET_TYPE_DATA:
       update_device_data(rf->header.node_id, rf->payload.imu.seq_num,
                          rx_buffer);
 
-      // TODO: 数据转发给上层
-      safe_print("Recv Node Data: ID=");
+      safe_print("Recv NodeData: ID=");
       safe_print(rf->payload.imu.seq_num);
       safe_print(", from #");
       safe_printf("%02X", rf->header.node_id);
       safe_println();
+      ImuDataFrame_t new_imu_data;
+      new_imu_data.node_id = rf->header.node_id;
+      new_imu_data.imu_data = rf->payload.imu;
+      ctrl_queue_enqueue(&g_imu_data_queue, &(new_imu_data));
       break;
     default:
       break;
     }
+  }
+
+  // 如IMU接收队列缓存了设备个数*2个包，打包将其发送至BLE
+  if(g_imu_data_queue.count >= connected_devices.size() * 2)
+  {
+    send_imu_data();
   }
 }
 
@@ -364,7 +406,7 @@ bool is_device_exist_by_hash(uint32_t uid_hash) {
 
 // 通过三次握手(ALOHA阶段)，自动唤醒周围的STM32从机
 uint8_t boot_sensors() {
-  safe_println("Starting sensor discovery...");
+  safe_println("Starting node discovery...");
 
   // 1. 向传感器群发送设备发现信号 (DISCOVERY)
   RF_Packet_t syn_signal;
@@ -416,7 +458,7 @@ uint8_t boot_sensors() {
   if (total_nodes > 0) {
     uint8_t total_pages = (total_nodes + 4) / 5; // 向上取整计算总页数
 
-    // 由于没有ACK，我们将全套分页映射表循环广播 3 次
+    // 由于没有ACK，将全套分页映射表循环广播 3 次
     for (uint8_t repeat = 0; repeat < 3; repeat++) {
 
       for (uint8_t page = 0; page < total_pages; page++) {
@@ -459,7 +501,8 @@ uint8_t boot_sensors() {
   if (valid_ack_count > 0) {
     current_state = ESP32_STATE_BEACONING;
     // 初始化后，开始广播帧
-    common_beacon();
+    //common_beacon();
+    //     start_recording();
   }
 
   return valid_ack_count;

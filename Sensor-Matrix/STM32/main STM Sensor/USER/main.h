@@ -5,7 +5,7 @@
   ICM45686 9-Axis IMU Sensor
   STM32F103C8T6 ARM Cortex-M3 Microcontroller
 
-        Version 1.1.0, 260128
+        Version 2.1.1, 260417
 
         main.h
 
@@ -28,14 +28,14 @@
 #define PAYLOAD_SIZE 32
 #define CHANNEL 40
 
-#define RX_QUEUE_SIZE 15 // 接收数据包队列大小
+#define RX_QUEUE_SIZE 32 // 接收数据包队列大小
 #define TX_QUEUE_SIZE 32
 
 // 接收数据包队列
 typedef struct {
   uint8_t data[RX_QUEUE_SIZE][PAYLOAD_SIZE];
-  uint16_t head;
-  uint16_t tail;
+  volatile uint16_t head;
+  volatile uint16_t tail;
 } rx_queue_t;
 
 typedef struct {
@@ -51,11 +51,8 @@ typedef struct {
 typedef enum {
   DEV_STATE_NOT_INITIALIZED = 0, // 未配对
   DEV_STATE_IDLE = 1,            // 空闲（已配对）
-  DEV_STATE_HANDSHAKE = 2,       // SYN三次握手阶段
-  DEV_STATE_WAIT_CONFIRM = 3,    // 等待主控二次确认（START/RESUME后）
-  DEV_STATE_RECORDING = 4,       // 已确认录制
-  DEV_STATE_PAUSED = 5,          // 暂停状态
-  DEV_STATE_ARMED = 6,           // 准备就绪
+  DEV_STATE_RECORDING = 2,       // 已确认录制
+  DEV_STATE_PAUSED = 3          // 暂停状态
 } DeviceState;
 
 extern uint32_t confirm_timeout;     // 确认超时计数器

@@ -5,7 +5,7 @@
 	ICM45686 9-Axis IMU Sensor
 	STM32F103C8T6 ARM Cortex-M3 Microcontroller
 
-	Version 2.0.0, 260407
+	Version 2.1.1, 260417
 
 	ctrl_signal.c
 
@@ -42,6 +42,7 @@ extern uint8_t local_unicast_addr[5];
 extern const uint8_t RX_ADDRESS[5]; // 引用Si24R1中的广播地址
 
 extern DeviceState dev_state;
+extern RF_Packet_t last_rx_rf_packet;
 
 volatile uint32_t main_timestamp;
 volatile uint8_t emergency_stopped = 0;
@@ -51,9 +52,10 @@ volatile uint32_t my_hash = 0;
 extern uint32_t time_offset_us;
 
 // TDMA 控制变量
-volatile uint32_t tdma_slot_us = TDMA_SLOT;   // 每个节点分配到的时隙宽度 (例如：800us)
-volatile uint32_t tdma_frame_us = TDMA_SLOT / 10;  // 整个系统一帧的总时间 
+volatile uint32_t tdma_slot_us = TDMA_SLOT * 1000;   // 每个节点分配到的时隙宽度
+volatile uint32_t tdma_frame_us = TDMA_SLOT * 100;  // 整个系统一帧的总时间 
 extern uint32_t next_tdma_tx_time;
+volatile uint32_t align_base_time;
 
 
 // 获取本机的 UID Hash
@@ -89,31 +91,42 @@ uint8_t send_response(RF_Packet_t *packet, const char *extra_info, uint8_t packe
 uint8_t time_sync(uint32_t host_timestamp_us) {
 		// 偏移量 = 主机绝对时间 - 本地当前绝对时间
 		// 这里利用了无符号整数的溢出特性，直接相减即可，不要用除法
-		time_offset_us = host_timestamp_us - get_local_micros();
+		// time_offset_us = host_timestamp_us - get_local_micros();
+
+	  int32_t new_offset = (int32_t)(host_timestamp_us - get_local_micros());
+	  // 一阶低通滤波，alpha=0.1，平滑异常跳变
+    time_offset_us += (int32_t)((new_offset - (int32_t)time_offset_us) * 0.1f);
 		return 1;
 }
 
 // 当收到 ESP32 的开始录制 (SYS_RECORDING) 命令时，调用此函数对齐时隙！
 void align_tdma_slot(void) {
     // 获取当前全局微秒时间
-    uint32_t current_global = get_global_micros();
+    // uint32_t current_global = get_global_micros();
     // 计算属于我的第一个发射时间点：
     // 对齐到下一个完整帧起点 + 属于我的时隙偏移 (allocated_device_id 决定了顺序)
-    next_tdma_tx_time = current_global + tdma_frame_us + (tdma_slot_us * allocated_device_id);
+    // next_tdma_tx_time = current_global + tdma_frame_us  * allocated_device_id;
+	
+	  uint32_t current_local = get_local_micros(); // 改用本地时间
+	
+	  // next_tdma_tx_time = current_local + tdma_frame_us * allocated_device_id;
+	  uint32_t slot_boundary = ((current_local / tdma_slot_us) + 1) * tdma_slot_us;
+    next_tdma_tx_time = slot_boundary + tdma_slot_us * (uint32_t)allocated_device_id;
+	  align_base_time = next_tdma_tx_time;
 }
 
 
 // 控制信号分析函数
 void analyze_control_signal(const uint8_t *data, uint16_t len) {
-		// 1. 严格检查包长度 (我们约定始终是 32 字节)
+		// 1. 检查包长度 (我们约定始终是 32 字节)
 		if (len != CTRL_SIGNAL_LEN) {
 				return; 
 		}
 
-		// 将裸数据强转为我们定义好的联合体
+		// 将裸数据转为联合体
 		RF_Packet_t *pkt = (RF_Packet_t *)data;
 
-		// 2. 根据包类型直接进行状态机分支
+		// 2. 根据包类型进行状态机分支
 		switch (pkt->header.packet_type) {
 				// 阶段一：响应设备发现 (类ALOHA 寻呼)
 				case PACKET_TYPE_INITIALIZE_DISCOVERY: {
@@ -161,6 +174,7 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 													 allocated_device_id, assign->total_nodes);
 										
 										// 状态机跳转：进入 TDMA 待命阶段
+									  initialize();
 										dev_state = DEV_STATE_IDLE;
 										break;
 								}
@@ -181,7 +195,7 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 						// 2. 检查上位机传来的业务状态
 						if (sync->current_command == CTRL_SIGNAL_EMERGENCY_STOP) {
 								if (dev_state != DEV_STATE_IDLE) {
-										printf("EmerStop Recv\r\n");
+										// printf("EmerStop Recv\r\n");
 										
 										// 强制重置设备状态
 										dev_state = DEV_STATE_IDLE;
@@ -194,7 +208,8 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 										delay_ms(3);
 								}
 						} else if (sync->current_command == CTRL_SIGNAL_RESET) {
-							    printf("Rst Recv\r\n");
+							if (dev_state != DEV_STATE_IDLE) {
+									// printf("Rst Recv\r\n");
 									dev_state = DEV_STATE_IDLE;
 									// 执行硬件复位（Si24R1、ICM45686）
 									if (emergency_stopped) {
@@ -203,11 +218,10 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 										emergency_stopped = 0;
 									}
 									peripheral_reset();
-									// 无论当前状态，强制复位
-									// device_active = 1;
+							}
 						} else if (sync->current_command == CTRL_SIGNAL_STOP) {
-							if (dev_state == DEV_STATE_RECORDING) {
-								printf("Stop Recv\r\n");
+							if (dev_state == DEV_STATE_RECORDING || dev_state == DEV_STATE_PAUSED) {
+								// printf("Stop Recv\r\n");
 								// 进入停止录制状态
 								dev_state = DEV_STATE_IDLE;
 								ICM45686_EnterLowPower();
@@ -216,7 +230,7 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 								
 						} else if (sync->current_command == CTRL_SIGNAL_PAUSE) {
 							if (dev_state == DEV_STATE_RECORDING) {
-								printf("Pause Recv\r\n");
+								// printf("Pause Recv\r\n");
 								// 进入暂停录制状态
 								dev_state = DEV_STATE_PAUSED;
 								// device_active = 0;
@@ -224,32 +238,30 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 								
 						} else if (sync->current_command == CTRL_SIGNAL_RESUME) {
 							if (dev_state == DEV_STATE_PAUSED) {
-								printf("Resume Recv\r\n");
+								// printf("Resume Recv\r\n");
 								// 恢复录制状态
 								align_tdma_slot();
 								// delay_ms(4 + allocated_device_id * 4);
 								dev_state = DEV_STATE_RECORDING;
 								// device_active = 0;
 							}
-								// 暂停录制
-								delay_ms(20);
-								dev_state = DEV_STATE_PAUSED;
 						} else if (sync->current_command == CTRL_SIGNAL_START) {
-								// 替代了旧的 COMM_FLAG_RST + EMERGENCY_STOP
-								printf("Start Recv\r\n");
-								if (dev_state == DEV_STATE_IDLE)  {
+							  // 仅在闲置状态下可开始录制
+							  if (dev_state == DEV_STATE_IDLE)  {
 									ICM45686_EnterNormalMode();
 									// device_active = 1;
-								}
-								align_tdma_slot();
-								// delay_ms(4 + allocated_device_id * 4);
-								dev_state = DEV_STATE_RECORDING;
+									// printf("Start Recv\r\n");
+									align_tdma_slot();
+									// delay_ms(4 + allocated_device_id * 4);
+									dev_state = DEV_STATE_RECORDING;
+								} 
 						} else if (sync->current_command == CTRL_SIGNAL_SYNC) {
 								// 保留
 						}
 						else
 						{
 						}
+						resync_tx_time(sync->global_timestamp);
 						break;
 				}
 
@@ -257,14 +269,26 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 				{
 					Payload_Control_t *beacon = &pkt->payload.ctrl;
 					// 收到主控发来的同步帧
-				  printf(".");
-				  time_sync(beacon->global_timestamp);
+				  // printf(".");
+					time_sync(beacon->global_timestamp);
+				  
 					break;
 				}
 				default:
 						// 忽略非定义的包
 						break;
 		}
+}
+
+void resync_tx_time(uint32_t beacon_local_time) {
+    // beacon_local_time = 收到信标时的 get_local_micros()
+    // 计算自上次对齐后已过了多少个完整帧
+    uint32_t elapsed = (uint32_t)(beacon_local_time - align_base_time);
+    uint32_t frames_passed = elapsed / tdma_slot_us;
+    // 重新锁定：下一个TX = 下一帧起点 + 自己的槽偏移
+    next_tdma_tx_time = align_base_time 
+                      + (frames_passed + 1) * tdma_slot_us
+                      + tdma_slot_us * allocated_device_id;
 }
 
 //uint8_t analyze_control_signal(const uint8_t *data, uint16_t len) {

@@ -33,23 +33,22 @@ extern BLECharacteristic *pStatusCharacteristic;
 extern BLECharacteristic *pDataStreamCharacteristic;
 
 extern BleControlPkt_t latest_ble_signal;
+extern CtrlQueue<ImuDataFrame_t> g_imu_data_queue; // IMU数据缓冲区
 
 // 通过Status特征，发送BLE ACK
 uint8_t send_ble_ack() {
-
-  BleAckData_t ack_data;
-  memset(&ack_data, 0, sizeof(ack_data));
-
   if (current_state != ESP32_STATE_DISCONNECTED &&
       current_state != ESP32_STATE_NOT_INITIALIZED) {
+    BleAckData_t ack_data;
+    memset(&ack_data, 0, sizeof(ack_data));
     ack_data.ack_cmd_seq = latest_ble_signal.cmd_seq + 1;
     ack_data.ack_cmd_type = latest_ble_signal.cmd_type;
     ack_data.result_code = 0; // 成功
 
-    uint8_t data[PAYLOAD_SIZE];
-    memcpy(data, &ack_data, PAYLOAD_SIZE);
+    uint8_t data[sizeof(BleAckData_t)];
+    memcpy(data, &ack_data, sizeof(BleAckData_t));
 
-    pStatusCharacteristic->setValue(data, PAYLOAD_SIZE);
+    pStatusCharacteristic->setValue(data, sizeof(BleAckData_t));
     pStatusCharacteristic->notify();
     delay(10); // 给BLE一点处理时间
     return 1;  // 成功
@@ -59,20 +58,18 @@ uint8_t send_ble_ack() {
 
 // 通过Status特征，发送BLE NAK
 uint8_t send_ble_nak() {
-
-  BleAckData_t ack_data;
-  memset(&ack_data, 0, sizeof(ack_data));
-
   if (current_state != ESP32_STATE_DISCONNECTED &&
       current_state != ESP32_STATE_NOT_INITIALIZED) {
+    BleAckData_t ack_data;
+    memset(&ack_data, 0, sizeof(ack_data));
     ack_data.ack_cmd_seq = latest_ble_signal.cmd_seq + 1;
     ack_data.ack_cmd_type = latest_ble_signal.cmd_type;
     ack_data.result_code = 1; // 失败
 
-    uint8_t data[PAYLOAD_SIZE];
-    memcpy(data, &ack_data, PAYLOAD_SIZE);
+    uint8_t data[sizeof(BleAckData_t)];
+    memcpy(data, &ack_data, sizeof(BleAckData_t));
 
-    pStatusCharacteristic->setValue(data, PAYLOAD_SIZE);
+    pStatusCharacteristic->setValue(data, sizeof(BleAckData_t));
     pStatusCharacteristic->notify();
     delay(10); // 给BLE一点处理时间
     return 1;  // 成功
@@ -80,6 +77,34 @@ uint8_t send_ble_nak() {
   return 0; // 失败
 }
 
+uint8_t send_imu_data() {
+  if (current_state != ESP32_STATE_DISCONNECTED &&
+      current_state != ESP32_STATE_NOT_INITIALIZED) {
+    BleDataStreamPkt_t data_pkt;
+    memset(&data_pkt, 0, sizeof(data_pkt));
+
+    auto count = g_imu_data_queue.count;
+    if (count > 0) {
+      data_pkt.frame_count = count;
+      ImuDataFrame_t imu_data;
+      int i = 0;
+      while (ctrl_queue_dequeue(&g_imu_data_queue, &imu_data)) {
+        data_pkt.frames[i++] = imu_data;
+      }
+    }
+
+    uint8_t data[sizeof(data_pkt)];
+    memcpy(data, &data_pkt, sizeof(data_pkt));
+
+    pStatusCharacteristic->setValue(data, sizeof(data_pkt));
+    pStatusCharacteristic->notify();
+    delay(10); // 给BLE一点处理时间
+    return 1;  // 成功
+  }
+  return 0; // 失败
+}
+
+// 解析BLE指令
 uint8_t analyze_ble_ctrl(BleControlPkt_t *ctrlPkt) {
 
   safe_println("[BLESignal]");
@@ -87,7 +112,7 @@ uint8_t analyze_ble_ctrl(BleControlPkt_t *ctrlPkt) {
 
   memcpy(&latest_ble_signal, ctrlPkt,
          sizeof(*ctrlPkt)); // 更新最新收到的BLE控制信号
-  uint8_t result = -1; // 默认解析失败
+  uint8_t result = -1;      // 默认解析失败
   switch (ctrlPkt->cmd_type) {
   case CTRL_SIGNAL_EMERGENCY_STOP:
     safe_println("EmerSTOP Recv");
@@ -95,11 +120,12 @@ uint8_t analyze_ble_ctrl(BleControlPkt_t *ctrlPkt) {
     break;
   case CTRL_SIGNAL_RESET:
     safe_println("RESET Recv");
-    result = reset_sensors();
+    result = boot_sensors();
     break;
   case CTRL_SIGNAL_STOP:
     safe_println("STOP Recv");
-    if (current_state == ESP32_STATE_RECORDING || current_state == ESP32_STATE_PAUSED) {
+    if (current_state == ESP32_STATE_RECORDING ||
+        current_state == ESP32_STATE_PAUSED) {
       result = stop_recording();
     } else {
       safe_println("ERR: Cannot Stop while not in recording");
@@ -117,7 +143,7 @@ uint8_t analyze_ble_ctrl(BleControlPkt_t *ctrlPkt) {
     break;
   case CTRL_SIGNAL_START:
     safe_println("START Recv");
-    if (current_state != ESP32_STATE_RECORDING) {
+    if (current_state == ESP32_STATE_BEACONING) {
       result = start_recording();
     } else {
       safe_println("ERR: Cannot Start while already recording");
@@ -127,16 +153,14 @@ uint8_t analyze_ble_ctrl(BleControlPkt_t *ctrlPkt) {
   default:
     break;
   }
-  
-  if(result == 0)
-  {
+
+  if (result == 0) {
     send_ble_ack(); // 发送BLE ACK
-  }
-  else {
-  
+  } else {
+    send_ble_nak(); // 发送BLE NAK
   }
 
-  return result; 
+  return result;
 }
 
 /**

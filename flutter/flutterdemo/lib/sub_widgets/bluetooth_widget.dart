@@ -312,32 +312,6 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     _ackCompleter = null;
   }
 
-  // 启动设备 - 发送指令码：0x40 (CTRL_SIGNAL_RESET)
-  Future<void> _startDevice() async {
-    CtrlSignal signal = CtrlSignal.createStartDeviceSignal(++_sequenceNumber);
-    await _sendControlSignal(signal, "启动设备");
-    setState(() {
-      _isDeviceStarted = true;
-      _canStartRecording = true; // 启动设备后，开始录制按钮启用
-      _canStopRecording = false; // 停止录制按钮禁用
-      _canResumeRecording = false; // 恢复录制按钮禁用
-    });
-  }
-
-  // 停止设备 - 发送指令码：0x80 (CTRL_SIGNAL_EMERGENCY_STOP)
-  Future<void> _stopDevice() async {
-    CtrlSignal signal = CtrlSignal.createStopDeviceSignal(++_sequenceNumber);
-    await _sendControlSignal(signal, "停止设备");
-    setState(() {
-      _isDeviceStarted = false;
-      _isRecording = false;
-      _isRecordingPaused = false;
-      _canStartRecording = false;
-      _canStopRecording = false;
-      _canResumeRecording = false;
-    });
-  }
-
   // 开始录制...
   // 这些方法已移至ble_manager_service
 

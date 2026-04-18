@@ -5,7 +5,7 @@
   ICM45686 9-Axis IMU Sensor
   STM32F103C8T6 ARM Cortex-M3 Microcontroller
 
-        Version 2.0.0, 260407
+        Version 2.1.1, 260417
 
         ctrl_signal.h
 
@@ -41,7 +41,7 @@
 #define PACKET_TYPE_DATA 0x20 // 该包为IMU数据包
 #define PACKET_TYPE_KEEP_ALIVE 0x40 // 该包为STM32节点以较长间隔发送的心跳包
 
-#define TDMA_SLOT 50000 // 默认时隙宽度为50000us=50ms
+#define TDMA_SLOT 150 // 默认时隙宽度为150ms
 
 // 射频信号定义
 
@@ -113,8 +113,7 @@ uint8_t time_sync(uint32_t host_timestamp_us);
 uint32_t get_global_micros(void);
 void align_tdma_slot(void);
 uint8_t send_response(RF_Packet_t *packet, const char *extra_info, uint8_t packet_type);
-//uint8_t send_ctrl_signal(CtrlSignalTypedef *ctrl_signal, const char *extra_info,
-//                         uint8_t packet_type, uint8_t flag_extended);
+void resync_tx_time(uint32_t beacon_local_time);
 void analyze_control_signal(const uint8_t *data, uint16_t len);
 
 //uint8_t send_keepalive();
