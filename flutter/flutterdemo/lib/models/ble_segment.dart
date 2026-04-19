@@ -214,7 +214,7 @@ class ImuQuaternion {
 ///   accel[3]         : int16_t×3 LE (6B, 偏移3-8)
 ///   gyro[3]          : int16_t×3 LE (6B, 偏移9-14)
 ///   linear_acc[3]    : int16_t×3 LE (6B, 偏移15-20)
-///   quat[4]          : int16_t×4 LE (8B, 偏移21-28, Q15定点)
+///   quat[4]          : int16_t×4 LE (8B, 偏移21-28, 缩放系数10000)
 ///   local_time_delta : uint16_t LE (2B, 偏移29-30)
 class ImuDataFrame {
   final int nodeId;
@@ -253,10 +253,10 @@ class ImuDataFrame {
       3, (j) => buf.getInt16(15 + j * 2, Endian.little).toDouble(),
     );
 
-    final qw = buf.getInt16(21, Endian.little) / 32768.0;
-    final qx = buf.getInt16(23, Endian.little) / 32768.0;
-    final qy = buf.getInt16(25, Endian.little) / 32768.0;
-    final qz = buf.getInt16(27, Endian.little) / 32768.0;
+    final qw = buf.getInt16(21, Endian.little) / 10000.0;
+    final qx = buf.getInt16(23, Endian.little) / 10000.0;
+    final qy = buf.getInt16(25, Endian.little) / 10000.0;
+    final qz = buf.getInt16(27, Endian.little) / 10000.0;
 
     final timeDelta = buf.getUint16(29, Endian.little);
 

@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import '../models/ble_segment.dart';
 import '../models/imu_data_packet.dart';
 import '../services/model_manager.dart';
@@ -319,15 +320,35 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       final accelRaw = frame.accel.map((v) => v.toInt()).toList();
       final gyroRaw = frame.gyro.map((v) => v.toInt()).toList();
 
+      final w = frame.quat.w;
+      final x = frame.quat.x;
+      final y = frame.quat.y;
+      final z = frame.quat.z;
+
+      double anglePitch;
+      double angleRoll;
+      double angleYaw;
+
+      if (w == 0.0 && x == 0.0 && y == 0.0 && z == 0.0) {
+        anglePitch = 0.0;
+        angleRoll = 0.0;
+        angleYaw = 0.0;
+      } else {
+        final sinp = (-2 * (x * z - w * y)).clamp(-1.0, 1.0);
+        anglePitch = -math.asin(sinp) * 180 / math.pi;
+        angleRoll = math.atan2(2 * (y * z + w * x), -2 * (x * x + y * y) + 1) * 180 / math.pi;
+        angleYaw = -math.atan2(2 * (x * y + w * z), -2 * (y * y + z * z) + 1) * 180 / math.pi;
+      }
+
       return IMUDataPacket(
         pktSeq: frame.seqNum,
         dataFlag: 0xF1,
         sensorId: frame.nodeId,
         gyroRaw: gyroRaw,
         accelRaw: accelRaw,
-        anglePitch: 0.0,
-        angleRoll: 0.0,
-        angleYaw: 0.0,
+        anglePitch: anglePitch,
+        angleRoll: angleRoll,
+        angleYaw: angleYaw,
         timestamp: frame.localTimeDelta,
         receivedTime: DateTime.now(),
       );
@@ -993,9 +1014,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
 
     for (int i = 0; i < recentData.length; i++) {
       double x = i.toDouble();
-      xSpots.add(FlSpot(x, recentData[i].accelMg[0]));
-      ySpots.add(FlSpot(x, recentData[i].accelMg[1]));
-      zSpots.add(FlSpot(x, recentData[i].accelMg[2]));
+      xSpots.add(FlSpot(x, recentData[i].accelMg[0] / 1000.0));
+      ySpots.add(FlSpot(x, recentData[i].accelMg[1] / 1000.0));
+      zSpots.add(FlSpot(x, recentData[i].accelMg[2] / 1000.0));
     }
 
     Color sensorColor = _getSensorColor(sensorId);
@@ -1026,7 +1047,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
             height: 180,
             child: LineChart(
               LineChartData(
-                gridData: FlGridData(show: true, drawVerticalLine: true, horizontalInterval: 300, verticalInterval: 10,
+                gridData: FlGridData(show: true, drawVerticalLine: true, horizontalInterval: 2, verticalInterval: 10,
                   getDrawingHorizontalLine: (value) => FlLine(color: Colors.grey.withOpacity(0.3), strokeWidth: 1),
                   getDrawingVerticalLine: (value) => FlLine(color: Colors.grey.withOpacity(0.3), strokeWidth: 1),
                 ),
@@ -1037,12 +1058,12 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                   bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 30, interval: 10,
                     getTitlesWidget: (value, meta) => SideTitleWidget(axisSide: meta.axisSide, child: Text(value.toInt().toString(), style: const TextStyle(fontSize: 10))),
                   )),
-                  leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, interval: 100, reservedSize: 45,
-                    getTitlesWidget: (value, meta) => SideTitleWidget(axisSide: meta.axisSide, child: Text('${value.toInt()}mg', style: const TextStyle(fontSize: 9))),
+                  leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, interval: 2, reservedSize: 40,
+                    getTitlesWidget: (value, meta) => SideTitleWidget(axisSide: meta.axisSide, child: Text('${value.toStringAsFixed(1)}g', style: const TextStyle(fontSize: 9))),
                   )),
                 ),
                 borderData: FlBorderData(show: true, border: Border.all(color: Colors.grey.withOpacity(0.3))),
-                minX: 0, maxX: (recentData.length - 1).toDouble(), minY: -300, maxY: 300,
+                minX: 0, maxX: (recentData.length - 1).toDouble(), minY: -10, maxY: 10,
                 lineBarsData: [
                   LineChartBarData(spots: xSpots, isCurved: true, color: Colors.red, barWidth: 2, isStrokeCapRound: true, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: false)),
                   LineChartBarData(spots: ySpots, isCurved: true, color: Colors.green, barWidth: 2, isStrokeCapRound: true, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: false)),
@@ -1114,7 +1135,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
             height: 180,
             child: LineChart(
               LineChartData(
-                gridData: FlGridData(show: true, drawVerticalLine: true, horizontalInterval: 300, verticalInterval: 10,
+                gridData: FlGridData(show: true, drawVerticalLine: true, horizontalInterval: 50, verticalInterval: 10,
                   getDrawingHorizontalLine: (value) => FlLine(color: Colors.grey.withOpacity(0.3), strokeWidth: 1),
                   getDrawingVerticalLine: (value) => FlLine(color: Colors.grey.withOpacity(0.3), strokeWidth: 1),
                 ),
@@ -1125,12 +1146,12 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                   bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 30, interval: 20,
                     getTitlesWidget: (value, meta) => SideTitleWidget(axisSide: meta.axisSide, child: Text(value.toInt().toString(), style: const TextStyle(fontSize: 10))),
                   )),
-                  leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, interval: 300, reservedSize: 42,
+                  leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, interval: 50, reservedSize: 42,
                     getTitlesWidget: (value, meta) => SideTitleWidget(axisSide: meta.axisSide, child: Text('${value.toInt()}°/s', style: const TextStyle(fontSize: 10))),
                   )),
                 ),
                 borderData: FlBorderData(show: true, border: Border.all(color: Colors.grey.withOpacity(0.3))),
-                minX: 0, maxX: (recentData.length - 1).toDouble(), minY: -1500, maxY: 1500,
+                minX: 0, maxX: (recentData.length - 1).toDouble(), minY: -200, maxY: 200,
                 lineBarsData: [
                   LineChartBarData(spots: xSpots, isCurved: true, color: Colors.red, barWidth: 2, isStrokeCapRound: true, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: false)),
                   LineChartBarData(spots: ySpots, isCurved: true, color: Colors.green, barWidth: 2, isStrokeCapRound: true, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: false)),
@@ -1151,9 +1172,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
-        _buildLegendItem('X轴', '${latestData.accelMg[0].toStringAsFixed(1)}mg', Colors.red),
-        _buildLegendItem('Y轴', '${latestData.accelMg[1].toStringAsFixed(1)}mg', Colors.green),
-        _buildLegendItem('Z轴', '${latestData.accelMg[2].toStringAsFixed(1)}mg', Colors.blue),
+        _buildLegendItem('X轴', '${(latestData.accelMg[0] / 1000.0).toStringAsFixed(3)}g', Colors.red),
+        _buildLegendItem('Y轴', '${(latestData.accelMg[1] / 1000.0).toStringAsFixed(3)}g', Colors.green),
+        _buildLegendItem('Z轴', '${(latestData.accelMg[2] / 1000.0).toStringAsFixed(3)}g', Colors.blue),
       ],
     );
   }
@@ -1224,7 +1245,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
               Container(width: 12, height: 12, decoration: BoxDecoration(color: sensorColor, shape: BoxShape.circle)),
               const SizedBox(width: 8),
               Text(
-                '传感器 ${sensorId.toString().padLeft(2, '0')} (${dataList.length}条)',
+                '传感器 ${sensorId.toString().padLeft(2, '0')} - 角度 (${dataList.length}条)',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: sensorColor),
               ),
             ],

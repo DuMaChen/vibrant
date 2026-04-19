@@ -16,7 +16,7 @@ description: "Project Vibrant Motion: App."
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.3.0
+version: 0.1.2+1
 
 environment:
   sdk: ^3.9.0
@@ -31,34 +31,22 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
-  fl_chart: ^0.66.0  # 添加图表库依赖
+  fl_chart: ^0.66.0
   image_picker: ^1.0.4
-  flutter_blue_plus: ^1.32.12  # 添加蓝牙连接库依赖
-  permission_handler: ^11.3.1  # 添加权限处理库依赖
-  path_provider: ^2.1.5  # 添加文件路径获取库依赖
+  flutter_blue_plus: ^1.32.12
+  permission_handler: ^11.3.1
+  path_provider: ^2.1.5
   intl: ^0.18.1
-  file_picker: ^8.1.6 # 添加文件选择器库依赖, 更新到兼容版本
-  shared_preferences: ^2.2.2 # 添加本地存储库依赖
-  http: ^1.1.0 # 添加HTTP请求库依赖，用于AI聊天API调用
-  js_interop: ^0.0.1
-  js_interop_utils: ^1.0.8
-  dio: ^5.4.3  # 最新稳定版
-  json_annotation: ^4.8.1  # 可选，用于 JSON 模型序列化（推荐）
-  crypto: ^3.0.3  # 用于密码哈希处理
+  file_picker: ^8.1.6
+  shared_preferences: ^2.2.2
+  http: ^1.1.0
+  json_annotation: ^4.8.1
+  crypto: ^3.0.3
   tflite_flutter: ^0.10.1
-  share_plus: ^7.2.2  # 用于分享功能
-  drift: ^2.30.1
-  sqlite3_flutter_libs: ^0.5.41
+  share_plus: ^7.2.2
   path: ^1.9.1
   flutter_secure_storage: ^10.0.0
-  flutter_unity_widget: ^2022.2.1
-
-dependency_overrides:
-  flutter_unity_widget:
-    path: third_party/flutter_unity_widget
+  yaml: ^3.1.2
 
 dev_dependencies:
   flutter_test:
@@ -71,8 +59,6 @@ dev_dependencies:
   flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.13.1
   flutter_native_splash: ^2.3.10
-  drift_dev: ^2.30.1
-  build_runner: ^2.10.5
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

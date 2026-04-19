@@ -60,7 +60,4 @@ flutter {
 dependencies {
     implementation("org.tensorflow:tensorflow-lite:2.14.0")
     implementation("org.tensorflow:tensorflow-lite-gpu:2.14.0")
-    
-    implementation(project(":unityLibrary"))
-    implementation(fileTree(mapOf("dir" to "${rootProject.projectDir}/unityLibrary/libs", "include" to listOf("*.jar"))))
 }
