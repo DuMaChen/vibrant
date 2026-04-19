@@ -39,11 +39,13 @@ extern CtrlQueue<ImuDataFrame_t> g_imu_data_queue; // IMU数据缓冲区
 uint8_t send_ble_ack() {
   if (current_state != ESP32_STATE_DISCONNECTED &&
       current_state != ESP32_STATE_NOT_INITIALIZED) {
-    BleAckData_t ack_data;
+    BleStatusPkt_t ack_data;
     memset(&ack_data, 0, sizeof(ack_data));
-    ack_data.ack_cmd_seq = latest_ble_signal.cmd_seq + 1;
-    ack_data.ack_cmd_type = latest_ble_signal.cmd_type;
-    ack_data.result_code = 0; // 成功
+    ack_data.payload.ack.ack_cmd_seq = latest_ble_signal.cmd_seq + 1;
+    ack_data.payload.ack.ack_cmd_type = latest_ble_signal.cmd_type;
+    ack_data.payload.ack.result_code = 0; // 成功
+
+    ack_data.type = BLE_NOTIFY_ACK;
 
     uint8_t data[sizeof(BleAckData_t)];
     memcpy(data, &ack_data, sizeof(BleAckData_t));
@@ -60,11 +62,13 @@ uint8_t send_ble_ack() {
 uint8_t send_ble_nak() {
   if (current_state != ESP32_STATE_DISCONNECTED &&
       current_state != ESP32_STATE_NOT_INITIALIZED) {
-    BleAckData_t ack_data;
+    BleStatusPkt_t ack_data;
     memset(&ack_data, 0, sizeof(ack_data));
-    ack_data.ack_cmd_seq = latest_ble_signal.cmd_seq + 1;
-    ack_data.ack_cmd_type = latest_ble_signal.cmd_type;
-    ack_data.result_code = 1; // 失败
+    ack_data.payload.ack.ack_cmd_seq = latest_ble_signal.cmd_seq + 1;
+    ack_data.payload.ack.ack_cmd_type = latest_ble_signal.cmd_type;
+    ack_data.payload.ack.result_code = 1; // 失败
+
+    ack_data.type = BLE_NOTIFY_ACK;
 
     uint8_t data[sizeof(BleAckData_t)];
     memcpy(data, &ack_data, sizeof(BleAckData_t));

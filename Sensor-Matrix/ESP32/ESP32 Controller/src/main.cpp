@@ -501,8 +501,7 @@ uint8_t boot_sensors() {
   if (valid_ack_count > 0) {
     current_state = ESP32_STATE_BEACONING;
     // 初始化后，开始广播帧
-    //common_beacon();
-    //     start_recording();
+    common_beacon();
   }
 
   return valid_ack_count;
