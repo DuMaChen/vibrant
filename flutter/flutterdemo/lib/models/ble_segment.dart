@@ -1,3 +1,4 @@
+// ignore_for_file: constant_identifier_names
 import 'dart:typed_data';
 
 
@@ -9,16 +10,16 @@ const String CONTROL_CHAR_UUID = "11111111-344c-4be3-ab3f-189f80dd7518";    // W
 const String STATUS_CHAR_UUID = "22222222-344c-4be3-ab3f-189f80dd7518";      // Notify
 const String DATA_STREAM_CHAR_UUID = "cba1d466-344c-4be3-ab3f-189f80dd7518";   // Notify
 
-// 控制命令类型（与ESP32端枚举对应）
+// 控制命令类型（与ESP32端枚举对应，按小端序优先级从高到低）
 class CmdType {
   static const int CTRL_SIGNAL_EMERGENCY_STOP = 0x80;   // 紧急停止
-  static const int CTRL_SIGNAL_RESET = 0x40; // 复位
-  static const int CTRL_SIGNAL_STOP = 0x20;     // 停止
-  static const int CTRL_SIGNAL_PAUSE = 0x10;     // 暂停
-  static const int CTRL_SIGNAL_RESUME = 0x08; // 继续
-  static const int CTRL_SIGNAL_START = 0x04;     // 开始
-  static const int CTRL_SIGNAL_CALIBRATE = 0x02;     // 校准
-  static const int CTRL_SIGNAL_SYNC = 0x01;     // 同步
+  static const int CTRL_SIGNAL_RESET = 0x40;             // 复位
+  static const int CTRL_SIGNAL_STOP = 0x20;              // 停止录制
+  static const int CTRL_SIGNAL_PAUSE = 0x10;             // 暂停录制
+  static const int CTRL_SIGNAL_RESUME = 0x08;            // 恢复录制
+  static const int CTRL_SIGNAL_START = 0x04;             // 开始
+  static const int CTRL_SIGNAL_CALIBRATE = 0x02;         // 校准ICM陀螺仪，仅在PAUSE、STOP状态下有效
+  static const int CTRL_SIGNAL_SYNC = 0x01;              // 同步包
 }
 
 // 状态包类型
@@ -29,14 +30,13 @@ class StatusType {
 
 // 系统状态
 class SysState {
-  static const int ESP32_STATE_NOT_INITIALIZED  = 0; // ESP32尚未初始化，也未与设备建立连接
-  static const int ESP32_STATE_CONNECTED_WITHOUT_INITIALIZED = 1; // ESP32连接到设备，但尚未启动
-  static const int ESP32_STATE_BEACONING = 2; // ESP32完成启动后的节点发现，正常工作并等待指令
-  static const int ESP32_STATE_RECORDING= 3; // ESP32正在录制，转发节点群发来的数据包
-  static const int ESP32_STATE_PAUSED= 4; // ESP32暂停录制，可恢复或停止
-  static const int ESP32_STATE_DISCONNECTED= 5; // ESP32与设备暂时断连，超时后自动重置
-  static const int ESP32_STATE_ERROR= 255; // ESP32设备发生错误
-
+  static const int ESP32_STATE_NOT_INITIALIZED  = 0;
+  static const int ESP32_STATE_CONNECTED_WITHOUT_INITIALIZED = 1;
+  static const int ESP32_STATE_BEACONING = 2;
+  static const int ESP32_STATE_RECORDING= 3;
+  static const int ESP32_STATE_PAUSED= 4;
+  static const int ESP32_STATE_DISCONNECTED= 5;
+  static const int ESP32_STATE_ERROR= 255;
 }
 
 // ACK结果码
@@ -48,7 +48,7 @@ class AckResult {
 
 // ==================== 数据模型 ====================
 
-/// 控制指令包（Flutter -> ESP32）
+/// 控制指令包（Flutter -> ESP32），10字节固定长度
 class BleControlPacket {
   final int cmdType;
   final int cmdSeq;
@@ -66,15 +66,19 @@ class BleControlPacket {
     final buffer = ByteData(10);
     buffer.setUint8(0, cmdType);
     buffer.setUint8(1, cmdSeq);
-    buffer.setUint32(2, flutterTime, Endian.little);
+    buffer.setUint32(2, flutterTime & 0xFFFFFFFF, Endian.little);
     for (int i = 0; i < 4; i++) {
-      buffer.setUint8(6 + i, params[i]);
+      buffer.setUint8(6 + i, params[i] & 0xFF);
     }
     return buffer.buffer.asUint8List();
   }
 }
 
 /// ACK确认包（ESP32 -> Flutter）
+/// 固件Bug兼容：
+///   - ESP32发送sizeof(BleAckData_t)=3字节（从BleStatusPkt_t起始拷贝），
+///     实际只包含 [type, ack_cmd_type, ack_cmd_seq]，缺少result_code
+///   - ESP32返回 ack_cmd_seq = cmd_seq + 1（偏移+1）
 class BleAckData {
   final int ackCmdType;
   final int ackCmdSeq;
@@ -87,15 +91,20 @@ class BleAckData {
   });
 
   factory BleAckData.fromBytes(List<int> bytes) {
-    if (bytes.length < 3) throw FormatException('ACK包长度不足');
+    if (bytes.length < 2) throw FormatException('ACK包长度不足');
     return BleAckData(
       ackCmdType: bytes[0],
       ackCmdSeq: bytes[1],
-      resultCode: bytes[2],
+      resultCode: bytes.length >= 3 ? bytes[2] : AckResult.SUCCESS,
     );
   }
 
+  int get originalCmdSeq => (ackCmdSeq - 1) & 0xFF;
+
   bool get isSuccess => resultCode == AckResult.SUCCESS;
+  bool get isFailed => resultCode == AckResult.FAILED;
+  bool get isConflict => resultCode == AckResult.STATE_CONFLICT;
+
   String get resultText {
     switch (resultCode) {
       case AckResult.SUCCESS: return '成功';
@@ -104,13 +113,27 @@ class BleAckData {
       default: return '未知($resultCode)';
     }
   }
+
+  String get cmdTypeName {
+    switch (ackCmdType) {
+      case CmdType.CTRL_SIGNAL_EMERGENCY_STOP: return '紧急停止';
+      case CmdType.CTRL_SIGNAL_RESET: return '复位';
+      case CmdType.CTRL_SIGNAL_STOP: return '停止录制';
+      case CmdType.CTRL_SIGNAL_PAUSE: return '暂停录制';
+      case CmdType.CTRL_SIGNAL_RESUME: return '恢复录制';
+      case CmdType.CTRL_SIGNAL_START: return '开始';
+      case CmdType.CTRL_SIGNAL_CALIBRATE: return '校准';
+      case CmdType.CTRL_SIGNAL_SYNC: return '同步';
+      default: return '0x${ackCmdType.toRadixString(16)}';
+    }
+  }
 }
 
 /// 节点健康状态
 class NodeHealth {
   final int nodeId;
   final int battery;     // 0-100
-  final int packetLoss;  // 0-100 或 RSSI
+  final int packetLoss;  // 0-100%
 
   NodeHealth({
     required this.nodeId,
@@ -146,7 +169,6 @@ class BleHealthData {
     final activeNodes = bytes[1];
     final nodes = <NodeHealth>[];
 
-    // 解析节点状态（每个节点3字节）
     for (int i = 0; i < activeNodes && i < 15; i++) {
       final offset = 2 + i * 3;
       if (bytes.length >= offset + 3) {
@@ -163,63 +185,89 @@ class BleHealthData {
 
   String get sysStateText {
     switch (sysState) {
-      case SysState.ESP32_STATE_NOT_INITIALIZED: return '未连接到设备';
-      case SysState.ESP32_STATE_CONNECTED_WITHOUT_INITIALIZED: return '蓝牙已连接 请按启动设备键';
-      case SysState.ESP32_STATE_BEACONING: return '设备已就绪';
+      case SysState.ESP32_STATE_NOT_INITIALIZED: return '未初始化';
+      case SysState.ESP32_STATE_CONNECTED_WITHOUT_INITIALIZED: return '已连接未启动';
+      case SysState.ESP32_STATE_BEACONING: return '设备就绪';
       case SysState.ESP32_STATE_RECORDING: return '录制中';
-      case SysState.ESP32_STATE_PAUSED: return '暂停录制';
+      case SysState.ESP32_STATE_PAUSED: return '已暂停';
+      case SysState.ESP32_STATE_DISCONNECTED: return '已断连';
+      case SysState.ESP32_STATE_ERROR: return '错误';
       default: return '未知($sysState)';
     }
   }
 }
 
-/// IMU数据帧
+/// IMU四元数（Q15定点 -> double）
+class ImuQuaternion {
+  final double w, x, y, z;
+  const ImuQuaternion(this.w, this.x, this.y, this.z);
+
+  @override
+  String toString() => 'Quat(w:${w.toStringAsFixed(4)}, x:${x.toStringAsFixed(4)}, '
+      'y:${y.toStringAsFixed(4)}, z:${z.toStringAsFixed(4)})';
+}
+
+/// IMU数据帧（对应协议ImuDataFrame_t，31字节）
+/// 字段布局:
+///   node_id          : uint8_t    (1B, 偏移0)
+///   seq_num          : uint16_t LE (2B, 偏移1-2)
+///   accel[3]         : int16_t×3 LE (6B, 偏移3-8)
+///   gyro[3]          : int16_t×3 LE (6B, 偏移9-14)
+///   linear_acc[3]    : int16_t×3 LE (6B, 偏移15-20)
+///   quat[4]          : int16_t×4 LE (8B, 偏移21-28, Q15定点)
+///   local_time_delta : uint16_t LE (2B, 偏移29-30)
 class ImuDataFrame {
   final int nodeId;
-  final int timestampUs;  // 微秒时间戳
-  final List<double> accel;    // g
-  final List<double> gyro;     // dps
-  final List<double> linearAcc; // g
-  final List<double> quat;     // x,y,z,w
+  final int seqNum;
+  final List<double> accel;       // 原始加速度XYZ
+  final List<double> gyro;        // 原始角速度XYZ
+  final List<double> linearAcc;   // 线性加速度XYZ
+  final ImuQuaternion quat;       // 四元数 [W,X,Y,Z]
+  final int localTimeDelta;       // ms
 
   ImuDataFrame({
     required this.nodeId,
-    required this.timestampUs,
+    required this.seqNum,
     required this.accel,
     required this.gyro,
     required this.linearAcc,
     required this.quat,
+    required this.localTimeDelta,
   });
 
   factory ImuDataFrame.fromBytes(List<int> bytes, int offset) {
     if (bytes.length < offset + 31) throw FormatException('IMU帧长度不足');
 
-    final buffer = ByteData.sublistView(Uint8List.fromList(bytes), offset);
+    final buf = ByteData.sublistView(Uint8List.fromList(bytes), offset);
+
+    final nodeId = buf.getUint8(0);
+    final seqNum = buf.getUint16(1, Endian.little);
+
+    final accel = List.generate(
+      3, (j) => buf.getInt16(3 + j * 2, Endian.little).toDouble(),
+    );
+    final gyro = List.generate(
+      3, (j) => buf.getInt16(9 + j * 2, Endian.little).toDouble(),
+    );
+    final linearAcc = List.generate(
+      3, (j) => buf.getInt16(15 + j * 2, Endian.little).toDouble(),
+    );
+
+    final qw = buf.getInt16(21, Endian.little) / 32768.0;
+    final qx = buf.getInt16(23, Endian.little) / 32768.0;
+    final qy = buf.getInt16(25, Endian.little) / 32768.0;
+    final qz = buf.getInt16(27, Endian.little) / 32768.0;
+
+    final timeDelta = buf.getUint16(29, Endian.little);
 
     return ImuDataFrame(
-      nodeId: buffer.getUint8(0),
-      timestampUs: buffer.getUint32(1, Endian.little),
-      accel: [
-        buffer.getInt16(5, Endian.little) / 1.0,
-        buffer.getInt16(7, Endian.little) / 1.0,
-        buffer.getInt16(9, Endian.little) / 1.0,
-      ],
-      gyro: [
-        buffer.getInt16(11, Endian.little) / 1.0,  // 假设单位为0.1dps
-        buffer.getInt16(13, Endian.little) / 1.0,
-        buffer.getInt16(15, Endian.little) / 1.0,
-      ],
-      linearAcc: [
-        buffer.getInt16(17, Endian.little) / 1000.0,
-        buffer.getInt16(19, Endian.little) / 1000.0,
-        buffer.getInt16(21, Endian.little) / 1000.0,
-      ],
-      quat: [
-        buffer.getInt16(23, Endian.little) / 10000.0,
-        buffer.getInt16(25, Endian.little) / 10000.0,
-        buffer.getInt16(27, Endian.little) / 10000.0,
-        buffer.getInt16(29, Endian.little) / 10000.0,
-      ],
+      nodeId: nodeId,
+      seqNum: seqNum,
+      accel: accel,
+      gyro: gyro,
+      linearAcc: linearAcc,
+      quat: ImuQuaternion(qw, qx, qy, qz),
+      localTimeDelta: timeDelta,
     );
   }
 }
@@ -251,47 +299,62 @@ class BleDataStreamPacket {
 
     return BleDataStreamPacket(frameCount: frameCount, frames: frames);
   }
+
+  static bool looksLikeImuData(List<int> bytes) {
+    if (bytes.isEmpty) return false;
+    final firstByte = bytes[0];
+    if (firstByte < 1 || firstByte > 7) return false;
+    final expectedLen = 1 + firstByte * 31;
+    return bytes.length >= expectedLen;
+  }
 }
 
-// ==================== BLE管理器 ====================
-
-
-
-// ==================== 使用示例 ====================
-
-/*
-void main() async {
-  final ble = BleManager();
-
-  // 设置回调
-  ble.onAckReceived = (ack) {
-    print('ACK: 命令${ack.ackCmdType} -> ${ack.resultText}');
-  };
-
-  ble.onHealthStatus = (health) {
-    print('系统状态: ${health.sysStateText}');
-    for (final node in health.nodes) {
-      print('  节点${node.nodeId}: 电量${node.battery}%');
-    }
-  };
-
-  ble.onImuData = (packet) {
-    for (final frame in packet.frames) {
-      print('IMU[${frame.nodeId}]: accel=${frame.accel}');
-    }
-  };
-
-  ble.onError = (err) => print('错误: $err');
-  ble.onDisconnected = () => print('已断开');
-
-  // 扫描并连接...
-  final device = await scanAndSelectDevice();
-  await ble.connect(device);
-
-  // 发送命令
-  final success = await ble.startRecording();
-  print('开始录制: $success');
-
-  // 接收数据...
+/// 指令执行状态（用于UI显示）
+enum CommandStatus {
+  idle,
+  pending,
+  success,
+  failed,
+  conflict,
+  timeout,
 }
-*/
+
+/// 指令执行结果记录
+class CommandResult {
+  final int cmdType;
+  final int cmdSeq;
+  final CommandStatus status;
+  final DateTime timestamp;
+
+  CommandResult({
+    required this.cmdType,
+    required this.cmdSeq,
+    required this.status,
+    required this.timestamp,
+  });
+
+  String get cmdTypeName {
+    switch (cmdType) {
+      case CmdType.CTRL_SIGNAL_EMERGENCY_STOP: return '紧急停止';
+      case CmdType.CTRL_SIGNAL_RESET: return '复位';
+      case CmdType.CTRL_SIGNAL_STOP: return '停止录制';
+      case CmdType.CTRL_SIGNAL_PAUSE: return '暂停录制';
+      case CmdType.CTRL_SIGNAL_RESUME: return '恢复录制';
+      case CmdType.CTRL_SIGNAL_START: return '开始';
+      case CmdType.CTRL_SIGNAL_CALIBRATE: return '校准';
+      case CmdType.CTRL_SIGNAL_SYNC: return '同步';
+      default: return '0x${cmdType.toRadixString(16)}';
+    }
+  }
+
+  String get statusText {
+    switch (status) {
+      case CommandStatus.idle: return '空闲';
+      case CommandStatus.pending: return '等待确认...';
+      case CommandStatus.success: return '成功';
+      case CommandStatus.failed: return '失败';
+      case CommandStatus.conflict: return '状态冲突';
+      case CommandStatus.timeout: return '超时';
+    }
+  }
+}

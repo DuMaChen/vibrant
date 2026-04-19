@@ -44,14 +44,18 @@ uint32_t last_tx_time = 0;
 uint32_t start_sync_cd = 0;
 uint32_t current_seq = 1;
 
-CtrlQueue<RF_Packet_t> g_tx_queue; // ESP32发送缓冲区
-CtrlQueue<RF_Packet_t> g_rx_queue; // ESP32接收缓冲区
+CtrlQueue<RF_Packet_t> g_tx_queue;          // ESP32发送缓冲区
+CtrlQueue<RF_Packet_t> g_rx_queue;          // ESP32接收缓冲区
 CtrlQueue<ImuDataFrame_t> g_imu_data_queue; // IMU数据缓冲区
 
 // 维护当前正在广播的全局信标帧
 RF_Packet_t current_beacon;
 volatile bool has_valid_beacon = false;
 volatile uint32_t last_beacon_time;
+
+// 跨任务标志位与指令缓存
+volatile bool has_pending_ble_cmd = false;
+volatile uint8_t pending_cmd_type = 0;
 
 std::string b_s;
 
@@ -62,8 +66,12 @@ BleControlPkt_t latest_ble_signal;
 char serialResetCmd[4] = {0}; // 存储接收"RST"命令
 uint8_t serialCmdIndex = 0;   // 命令字符索引
 
-std::vector<DeviceInfo> connected_devices;  // 设备列表
-MainControllerState current_state; // ESP32主控设备当前状态
+std::vector<DeviceInfo> connected_devices; // 设备列表
+MainControllerState current_state;         // ESP32主控设备当前状态
+
+// 定义指令队列，存放深度为 10，每个元素是 1 个字节的命令类型
+QueueHandle_t rf_cmd_queue = NULL;
+TaskHandle_t rf_task_handle = NULL;
 
 // BLE 配置
 #define bleServerName "ESP32-S3-RF-BLE"
@@ -191,7 +199,6 @@ void setup() {
   ctrl_queue_init(&g_tx_queue, &g_txqueue_mutex);
   ctrl_queue_init(&g_rx_queue, &g_rxqueue_mutex);
   ctrl_queue_init(&g_imu_data_queue, &g_ble_imuqueue_mutex);
-  
 
   srand(millis()); // 初始化随机数发生器
 
@@ -249,7 +256,19 @@ void setup() {
   // 初始化全局变量
   memset(&latest_ble_signal, 0, sizeof(latest_ble_signal));
 
-  boot_sensors();
+  // 3. 创建指令队列
+  rf_cmd_queue = xQueueCreate(10, sizeof(uint8_t));
+
+  // 4. 创建射频后台任务
+  // 参数：任务函数, 任务名, 堆栈大小(字节), 传递参数, 优先级(设高一点),
+  // 任务句柄, 运行核心
+  xTaskCreatePinnedToCore(rf_task, "RF_Task",
+                          4096, // 栈空间给够，防止溢出
+                          NULL,
+                          5, // 优先级 5 (较高，确保微秒级时序)
+                          &rf_task_handle,
+                          1 // 固定在 Core 0 上运行 (Core 1 留给 WiFi/BLE)
+  );
 }
 
 void loop() {
@@ -288,81 +307,110 @@ void loop() {
     }
   }
 
-  // 定期广播信标帧
-  unsigned long current_time = micros();
-  if (current_time - last_beacon_time >= (uint32_t)TDMA_SLOT * 1000) {
-    last_beacon_time = current_time;
+  // if (has_pending_ble_cmd) {
+  //   has_pending_ble_cmd = false; // 清除标志
+  //   uint8_t cmd_to_exec = pending_cmd_type;
 
-    // 尝试从发送队列取出最新的配置帧 (如有新的状态指令，覆盖当前信标)
-    RF_Packet_t new_beacon;
-    if (ctrl_queue_dequeue(&g_tx_queue, &new_beacon)) {
-      memcpy(&current_beacon, &new_beacon, sizeof(RF_Packet_t));
-      has_valid_beacon = true;
-    }
+  //   // 在这里执行耗时/硬件层面的操作绝对安全！
+  //   switch (cmd_to_exec) {
+  //   case CTRL_SIGNAL_EMERGENCY_STOP:
+  //     emergency_stop();
+  //     break;
+  //   case CTRL_SIGNAL_RESET:
+  //     boot_sensors(); // 这里的 600ms 阻塞将只阻塞 Main Loop，不会影响 BLE
+  //     栈！ break;
+  //   case CTRL_SIGNAL_STOP:
+  //     stop_recording();
+  //     break;
+  //   case CTRL_SIGNAL_PAUSE:
+  //     pause_recording();
+  //     break;
+  //   case CTRL_SIGNAL_START:
+  //     start_recording();
+  //     break;
+  //   case CTRL_SIGNAL_RESUME:
+  //     resume_recording();
+  //     break;
+  //   default:
+  //     safe_println("Unknown BLE CMD");
+  //     break;
+  //   }
 
-    // 如果当前存有合法的信标帧，执行发送
-    if (has_valid_beacon) {
-      // 更新全局微秒级时间戳，这是所有 STM32 节点进行 TDMA 对齐的绝对基准！
-      if (current_beacon.header.packet_type == PACKET_TYPE_CONTROL) {
-        current_beacon.payload.ctrl.global_timestamp = micros();
-      }
-      switch (current_state) {
-        case ESP32_STATE_BEACONING:
-          b_s = "BN";
-          break;
-        case ESP32_STATE_RECORDING:
-          b_s = "RC";
-          break;
-        case ESP32_STATE_PAUSED:
-          b_s = "PS";
-          break;
-        default:
-          b_s = "??";
-          break;
-      }
-      safe_println("%s [%u]", b_s.c_str(), current_seq);
-      // 切换模式并发送
-      broadcast_beacon_packet(&current_beacon);
-    }
-  }
+  //   // safe_printf("[BLE]:0x%02X\n", cmd_to_exec);
+  // }
+  // // 定期广播信标帧
+  // unsigned long current_time = micros();
+  // if (current_time - last_beacon_time >= (uint32_t)TDMA_SLOT * 1000) {
+  //   last_beacon_time = current_time;
 
+  //   // 尝试从发送队列取出最新的配置帧 (如有新的状态指令，覆盖当前信标)
+  //   RF_Packet_t new_beacon;
+  //   if (ctrl_queue_dequeue(&g_tx_queue, &new_beacon)) {
+  //     memcpy(&current_beacon, &new_beacon, sizeof(RF_Packet_t));
+  //     has_valid_beacon = true;
+  //   }
 
-  // 处理Si24R1接收
-  uint8_t status = SI24R1_Read_Reg(STATUS);
-  if (status & RX_DR) {
+  //   // 如果当前存有合法的信标帧，执行发送
+  //   if (has_valid_beacon) {
+  //     // 更新全局微秒级时间戳，这是所有 STM32 节点进行 TDMA 对齐的绝对基准！
+  //     if (current_beacon.header.packet_type == PACKET_TYPE_CONTROL) {
+  //       current_beacon.payload.ctrl.global_timestamp = micros();
+  //     }
+  //     switch (current_state) {
+  //     case ESP32_STATE_BEACONING:
+  //       b_s = "BN";
+  //       break;
+  //     case ESP32_STATE_RECORDING:
+  //       b_s = "RC";
+  //       break;
+  //     case ESP32_STATE_PAUSED:
+  //       b_s = "PS";
+  //       break;
+  //     default:
+  //       b_s = "??";
+  //       break;
+  //     }
+  //     safe_println("%s [%u]", b_s.c_str(), current_seq);
+  //     // 切换模式并发送
+  //     broadcast_beacon_packet(&current_beacon);
+  //   }
+  // }
 
-    SI24R1_Read_Buf(R_RX_PAYLOAD, rx_buffer, PAYLOAD_SIZE);
-    // 区分控制信号包和数据包
-    RF_Packet_t *rf = (RF_Packet_t *)rx_buffer;
+  // // 处理Si24R1接收
+  // uint8_t status = SI24R1_Read_Reg(STATUS);
+  // if (status & RX_DR) {
 
-    SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR); // 清除接收标志
+  //   SI24R1_Read_Buf(R_RX_PAYLOAD, rx_buffer, PAYLOAD_SIZE);
+  //   // 区分控制信号包和数据包
+  //   RF_Packet_t *rf = (RF_Packet_t *)rx_buffer;
 
-    switch (rf->header.packet_type) {
-    case PACKET_TYPE_CONTROL:
-      ctrl_queue_enqueue(&g_rx_queue, rf);
-      break;
-    case PACKET_TYPE_DATA:
-      update_device_data(rf->header.node_id, rf->payload.imu.seq_num,
-                         rx_buffer);
+  //   SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR); // 清除接收标志
 
-      safe_print("Recv NodeData: ID=");
-      safe_print(rf->payload.imu.seq_num);
-      safe_print(", from #");
-      safe_printf("%02X", rf->header.node_id);
-      safe_println();
-      ImuDataFrame_t new_imu_data;
-      new_imu_data.node_id = rf->header.node_id;
-      new_imu_data.imu_data = rf->payload.imu;
-      ctrl_queue_enqueue(&g_imu_data_queue, &(new_imu_data));
-      break;
-    default:
-      break;
-    }
-  }
+  //   switch (rf->header.packet_type) {
+  //   case PACKET_TYPE_CONTROL:
+  //     ctrl_queue_enqueue(&g_rx_queue, rf);
+  //     break;
+  //   case PACKET_TYPE_DATA:
+  //     update_device_data(rf->header.node_id, rf->payload.imu.seq_num,
+  //                        rx_buffer);
+
+  //     safe_print("Recv NodeData: ID=");
+  //     safe_print(rf->payload.imu.seq_num);
+  //     safe_print(", from #");
+  //     safe_printf("%02X", rf->header.node_id);
+  //     safe_println();
+  //     ImuDataFrame_t new_imu_data;
+  //     new_imu_data.node_id = rf->header.node_id;
+  //     new_imu_data.imu_data = rf->payload.imu;
+  //     ctrl_queue_enqueue(&g_imu_data_queue, &(new_imu_data));
+  //     break;
+  //   default:
+  //     break;
+  //   }
+  // }
 
   // 如IMU接收队列缓存了设备个数*2个包，打包将其发送至BLE
-  if(g_imu_data_queue.count >= connected_devices.size() * 2)
-  {
+  if (g_imu_data_queue.count >= connected_devices.size() * 2) {
     send_imu_data();
   }
 }
@@ -538,4 +586,118 @@ void update_device_data(uint8_t device_id, uint16_t seq, uint8_t *data) {
   }
 }
 
+void rf_task(void *pvParameters) {
+  uint8_t incoming_cmd = 0;
+
+  while (1) {
+    // 1. 尝试从队列接收指令，最多阻塞等待 1 个 Tick (约 1 毫秒)
+    // 如果这 1 毫秒内有 BLE 发来的命令，立刻执行！
+    if (xQueueReceive(rf_cmd_queue, &incoming_cmd, pdMS_TO_TICKS(1)) ==
+        pdPASS) {
+
+      safe_printf("RF Task executing CMD: 0x%02X\n", incoming_cmd);
+
+      // 执行具体的耗时硬件操作
+      switch (incoming_cmd) {
+      case CTRL_SIGNAL_EMERGENCY_STOP:
+        emergency_stop();
+        break;
+      case CTRL_SIGNAL_RESET:
+        boot_sensors(); // 这里的 600ms ALOHA 独占此任务，极其安全！
+        break;
+      case CTRL_SIGNAL_STOP:
+        stop_recording();
+        break;
+      case CTRL_SIGNAL_PAUSE:
+        pause_recording();
+        break;
+      case CTRL_SIGNAL_START:
+        start_recording();
+        break;
+      case CTRL_SIGNAL_RESUME:
+        resume_recording();
+        break;
+      }
+    } else {
+      // 2. 如果这 1 毫秒内没有外来指令，则执行日常的高频射频维护
+
+      // ==========================================
+      // [维护 A]: 定期发送 TDMA 同步信标
+      // ==========================================
+      // 定期广播信标帧
+      unsigned long current_time = micros();
+      if (current_time - last_beacon_time >= (uint32_t)TDMA_SLOT * 1000) {
+        last_beacon_time = current_time;
+
+        // 尝试从发送队列取出最新的配置帧 (如有新的状态指令，覆盖当前信标)
+        RF_Packet_t new_beacon;
+        if (ctrl_queue_dequeue(&g_tx_queue, &new_beacon)) {
+          memcpy(&current_beacon, &new_beacon, sizeof(RF_Packet_t));
+          has_valid_beacon = true;
+        }
+
+        // 如果当前存有合法的信标帧，执行发送
+        if (has_valid_beacon) {
+          // 更新全局微秒级时间戳，这是所有 STM32 节点进行 TDMA 对齐的绝对基准！
+          if (current_beacon.header.packet_type == PACKET_TYPE_CONTROL) {
+            current_beacon.payload.ctrl.global_timestamp = micros();
+          }
+          switch (current_state) {
+          case ESP32_STATE_BEACONING:
+            b_s = "BN";
+            break;
+          case ESP32_STATE_RECORDING:
+            b_s = "RC";
+            break;
+          case ESP32_STATE_PAUSED:
+            b_s = "PS";
+            break;
+          default:
+            b_s = "??";
+            break;
+          }
+          safe_println("%s [%u]", b_s.c_str(), current_seq);
+          // 切换模式并发送
+          broadcast_beacon_packet(&current_beacon);
+        }
+      }
+
+      // ==========================================
+      // [维护 B]: 轮询处理 Si24R1 接收 (RX)
+      // ==========================================
+      // 处理Si24R1接收
+      uint8_t status = SI24R1_Read_Reg(STATUS);
+      if (status & RX_DR) {
+
+        SI24R1_Read_Buf(R_RX_PAYLOAD, rx_buffer, PAYLOAD_SIZE);
+        // 区分控制信号包和数据包
+        RF_Packet_t *rf = (RF_Packet_t *)rx_buffer;
+
+        SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR); // 清除接收标志
+
+        switch (rf->header.packet_type) {
+        case PACKET_TYPE_CONTROL:
+          ctrl_queue_enqueue(&g_rx_queue, rf);
+          break;
+        case PACKET_TYPE_DATA:
+          update_device_data(rf->header.node_id, rf->payload.imu.seq_num,
+                             rx_buffer);
+
+          safe_print("Recv NodeData: ID=");
+          safe_print(rf->payload.imu.seq_num);
+          safe_print(", from #");
+          safe_printf("%02X", rf->header.node_id);
+          safe_println();
+          ImuDataFrame_t new_imu_data;
+          new_imu_data.node_id = rf->header.node_id;
+          new_imu_data.imu_data = rf->payload.imu;
+          ctrl_queue_enqueue(&g_imu_data_queue, &(new_imu_data));
+          break;
+        default:
+          break;
+        }
+      }
+    }
+  }
+}
 

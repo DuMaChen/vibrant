@@ -112,6 +112,8 @@ int main(void) {
   // 初始化Si24R1并进入接收模式
   SI24R1_Config();
   SI24R1_RX_Mode();
+	
+	initialize();
 
   printf("Sensor initialized. Waiting for activate.\r\n");
 

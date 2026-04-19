@@ -55,7 +55,7 @@ uint8_t prepare_beacons(uint8_t packet_type, const char *extra_info = NULL,
     if (optional_data != NULL) {
       beacon_signal.payload.reg = *((Payload_Register_t *)optional_data);
     } else {
-      return 1;
+      return 0;
     }
     break;
   case PACKET_TYPE_CONTROL:
@@ -69,7 +69,7 @@ uint8_t prepare_beacons(uint8_t packet_type, const char *extra_info = NULL,
 
       safe_println("Control Beacon [%d]: %s Armed", current_seq, extra_info);
     } else {
-      return 1;
+      return 0;
     }
     break;
   case PACKET_TYPE_BEACON:
@@ -83,7 +83,7 @@ uint8_t prepare_beacons(uint8_t packet_type, const char *extra_info = NULL,
 
       safe_println("Common Beacon [%d]: %s Armed", current_seq, extra_info);
     } else {
-      return 1;
+      return 0;
     }
     break;
   default:
@@ -91,7 +91,7 @@ uint8_t prepare_beacons(uint8_t packet_type, const char *extra_info = NULL,
   }
 
   ctrl_queue_enqueue(&g_tx_queue, &beacon_signal);
-  return 0;
+  return 1;
 }
 
 void broadcast_beacon_packet(RF_Packet_t *beacon_pkt) {
@@ -114,7 +114,7 @@ uint8_t start_recording(void) {
   signal.current_command = CTRL_SIGNAL_START;
 
   uint8_t result = prepare_beacons(PACKET_TYPE_CONTROL, "Start Nodes", (void *)&signal);
-  if(result == 0)
+  if(result == 1)
   {
     current_state = ESP32_STATE_RECORDING;
   }

@@ -21,11 +21,15 @@
 #include "usart.h"
 #include "nav_waiter.h"
 
+#include "stm32f10x_flash.h"
+
 #include <stddef.h> // 需包含此头文件以使用offsetof
 #include <stdlib.h>
 
 #include <stdint.h>
 #include <string.h>
+
+#define SOFT_UID_FLASH_ADDR 0x0800FC00 
 
 extern uint8_t data_recording;
 extern uint8_t device_active;
@@ -58,18 +62,22 @@ extern uint32_t next_tdma_tx_time;
 volatile uint32_t align_base_time;
 
 
-// 获取本机的 UID Hash
+// 定义 Flash 最后一页的起始地址作为“软 UID”存放区
+// STM32F103C8T6 (64K)  为 0x0800FC00
+// STM32F103CBT6 (128K) 为 0x0801FC00
+#define SOFT_UID_FLASH_ADDR 0x0800FC00 
+
 uint32_t get_uid_hash(void) {
-		// STM32F1 系列的 UID 寄存器地址
-		uint32_t *uid_base = (uint32_t *)0x1FFFF7E8; 
-		
-		// 将 96 位 ID 的三个 32 位字进行异或，得到唯一哈希
-		uint32_t hash = uid_base[0] ^ uid_base[1] ^ uid_base[2];
-		
-		// 避免哈希值为0（虽然极小概率）
-		if (hash == 0) hash = 0x12345678; 
-		
-		return hash;
+// STM32F1 系列的 UID 寄存器地址
+uint32_t *uid_base = (uint32_t *)0x1FFFF7E8;
+
+// 将 96 位 ID 的三个 32 位字进行异或，得到唯一哈希
+	uint32_t hash = uid_base[0] ^ uid_base[1] ^ uid_base[2];
+	
+	// 避免哈希值为0（虽然极小概率）
+	if (hash == 0) hash = 0x12345678; 
+	
+	return hash;
 }
 
 
@@ -174,7 +182,7 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 													 allocated_device_id, assign->total_nodes);
 										
 										// 状态机跳转：进入 TDMA 待命阶段
-									  initialize();
+									  // initialize();
 										dev_state = DEV_STATE_IDLE;
 										break;
 								}

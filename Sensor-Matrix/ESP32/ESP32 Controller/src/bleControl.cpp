@@ -35,6 +35,10 @@ extern BLECharacteristic *pDataStreamCharacteristic;
 extern BleControlPkt_t latest_ble_signal;
 extern CtrlQueue<ImuDataFrame_t> g_imu_data_queue; // IMU数据缓冲区
 
+extern volatile bool has_pending_ble_cmd;
+extern volatile uint8_t pending_cmd_type;
+extern QueueHandle_t rf_cmd_queue;
+
 // 通过Status特征，发送BLE ACK
 uint8_t send_ble_ack() {
   if (current_state != ESP32_STATE_DISCONNECTED &&
@@ -62,6 +66,20 @@ uint8_t send_ble_ack() {
 uint8_t send_ble_nak() {
   if (current_state != ESP32_STATE_DISCONNECTED &&
       current_state != ESP32_STATE_NOT_INITIALIZED) {
+
+    // 【关键修复】：安全提取 BLE2902 描述符并检查 Notify 开关
+    BLEDescriptor *pDesc =
+        pStatusCharacteristic->getDescriptorByUUID(BLEUUID((uint16_t)0x2902));
+    if (pDesc != nullptr) {
+      BLE2902 *p2902 = (BLE2902 *)pDesc;
+      if (!p2902->getNotifications()) {
+        safe_println(
+            "Status CHAR was not subscribed by Flutter yet. Dropping NAK.");
+        return 0; // 静默失败，防止底层报错
+      }
+    } else {
+      return 0; // 连描述符都没找到，直接退出
+    }
     BleStatusPkt_t ack_data;
     memset(&ack_data, 0, sizeof(ack_data));
     ack_data.payload.ack.ack_cmd_seq = latest_ble_signal.cmd_seq + 1;
@@ -70,10 +88,10 @@ uint8_t send_ble_nak() {
 
     ack_data.type = BLE_NOTIFY_ACK;
 
-    uint8_t data[sizeof(BleAckData_t)];
-    memcpy(data, &ack_data, sizeof(BleAckData_t));
+    uint8_t data[sizeof(BleStatusPkt_t)];
+    memcpy(data, &ack_data, sizeof(BleStatusPkt_t));
 
-    pStatusCharacteristic->setValue(data, sizeof(BleAckData_t));
+    pStatusCharacteristic->setValue(data, sizeof(BleStatusPkt_t));
     pStatusCharacteristic->notify();
     delay(10); // 给BLE一点处理时间
     return 1;  // 成功
@@ -82,8 +100,7 @@ uint8_t send_ble_nak() {
 }
 
 uint8_t send_imu_data() {
-  if (current_state != ESP32_STATE_DISCONNECTED &&
-      current_state != ESP32_STATE_NOT_INITIALIZED) {
+  if (current_state == ESP32_STATE_RECORDING) {
     BleDataStreamPkt_t data_pkt;
     memset(&data_pkt, 0, sizeof(data_pkt));
 
@@ -100,8 +117,8 @@ uint8_t send_imu_data() {
     uint8_t data[sizeof(data_pkt)];
     memcpy(data, &data_pkt, sizeof(data_pkt));
 
-    pStatusCharacteristic->setValue(data, sizeof(data_pkt));
-    pStatusCharacteristic->notify();
+    pDataStreamCharacteristic->setValue(data, sizeof(data_pkt));
+    pDataStreamCharacteristic->notify();
     delay(10); // 给BLE一点处理时间
     return 1;  // 成功
   }
@@ -111,57 +128,57 @@ uint8_t send_imu_data() {
 // 解析BLE指令
 uint8_t analyze_ble_ctrl(BleControlPkt_t *ctrlPkt) {
 
-  safe_println("[BLESignal]");
-  safe_printf("SEQ: %d\n", ctrlPkt->cmd_seq);
+  // safe_println("[BLE]");
+  // safe_printf("SEQ: %d\n", ctrlPkt->cmd_seq);
 
   memcpy(&latest_ble_signal, ctrlPkt,
          sizeof(*ctrlPkt)); // 更新最新收到的BLE控制信号
   uint8_t result = -1;      // 默认解析失败
+                       // 1. 纯逻辑判断 (极速执行)
   switch (ctrlPkt->cmd_type) {
   case CTRL_SIGNAL_EMERGENCY_STOP:
-    safe_println("EmerSTOP Recv");
-    result = emergency_stop();
-    break;
   case CTRL_SIGNAL_RESET:
-    safe_println("RESET Recv");
-    result = boot_sensors();
+    // 急停和复位不需要前置状态校验
     break;
+
   case CTRL_SIGNAL_STOP:
-    safe_println("STOP Recv");
-    if (current_state == ESP32_STATE_RECORDING ||
-        current_state == ESP32_STATE_PAUSED) {
-      result = stop_recording();
-    } else {
-      safe_println("ERR: Cannot Stop while not in recording");
+    if (current_state != ESP32_STATE_RECORDING &&
+        current_state != ESP32_STATE_PAUSED) {
+      safe_println("ERR: Cannot Stop while not in recording/paused");
       result = -1;
     }
     break;
+
   case CTRL_SIGNAL_PAUSE:
-    safe_println("PAUSE Recv");
-    if (current_state == ESP32_STATE_RECORDING) {
-      result = pause_recording();
-    } else {
+    if (current_state != ESP32_STATE_RECORDING) {
       safe_println("ERR: Cannot Pause while not recording");
       result = -1;
     }
     break;
+
   case CTRL_SIGNAL_START:
-    safe_println("START Recv");
-    if (current_state == ESP32_STATE_BEACONING) {
-      result = start_recording();
-    } else {
+    if (current_state != ESP32_STATE_BEACONING) {
       safe_println("ERR: Cannot Start while already recording");
       result = -1;
     }
     break;
+
   default:
+    result = -1;
     break;
   }
 
-  if (result == 0) {
-    send_ble_ack(); // 发送BLE ACK
+  // 2. 根据验证结果立刻发送 ACK/NAK
+  if (result >= 0) {
+    send_ble_ack();
+
+    // 【核心修复】：验证通过后，将指令挂起，通知 loop() 去干脏活累活
+    pending_cmd_type = ctrlPkt->cmd_type;
+    has_pending_ble_cmd = true;
+    uint8_t cmd_to_send = ctrlPkt->cmd_type;
+    xQueueSend(rf_cmd_queue, &cmd_to_send, 0); 
   } else {
-    send_ble_nak(); // 发送BLE NAK
+    send_ble_nak();
   }
 
   return result;

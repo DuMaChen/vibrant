@@ -15,6 +15,7 @@
 #include "freertos/event_groups.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "freertos/queue.h"
 
 #include <assert.h>
 
@@ -43,5 +44,6 @@ int find_device_index(uint8_t device_id);
 void update_device_data(uint8_t device_id, uint16_t seq, uint8_t *data);
 
 uint8_t boot_sensors(void);
+void rf_task(void *pvParameters);
 
 #endif
