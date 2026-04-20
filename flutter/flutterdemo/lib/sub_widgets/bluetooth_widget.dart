@@ -40,6 +40,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   IMUDataPacket? latestIMUData;
   List<IMUDataPacket> sessionData = [];
   Map<int, List<IMUDataPacket>> sensorDataMap = {};
+  Map<int, List<ImuDataFrame>> _rawFramesMap = {};
   Map<int, IMUDataPacket> _latestSensorData = {};
   Timer? _predictionTimer;
   int _requiredSensorCount = 2;
@@ -59,6 +60,8 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   bool _canStartRecording = false;
   bool _canStopRecording = false;
   bool _canResumeRecording = false;
+  bool _isCalibrating = false;
+  bool _isCalibrated = false;
 
   CommandResult? _lastCommandResult;
   int _activeNodeCount = 0;
@@ -308,6 +311,13 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
 
   void _onImuDataReceived(BleDataStreamPacket packet) {
     for (final frame in packet.frames) {
+      if (_isRecording) {
+        _rawFramesMap.putIfAbsent(frame.nodeId, () => []);
+        _rawFramesMap[frame.nodeId]!.add(frame);
+        if (_rawFramesMap[frame.nodeId]!.length > 10000) {
+          _rawFramesMap[frame.nodeId] = _rawFramesMap[frame.nodeId]!.sublist(_rawFramesMap[frame.nodeId]!.length - 8000);
+        }
+      }
       final imuPacket = _convertImuFrameToPacket(frame);
       if (imuPacket != null) {
         _processIMUDataBySensor(imuPacket);
@@ -436,6 +446,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         _canStartRecording = true;
         _canStopRecording = false;
         _canResumeRecording = false;
+        _rawFramesMap.clear();
       });
       _showToast("录制已停止，数据已保存");
     } else {
@@ -456,6 +467,46 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       _showToast("录制已恢复");
     } else {
       _showToast("恢复录制失败");
+    }
+  }
+
+  Future<void> _performCalibration() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('传感器校准'),
+        content: const Text(
+          '请保持"双手自然下垂，掌心贴大腿"的标准姿势，\n'
+          '然后点击【开始校准】按钮。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('开始校准'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    setState(() => _isCalibrating = true);
+
+    final success = await _bleManager.calibrate();
+
+    setState(() {
+      _isCalibrating = false;
+      _isCalibrated = success;
+    });
+
+    if (success) {
+      _showToast('校准成功！基准数据已缓存');
+    } else {
+      _showToast('校准失败，请重试');
     }
   }
 
@@ -638,7 +689,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   }
 
   Future<void> _saveRecordingData() async {
-    if (sensorDataMap.isEmpty) {
+    if (_rawFramesMap.isEmpty && sensorDataMap.isEmpty) {
       _showToast('没有录制数据需要保存');
       return;
     }
@@ -661,8 +712,8 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       }
 
       int totalDataPoints = 0;
-      sensorDataMap.forEach((sensorId, dataList) {
-        totalDataPoints += dataList.length;
+      _rawFramesMap.forEach((nodeId, frameList) {
+        totalDataPoints += frameList.length;
       });
 
       await _saveAsCSV(dataDir, baseFileName, totalDataPoints);
@@ -705,18 +756,24 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     File csvFile = File('${dataDir.path}/$baseFileName.csv');
     StringBuffer csvContent = StringBuffer();
 
-    csvContent.writeln('# 多传感器MPU9250录制数据文件 (CSV格式)');
+    csvContent.writeln('# 多传感器IMU录制数据文件 (CSV格式)');
     csvContent.writeln('# 录制时间: ${DateTime.now().toIso8601String()}');
     csvContent.writeln('# 设备ID: $currentDeviceId');
-    csvContent.writeln('# 传感器数量: ${sensorDataMap.length}');
+    csvContent.writeln('# 传感器数量: ${_rawFramesMap.length}');
     csvContent.writeln('# 总数据点数量: $totalDataPoints');
-    csvContent.writeln('SensorID,${IMUDataPacket.csvHeader()}');
 
-    List<int> sortedSensorIds = sensorDataMap.keys.toList()..sort();
-    for (int sensorId in sortedSensorIds) {
-      List<IMUDataPacket> dataList = sensorDataMap[sensorId]!;
-      for (IMUDataPacket data in dataList) {
-        csvContent.writeln('$sensorId,${data.toCsvString()}');
+    final calibration = _bleManager.calibrationData;
+    if (calibration != null) {
+      csvContent.writeln(calibration.toCsvRow());
+    }
+
+    csvContent.writeln(ImuDataFrame.csvHeader());
+
+    List<int> sortedNodeIds = _rawFramesMap.keys.toList()..sort();
+    for (int nodeId in sortedNodeIds) {
+      List<ImuDataFrame> frameList = _rawFramesMap[nodeId]!;
+      for (ImuDataFrame frame in frameList) {
+        csvContent.writeln(frame.toCsvString());
       }
     }
 
@@ -1390,6 +1447,26 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _isDeviceStarted && !_isCalibrating
+                  ? _performCalibration
+                  : null,
+              icon: const Icon(Icons.tune, size: 18),
+              label: Text(_isCalibrating
+                  ? '校准中...'
+                  : _isCalibrated
+                      ? '重新校准'
+                      : '校准'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _isCalibrated ? Colors.teal : Colors.orange,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
           ),
           const SizedBox(height: 12),
           SizedBox(
