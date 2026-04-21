@@ -19,7 +19,7 @@ class CmdType {
   static const int CTRL_SIGNAL_PAUSE = 0x10;             // 暂停录制
   static const int CTRL_SIGNAL_RESUME = 0x08;            // 恢复录制
   static const int CTRL_SIGNAL_START = 0x04;             // 开始
-  static const int CTRL_SIGNAL_CALIBRATE = 0x02;         // 校准ICM陀螺仪，仅在PAUSE、STOP状态下有效
+  static const int CTRL_SIGNAL_CALIBRATE = 0x02;         // 标正以去除安装方向和零偏的影响
   static const int CTRL_SIGNAL_SYNC = 0x01;              // 同步包
 }
 
@@ -205,7 +205,13 @@ class ImuQuaternion {
 
   static ImuQuaternion identity() => const ImuQuaternion(1, 0, 0, 0);
 
-  ImuQuaternion inverse() => ImuQuaternion(w, -x, -y, -z);
+  ImuQuaternion conjugate() => ImuQuaternion(w, -x, -y, -z);
+
+  ImuQuaternion inverse() {
+    final norm2 = w*w + x*x + y*y + z*z;
+    if (norm2 < 1e-10) return ImuQuaternion.identity();
+    return ImuQuaternion(w/norm2, -x/norm2, -y/norm2, -z/norm2);
+  }
 
   ImuQuaternion normalize() {
     final len = math.sqrt(w * w + x * x + y * y + z * z);
@@ -227,7 +233,7 @@ class ImuQuaternion {
       'y:${y.toStringAsFixed(4)}, z:${z.toStringAsFixed(4)})';
 }
 
-/// IMU数据帧（对应协议ImuDataFrame_t，31字节）
+/// IMU数据帧（对应协议IMUDataFrame_t，31字节）
 /// 字段布局:
 ///   node_id          : uint8_t    (1B, 偏移0)
 ///   seq_num          : uint16_t LE (2B, 偏移1-2)
@@ -236,7 +242,7 @@ class ImuQuaternion {
 ///   linear_acc[3]    : int16_t×3 LE (6B, 偏移15-20)
 ///   quat[4]          : int16_t×4 LE (8B, 偏移21-28, Q15定点格式, 缩放系数32768)
 ///   local_time_delta : uint16_t LE (2B, 偏移29-30)
-class ImuDataFrame {
+class IMUDataFrame {
   final int nodeId;
   final int seqNum;
   final List<double> accel;       // 原始加速度XYZ
@@ -245,7 +251,7 @@ class ImuDataFrame {
   final ImuQuaternion quat;       // 四元数 [W,X,Y,Z]
   final int localTimeDelta;       // ms
 
-  ImuDataFrame({
+  IMUDataFrame({
     required this.nodeId,
     required this.seqNum,
     required this.accel,
@@ -255,7 +261,7 @@ class ImuDataFrame {
     required this.localTimeDelta,
   });
 
-  factory ImuDataFrame.fromBytes(List<int> bytes, int offset) {
+  factory IMUDataFrame.fromBytes(List<int> bytes, int offset) {
     if (bytes.length < offset + 31) throw FormatException('IMU帧长度不足');
 
     final buf = ByteData.sublistView(Uint8List.fromList(bytes), offset);
@@ -280,7 +286,7 @@ class ImuDataFrame {
 
     final timeDelta = buf.getUint16(29, Endian.little);
 
-    return ImuDataFrame(
+    return IMUDataFrame(
       nodeId: nodeId,
       seqNum: seqNum,
       accel: accel,
@@ -309,11 +315,11 @@ class ImuDataFrame {
         '$localTimeDelta,${DateTime.now().millisecondsSinceEpoch}';
   }
 
-  static ImuDataFrame? fromCsvLine(String line) {
+  static IMUDataFrame? fromCsvLine(String line) {
     try {
       final parts = line.split(',');
       if (parts.length < 16) return null;
-      return ImuDataFrame(
+      return IMUDataFrame(
         nodeId: int.parse(parts[0]),
         seqNum: int.parse(parts[1]),
         accel: [double.parse(parts[2]), double.parse(parts[3]), double.parse(parts[4])],
@@ -336,7 +342,7 @@ class ImuDataFrame {
 /// 数据流包（批量IMU数据）
 class BleDataStreamPacket {
   final int frameCount;
-  final List<ImuDataFrame> frames;
+  final List<IMUDataFrame> frames;
 
   BleDataStreamPacket({
     required this.frameCount,
@@ -350,11 +356,11 @@ class BleDataStreamPacket {
       throw FormatException('非法帧数量: $frameCount');
     }
 
-    final frames = <ImuDataFrame>[];
+    final frames = <IMUDataFrame>[];
     for (int i = 0; i < frameCount; i++) {
       final offset = 1 + i * 31;
       if (bytes.length >= offset + 31) {
-        frames.add(ImuDataFrame.fromBytes(bytes, offset));
+        frames.add(IMUDataFrame.fromBytes(bytes, offset));
       }
     }
 

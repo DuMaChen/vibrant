@@ -4,7 +4,7 @@
   Si24R1 2.4GHz Wireless Module
   ESP32-S3 Microcontroller
 
-        Version 2.1.0, 260415
+        Version 2.2.0, 260421
 
         main.cpp
 
@@ -26,6 +26,11 @@ template <typename T>
 extern bool ctrl_queue_enqueue(CtrlQueue<T> *queue, const T *item);
 template <typename T>
 extern bool ctrl_queue_dequeue(CtrlQueue<T> *queue, T *item);
+
+extern CalibSession_t g_calib;
+extern NodeStatSnapshot_t g_node_stats[MAX_DEVICES];
+extern uint8_t g_node_stats_count;
+extern uint32_t g_last_health_report_ms;
 
 // 全局打印互斥锁
 SemaphoreHandle_t g_print_mutex = NULL;
@@ -445,8 +450,9 @@ uint8_t boot_sensors() {
                valid_ack_count);
 
   if (valid_ack_count > 0) {
-    current_state = ESP32_STATE_BEACONING;
     // 初始化后，开始广播帧
+    health_stats_reset();
+    
     common_beacon();
   }
 
@@ -501,7 +507,7 @@ void rf_task(void *pvParameters) {
         emergency_stop();
         break;
       case CTRL_SIGNAL_RESET:
-        boot_sensors(); 
+        boot_sensors();
         break;
       case CTRL_SIGNAL_STOP:
         stop_recording();
@@ -514,6 +520,12 @@ void rf_task(void *pvParameters) {
         break;
       case CTRL_SIGNAL_RESUME:
         resume_recording();
+        break;
+      case CTRL_SIGNAL_CALIBRATE:
+        calibrate_icm();
+        break;
+      case CTRL_SIGNAL_SYNC:
+        // TODO: 预留
         break;
       }
     } else {
@@ -550,6 +562,12 @@ void rf_task(void *pvParameters) {
           case ESP32_STATE_PAUSED:
             b_s = "PS";
             break;
+          case ESP32_STATE_CALIBRATING:
+            b_s = "CA";
+            break;
+          case ESP32_STATE_ERROR:
+            b_s = "ER";
+            break;
           default:
             b_s = "??";
             break;
@@ -577,6 +595,9 @@ void rf_task(void *pvParameters) {
         case PACKET_TYPE_CONTROL:
           ctrl_queue_enqueue(&g_rx_queue, rf);
           break;
+        case PACKET_TYPE_CALIBRATE_SAMPLE:
+          calib_session_on_recv(rf->header.node_id, &(rf->payload.imu));
+          break;
         case PACKET_TYPE_DATA:
           update_device_data(rf->header.node_id, rf->payload.imu.seq_num,
                              rx_buffer);
@@ -591,11 +612,30 @@ void rf_task(void *pvParameters) {
           new_imu_data.imu_data = rf->payload.imu;
           ctrl_queue_enqueue(&g_imu_data_queue, &(new_imu_data));
           break;
-        default:
-          break;
+        }
+      }
+
+      /* 超时检查：每次循环均执行，开销仅为一次比较 */
+      if (g_calib.active) {
+        uint32_t elapsed = (uint32_t)millis() - g_calib.start_ms;
+        if (elapsed >= CALIB_SESSION_TIMEOUT_MS) {
+          calib_session_finalize(true /* timeout */);
+        }
+      }
+
+      /* ══ 维护D: 健康度周期上报（新增） ══════════════
+       *
+       * 触发条件：距上次上报超过 HEALTH_REPORT_INTERVAL_MS(1000ms)
+       * 执行内容：遍历已注册节点，统计丢包率，BLE Notify
+       * 不阻塞：统计和Notify均为同步短操作，< 1ms
+       */
+      {
+        uint32_t now_ms = (uint32_t)millis();
+        if (now_ms - g_last_health_report_ms >= HEALTH_REPORT_INTERVAL_MS) {
+          send_health_status();
+          /* g_last_health_report_ms 在 health_report_send 内更新 */
         }
       }
     }
   }
 }
-

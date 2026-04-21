@@ -52,13 +52,12 @@ typedef enum {
   DEV_STATE_NOT_INITIALIZED = 0, // 未配对
   DEV_STATE_IDLE = 1,            // 空闲（已配对）
   DEV_STATE_RECORDING = 2,       // 已确认录制
-  DEV_STATE_PAUSED = 3          // 暂停状态
+  DEV_STATE_PAUSED = 3,          // 暂停状态
+	DEV_STATE_CALIBRATING = 4        // 校准状态
 } DeviceState;
 
 extern uint32_t confirm_timeout;     // 确认超时计数器
 extern uint32_t handshake_seq;       // 保存第二次握手包的序列号，用于超时重传
-extern uint32_t keepalive_timestamp; // 保活计时器
-extern uint8_t nak_retry_count;      // NAK Request重传计数
 
 void EXTI0_IRQHandler(void);
 uint8_t rx_queue_put(rx_queue_t *q, const uint8_t *data);
@@ -73,5 +72,7 @@ uint8_t tx_queue_get_by_seq(tx_queue_t *q, uint32_t seq_num, uint8_t *data);
 uint8_t tx_queue_remove_oldest(tx_queue_t *q);
 uint16_t tx_queue_count(tx_queue_t *q);
 void tx_queue_clear(tx_queue_t *q);
+
+void send_calibration_frame(uint8_t success);
 
 #endif

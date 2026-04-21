@@ -7,7 +7,7 @@ import '../models/stickman_pose.dart';
 
 class MotionRecording {
   final CalibrationData? calibration;
-  final List<ImuDataFrame> frames;
+  final List<IMUDataFrame> frames;
   final DateTime startTime;
   final DateTime endTime;
   final int activeNodeCount;
@@ -25,7 +25,7 @@ class MotionRecording {
     final lines = await file.readAsLines();
 
     CalibrationData? calibration;
-    final frames = <ImuDataFrame>[];
+    final frames = <IMUDataFrame>[];
 
     for (final line in lines) {
       final trimmed = line.trim();
@@ -38,7 +38,7 @@ class MotionRecording {
 
       if (trimmed.startsWith('nodeId,') || trimmed.startsWith('pktSeq,')) continue;
 
-      final frame = ImuDataFrame.fromCsvLine(trimmed);
+      final frame = IMUDataFrame.fromCsvLine(trimmed);
       if (frame != null) {
         if (calibration != null) {
           frames.add(calibration.applyCalibration(frame));
@@ -70,7 +70,7 @@ class MotionRecording {
     final leftNodeId = nodeIds.isNotEmpty ? nodeIds.first : 1;
     final rightNodeId = nodeIds.length > 1 ? nodeIds[1] : leftNodeId;
 
-    final timeGroups = <int, Map<int, ImuDataFrame>>{};
+    final timeGroups = <int, Map<int, IMUDataFrame>>{};
     int cumulativeTime = 0;
 
     for (final frame in frames) {

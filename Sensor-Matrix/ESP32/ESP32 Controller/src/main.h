@@ -1,3 +1,16 @@
+/*
+  ESP32-S3 Main Controller for Vibrant Motion Program
+  with:
+  Si24R1 2.4GHz Wireless Module
+  ESP32-S3 Microcontroller
+
+        Version 2.2.0, 260421
+
+        main.h
+
+  Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
+*/
+
 #ifndef MAIN_H
 #define MAIN_H
 
@@ -34,6 +47,7 @@ typedef enum {
     ESP32_STATE_RECORDING = 3, // ESP32正在录制，转发节点群发来的数据包
     ESP32_STATE_PAUSED = 4, // ESP32暂停录制，可恢复或停止
     ESP32_STATE_DISCONNECTED = 5, // ESP32与设备暂时断连，超时后自动重置
+    ESP32_STATE_CALIBRATING = 6, // ESP32正在标正STM32节点群
     ESP32_STATE_ERROR = 255 // ESP32设备发生错误
 }MainControllerState;
 

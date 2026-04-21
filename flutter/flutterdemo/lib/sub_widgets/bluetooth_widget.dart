@@ -40,7 +40,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
   IMUDataPacket? latestIMUData;
   List<IMUDataPacket> sessionData = [];
   Map<int, List<IMUDataPacket>> sensorDataMap = {};
-  Map<int, List<ImuDataFrame>> _rawFramesMap = {};
+  Map<int, List<IMUDataFrame>> _rawFramesMap = {};
   Map<int, IMUDataPacket> _latestSensorData = {};
   Timer? _predictionTimer;
   int _requiredSensorCount = 2;
@@ -325,7 +325,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     }
   }
 
-  IMUDataPacket? _convertImuFrameToPacket(ImuDataFrame frame) {
+  IMUDataPacket? _convertImuFrameToPacket(IMUDataFrame frame) {
     try {
       final accelRaw = frame.accel.map((v) => v.toInt()).toList();
       final gyroRaw = frame.gyro.map((v) => v.toInt()).toList();
@@ -767,12 +767,12 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       csvContent.writeln(calibration.toCsvRow());
     }
 
-    csvContent.writeln(ImuDataFrame.csvHeader());
+    csvContent.writeln(IMUDataFrame.csvHeader());
 
     List<int> sortedNodeIds = _rawFramesMap.keys.toList()..sort();
     for (int nodeId in sortedNodeIds) {
-      List<ImuDataFrame> frameList = _rawFramesMap[nodeId]!;
-      for (ImuDataFrame frame in frameList) {
+      List<IMUDataFrame> frameList = _rawFramesMap[nodeId]!;
+      for (IMUDataFrame frame in frameList) {
         csvContent.writeln(frame.toCsvString());
       }
     }

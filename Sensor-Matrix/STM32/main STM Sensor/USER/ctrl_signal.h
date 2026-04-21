@@ -39,7 +39,7 @@
 #define PACKET_TYPE_BEACON 0x08 // 该包为ESP32定期发送的信标包，STM32只在收到信标后的固定时隙发包
 #define PACKET_TYPE_CONTROL 0x10 // 该包为ESP32广播的控制信号包
 #define PACKET_TYPE_DATA 0x20 // 该包为IMU数据包
-#define PACKET_TYPE_KEEP_ALIVE 0x40 // 该包为STM32节点以较长间隔发送的心跳包
+#define PACKET_TYPE_CALIBRATE_SAMPLE 0x40 // 该包为STM32发送的校准基准，含准确的四元数
 
 #define TDMA_SLOT 150 // 默认时隙宽度为150ms
 

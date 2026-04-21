@@ -401,15 +401,6 @@ class BleManager {
     }
   }
 
-  Future<bool> calibrate() async {
-    try {
-      final ack = await sendCommand(CmdType.CTRL_SIGNAL_CALIBRATE);
-      return ack.isSuccess;
-    } on TimeoutException {
-      return false;
-    }
-  }
-
   Future<bool> stopRecording() async {
     try {
       final ack = await sendCommand(CmdType.CTRL_SIGNAL_STOP);
@@ -473,7 +464,7 @@ class BleManager {
       }
 
       var referenceFrames = await _collectCalibrationFrames(
-        timeout: const Duration(seconds: 2),
+        timeout: const Duration(seconds: 10),
       );
 
       if (referenceFrames.isEmpty) {
@@ -516,11 +507,11 @@ class BleManager {
     }
   }
 
-  Future<Map<int, ImuDataFrame>> _collectCalibrationFrames({
+  Future<Map<int, IMUDataFrame>> _collectCalibrationFrames({
     Duration timeout = const Duration(seconds: 3),
   }) async {
-    final completer = Completer<Map<int, ImuDataFrame>>();
-    final tempData = <int, ImuDataFrame>{};
+    final completer = Completer<Map<int, IMUDataFrame>>();
+    final tempData = <int, IMUDataFrame>{};
 
     final originalCallback = onImuData;
 
@@ -530,7 +521,7 @@ class BleManager {
       }
       if (_activeNodeCount > 0 && tempData.length >= _activeNodeCount) {
         if (!completer.isCompleted) {
-          completer.complete(Map<int, ImuDataFrame>.from(tempData));
+          completer.complete(Map<int, IMUDataFrame>.from(tempData));
         }
       }
       originalCallback?.call(packet);
@@ -540,7 +531,7 @@ class BleManager {
       return await completer.future.timeout(
         timeout,
         onTimeout: () {
-          if (tempData.isNotEmpty) return Map<int, ImuDataFrame>.from(tempData);
+          if (tempData.isNotEmpty) return Map<int, IMUDataFrame>.from(tempData);
           return {};
         },
       );
@@ -549,7 +540,7 @@ class BleManager {
     }
   }
 
-  ImuDataFrame? applyCalibration(ImuDataFrame frame) {
+  IMUDataFrame? applyCalibration(IMUDataFrame frame) {
     if (_calibrationData == null) return null;
     return _calibrationData!.applyCalibration(frame);
   }

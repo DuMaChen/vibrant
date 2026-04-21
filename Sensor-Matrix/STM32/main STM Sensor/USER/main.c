@@ -14,7 +14,6 @@
 #include "delay.h"
 #include "spi.h"
 #include "usart.h"
-#include "nav_waiter.h"
 
 #include "ICM45686.h"
 #include "Si24R1.h"
@@ -130,7 +129,6 @@ int main(void) {
     while (rx_queue_get(&rx_queue, packet)) {
       
       // 更新信标收到时间，用于断连超时检测
-      // last_beacon_rx_time = get_global_micros();
 			last_beacon_rx_time = get_local_micros();
       
       // 解析命令。由于不在中断内执行，如果这里是 ALOHA 寻呼，
@@ -138,25 +136,34 @@ int main(void) {
       analyze_control_signal(packet, PAYLOAD_SIZE);
     }
 
-    // 2. TDMA 严格时隙发射逻辑 (IMU数据)
+		// 2. 校准状态：驱动 IMU + 状态机
+    if (dev_state == DEV_STATE_CALIBRATING && allocated_device_id != 0) {
+        // 必须先调用 GetAHRSFeatures 让 Mahony 迭代，
+        // CalibTick 读到的才是本帧最新四元数。
+        // 校准期间不发送普通数据包（丢弃输出）。
+        int16_t q_dummy[4], la_dummy[3], ra_dummy[3], rg_dummy[3];
+        ICM45686_GetAHRSFeatures(q_dummy, la_dummy, ra_dummy, rg_dummy);
+
+        // 驱动校准状态机
+        ICM45686_CalibTick();
+
+        // 校准失败：通知上位机
+        if (ICM45686_CalibIsFailed()) {
+            send_calibration_frame(0 /* failed */);
+            ICM45686_CalibReset();
+            dev_state = DEV_STATE_IDLE;
+        }
+        // 校准成功：发送参考帧
+        else if (ICM45686_CalibIsDone()) {
+            send_calibration_frame(1 /* success */);
+            ICM45686_CalibReset();
+					  dev_state = DEV_STATE_IDLE;
+        }
+    }
+		// 3. TDMA 严格时隙发射逻辑 (IMU数据)
     if (dev_state == DEV_STATE_RECORDING && allocated_device_id != 0) {
-      
-      // uint32_t current_global = get_global_micros();
 			uint32_t current_local = get_local_micros(); 
       
-//      // 使用带符号强转 (int32_t)，解决 32位 uint 溢出反转导致的时间比较错误
-//      if ((int32_t)(current_global - next_tdma_tx_time) >= 0) {
-//        
-//        // 1. 采样传感器最新数据
-//        IMU_DataPkt_Fill(&imu_data);
-//        
-//        // 2. 极速发送 (严格占用自己时隙，发送完毕自动切回 RX)
-//        send_imu_data();
-//        
-//        // 3. 规划下一次发射时间 (顺延一个完整帧的时间)
-//        next_tdma_tx_time += tdma_slot_us;
-//				// printf("*");
-//      }
 			if ((int32_t)(current_local - next_tdma_tx_time) >= 0) {
 					// 防止因长时间挂起后的爆发式追赶
 					// 若已落后超过 1 个帧，直接跳到下一个合理时间点
@@ -174,10 +181,9 @@ int main(void) {
 			}
     }
 
-    // 3. 脱网超时保护 (取代旧的 keepalive 机制)
+    // 4. 脱网超时保护 (取代旧的 keepalive 机制)
     if (dev_state != DEV_STATE_IDLE && allocated_device_id != 0) {
        // 如果超过 2 秒 (2,000,000 微秒) 没有收到任何 ESP32 信标
-       // if ((int32_t)(get_global_micros() - last_beacon_rx_time) > 2000000) {
 			 if ((int32_t)(get_local_micros() - last_beacon_rx_time) > 2000000) {
            printf("Connection Lost! Back to IDLE.\r\n");
            dev_state = DEV_STATE_IDLE;
@@ -392,4 +398,34 @@ void IMU_DataPkt_Fill(Payload_IMU_t *imu_data) {
       imu_data->gyro
   );
 	}
+}
+
+void send_calibration_frame(uint8_t success)
+{
+    RF_Packet_t pkt;
+    memset(&pkt, 0, sizeof(pkt));
+
+    pkt.header.packet_type = PACKET_TYPE_CALIBRATE_SAMPLE;
+    pkt.header.node_id = allocated_device_id;
+
+    Payload_IMU_t *imu = &pkt.payload.imu;
+
+    imu->seq_num = success ? 0x4000U : 0x0000U;
+
+    if (success) {
+        const ICM_CalibResult_t *ref = ICM45686_CalibGetRef();
+        // 直接使用 q_i16[]，编码方式与正常数据帧完全一致：
+        // q_i16[i] = clamp(q[i] * 32768, -32767, 32767)
+        // 上位机无需区分解码方式
+        imu->quat[0] = ref->q_i16[0]; /* w */
+        imu->quat[1] = ref->q_i16[1]; /* x */
+        imu->quat[2] = ref->q_i16[2]; /* y */
+        imu->quat[3] = ref->q_i16[3]; /* z */
+    }
+    // 失败帧：quat 已由 memset 置零，无需额外操作
+
+    // 时间戳：供上位机做延迟估计
+    imu->local_time_delta = get_global_micros() & 0xFFFF;
+
+    send_response(&pkt, "CalSample", pkt.header.packet_type);
 }

@@ -1,7 +1,7 @@
 import 'ble_segment.dart';
 
 class CalibrationData {
-  final Map<int, ImuDataFrame> referenceFrames;
+  final Map<int, IMUDataFrame> referenceFrames;
   final DateTime calibratedAt;
   final String posture;
 
@@ -11,14 +11,14 @@ class CalibrationData {
     this.posture = '双手自然下垂，掌心贴大腿',
   });
 
-  ImuDataFrame applyCalibration(ImuDataFrame currentFrame) {
+  IMUDataFrame applyCalibration(IMUDataFrame currentFrame) {
     final refFrame = referenceFrames[currentFrame.nodeId];
     if (refFrame == null) return currentFrame;
 
-    final qRefInv = refFrame.quat.inverse().normalize();
+    final qRefInv = refFrame.quat.conjugate().normalize();
     final qCalibrated = currentFrame.quat.multiply(qRefInv).normalize();
 
-    return ImuDataFrame(
+    return IMUDataFrame(
       nodeId: currentFrame.nodeId,
       seqNum: currentFrame.seqNum,
       accel: currentFrame.accel,
@@ -55,7 +55,7 @@ class CalibrationData {
       final posture = parts[2];
       final nodeCount = int.parse(parts[3]);
 
-      final referenceFrames = <int, ImuDataFrame>{};
+      final referenceFrames = <int, IMUDataFrame>{};
       int offset = 4;
       for (int i = 0; i < nodeCount && offset + 13 <= parts.length; i++) {
         final nodeId = int.parse(parts[offset]);
@@ -80,7 +80,7 @@ class CalibrationData {
           double.parse(parts[offset + 12]),
           double.parse(parts[offset + 13]),
         ];
-        referenceFrames[nodeId] = ImuDataFrame(
+        referenceFrames[nodeId] = IMUDataFrame(
           nodeId: nodeId,
           seqNum: 0,
           accel: accel,

@@ -5,7 +5,7 @@
   ICM45686 9-Axis IMU Sensor
   STM32F103C8T6 ARM Cortex-M3 Microcontroller
 	
-	Version 2.0.0, 260407
+	Version 2.2.0, 260421
 	
 	ICM45686.c
 
@@ -46,7 +46,15 @@ static float gyro_offset[3] = {0, 0, 0};                                 // 陀�
 xyz_f_t north, west;                                              // 方向向量
 static float TTangles_gyro[7]; // 传感器原始数据缓存
 
+static ICM_CalibState_t  s_calib_state    = ICM_CALIB_IDLE;
+static ICM_CalibResult_t s_calib_result   = {{0}, {0}, 0};
 
+static uint32_t s_calib_phase_start_ms = 0; // 当前阶段起始时间戳
+static uint32_t s_calib_last_sample_ms = 0; // 上次采样时间戳
+static int s_calib_sample_idx     = 0; // 已采集样本计数
+
+// 球面均值工作变量（浮点，避免Q15累积误差
+static float s_qmean[4] = {1.0f, 0.0f, 0.0f, 0.0f};
 
 /************************** SPI读写函数 **************************/
 static int icm45686_read_regs(uint8_t reg, uint8_t *buf, uint32_t len) {
@@ -230,7 +238,6 @@ int ICM45686_GetRawData(float accel_mg[3], float gyro_dps[3],
   return 0;
 }
 
-/************************** 姿态解算相关 **************************/
 // 快速平方根倒数
 static float invSqrt(float x) {
   float halfx = 0.5f * x;
@@ -242,46 +249,101 @@ static float invSqrt(float x) {
   return y;
 }
 
-// 计算陀螺仪方差（用于零偏校准）
-//static void calGyroVariance(float data[], int length, float sqrResult[],
-//                            float avgResult[]) {
-//  static double Gyro_fill[3][300] = {0};
-//  static double Gyro_total[3] = {0};
-//  static double sqrGyro_total[3] = {0};
-//  static int GyroinitFlag = 0;
-//  static int GyroCount = 0;
-//  double tmplen = length;
+/**
+ * 获取当前毫秒时间戳
+ * get_global_micros() 在本文件已使用，直接复用
+ */
+static inline uint32_t calib_get_ms(void)
+{
+    return get_global_micros() / 1000UL;
+}
 
-//  for (int i = 0; i < 3; i++) {
-//    if (GyroinitFlag) {
-//      Gyro_total[i] -= Gyro_fill[i][GyroCount];
-//      sqrGyro_total[i] -= Gyro_fill[i][GyroCount] * Gyro_fill[i][GyroCount];
-//    }
-//    Gyro_fill[i][GyroCount] = data[i];
-//    Gyro_total[i] += data[i];
-//    sqrGyro_total[i] += data[i] * data[i];
-//  }
+/**
+ * 四元数点积（浮点）
+ */
+static float calib_qdot(const float a[4], const float b[4])
+{
+    return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3];
+}
 
-//  GyroCount++;
-//  if (GyroCount >= length) {
-//    GyroCount = 0;
-//    GyroinitFlag = 1;
-//  }
+/**
+ * 四元数原地归一化
+ * 复用 invSqrt()，与 Mahony 核心保持一致
+ */
+static void calib_qnorm(float q[4])
+{
+    float sq = q[0]*q[0] + q[1]*q[1] + q[2]*q[2] + q[3]*q[3];
+    if (sq < 1e-10f) {
+        /* 退化：重置为单位四元数 */
+        q[0] = 1.0f; q[1] = q[2] = q[3] = 0.0f;
+        return;
+    }
+    float inv = invSqrt(sq); /* 直接复用文件内的快速倒数平方根 */
+    q[0] *= inv; q[1] *= inv; q[2] *= inv; q[3] *= inv;
+}
 
-//  if (GyroinitFlag) {
-//    for (int i = 0; i < 3; i++) {
-//      avgResult[i] = (float)(Gyro_total[i] / tmplen);
-//      sqrResult[i] =
-//          (float)((sqrGyro_total[i] - Gyro_total[i] * Gyro_total[i] / tmplen) /
-//                  tmplen);
-//    }
-//  } else {
-//    for (int i = 0; i < 3; i++) {
-//      avgResult[i] = 0;
-//      sqrResult[i] = 100;
-//    }
-//  }
-//}
+
+/**
+
+ * 带半球一致性校正的迭代加权 LERP + 归一化
+ *   ① 若 dot(q_mean, q_new) < 0，翻转 q_new（统一半球）
+ *   ② q_mean = normalize( (1-α)*q_mean + α*q_new )
+ *      其中 α = 1/(sample_index+1)，保证每帧权重相等
+ *
+ * 在四元数姿态差 < 5° 时，LERP+归一化与真SLERP误差 < 0.01°，
+ * 完全满足校准精度需求，且无 acos/sin 运算，适合M3内核。
+ *
+ * @param q_mean        当前均值（原地更新）
+ * @param q_new         新采样四元数（只读）
+ * @param sample_index  当前采样序号（0-based，第0帧用于初始化，不调用本函数）
+ */
+static void calib_slerp_mean_update(float q_mean[4],
+                                    const float q_new_raw[4],
+                                    int sample_index)
+{
+    float q_new[4] = {
+        q_new_raw[0], q_new_raw[1],
+        q_new_raw[2], q_new_raw[3]
+    };
+
+    /* ① 半球一致性：确保 q_new 与 q_mean 在同一半球 */
+    if (calib_qdot(q_mean, q_new) < 0.0f) {
+        q_new[0] = -q_new[0];
+        q_new[1] = -q_new[1];
+        q_new[2] = -q_new[2];
+        q_new[3] = -q_new[3];
+    }
+
+    /* ② 加权融合：alpha为新样本权重，保证历史样本等权 */
+    /* sample_index >= 1（第0帧直接初始化q_mean，不走此函数） */
+    float alpha = 1.0f / (float)(sample_index + 1);
+    float beta  = 1.0f - alpha;
+
+    q_mean[0] = beta * q_mean[0] + alpha * q_new[0];
+    q_mean[1] = beta * q_mean[1] + alpha * q_new[1];
+    q_mean[2] = beta * q_mean[2] + alpha * q_new[2];
+    q_mean[3] = beta * q_mean[3] + alpha * q_new[3];
+
+    /* ③ 归一化，保持单位四元数约束 */
+    calib_qnorm(q_mean);
+}
+
+/**
+ * 读取 Mahony 当前输出四元数（浮点，直接访问全局变量）
+ * 与 ICM45686_GetAHRSFeatures() 共享同一组 q0~q3，天然同步。
+ */
+static void calib_read_current_quat(float q_out[4])
+{
+    /* 
+     * q0~q3 是本文件的 static volatile float，
+     * 此函数与 ICM45686_GetAHRSFeatures() 在同一编译单元内，
+     * 可直接访问，无需额外接口。
+     */
+    q_out[0] = q0;  /* w */
+    q_out[1] = q1;  /* x */
+    q_out[2] = q2;  /* y */
+    q_out[3] = q3;  /* z */
+}
 
 // 校准陀螺仪零偏
 void ICM45686_CalibrateGyro(float gyro[3]) {
@@ -329,7 +391,6 @@ void ICM45686_CalibrateGyro(float gyro[3]) {
           gyro_offset[2] = sum[2] / 100.0f;
           exInt = eyInt = ezInt = 0.0f; // 重置积分，消除累积误差
           CalCount = 0;
-          // printf("Gyro Calibrated!\r\n"); // 调试用
       }
   } else {
       CalCount = 0; // 一旦有震动，打断校准计时
@@ -360,7 +421,8 @@ void ICM45686_GetAHRSFeatures(int16_t *quat_out, int16_t *lin_acc_out, int16_t *
     // 这样上位机收到后依然能还原出真实的 float，同时无线端只传输 2字节
     for(int i=0; i<3; i++) {
         raw_acc_out[i]  = (int16_t)(accel[i] / ACCEL_SCALE);
-        raw_gyro_out[i] = (int16_t)(gyro[i] / GYRO_SCALE);
+        raw_gyro_out[i] = (int16_t)fmaxf(-32767.0f, 
+                    fminf(32767.0f, gyro[i] / GYRO_SCALE));
     }
 
     // 2. 陀螺仪去零偏并转换为 rad/s 
@@ -406,40 +468,30 @@ void ICM45686_GetAHRSFeatures(int16_t *quat_out, int16_t *lin_acc_out, int16_t *
     norm = invSqrt(tempq0 * tempq0 + tempq1 * tempq1 + tempq2 * tempq2 + tempq3 * tempq3);
     q0 = tempq0 * norm; q1 = tempq1 * norm; q2 = tempq2 * norm; q3 = tempq3 * norm;
 
-    // 6. 核心特征输出：计算剥离重力的“纯线性加速度” (mg)
+    // 6. 核心特征输出：缩放四元数
+    quat_out[0] = (int16_t)(q0 * 32768.0f);  // 注意 q=1.0时溢出，需clamp
+		quat_out[1] = (int16_t)(q1 * 32768.0f);
+		quat_out[2] = (int16_t)(q2 * 32768.0f);
+		quat_out[3] = (int16_t)(q3 * 32768.0f);
+		
+    quat_out[0] = (int16_t)fmaxf(-32767.0f, fminf(32767.0f, q0 * 32768.0f));
+		quat_out[1] = (int16_t)fmaxf(-32767.0f, fminf(32767.0f, q1 * 32768.0f));
+		quat_out[2] = (int16_t)fmaxf(-32767.0f, fminf(32767.0f, q2 * 32768.0f));
+		quat_out[3] = (int16_t)fmaxf(-32767.0f, fminf(32767.0f, q3 * 32768.0f));
+		
+		// 使用新的四元数，重新计算vx, vy, vz以消除帧误差
+		vx = 2.0f * (q1 * q3 - q0 * q2);
+    vy = 2.0f * (q0 * q1 + q2 * q3);
+    vz = q0 * q0 - q1 * q1 - q2 * q2 + q3 * q3;
+		
+		// 7. 核心特征输出：计算剥离重力的“纯线性加速度” (mg)
     // accel[i]是带重力的绝对物理加速度(g)，v系列是1g重力在各轴的投影
     lin_acc_out[0] = (int16_t)((accel[0] - vx) * 1000.0f);
     lin_acc_out[1] = (int16_t)((accel[1] - vy) * 1000.0f);
     lin_acc_out[2] = (int16_t)((accel[2] - vz) * 1000.0f);
 
-    // 7. 核心特征输出：缩放四元数
-    quat_out[0] = (int16_t)(q0 * 10000.0f);
-    quat_out[1] = (int16_t)(q1 * 10000.0f);
-    quat_out[2] = (int16_t)(q2 * 10000.0f);
-    quat_out[3] = (int16_t)(q3 * 10000.0f);
 }
 
-// 获取姿态角（yaw/pitch/roll，单位：度）
-//void ICM45686_GetYawPitchRoll(float *ypr) {
-//  float accel[3], gyro[3], temp;
-//  ICM45686_GetRawData(accel, gyro, &temp); // 读取最新数据
-//  ICM45686_CalibrateGyro();                // 实时校准陀螺仪
-
-//  // 陀螺仪数据去零偏并转换为弧度/秒
-//  float gx = (gyro[0] - gyro_offset[0]) * M_PI / 180.0f;
-//  float gy = (gyro[1] - gyro_offset[1]) * M_PI / 180.0f;
-//  float gz = (gyro[2] - gyro_offset[2]) * M_PI / 180.0f;
-
-//  // 更新姿态
-//  IMU_AHRSupdate(gx, gy, gz, accel[0], accel[1], accel[2]);
-
-//  // 四元数转欧拉角
-//  ypr[0] = -atan2(2 * (q1 * q2 + q0 * q3), -2 * (q2 * q2 + q3 * q3) + 1) * 180 /
-//           M_PI;                                         // yaw
-//  ypr[1] = -asin(-2 * (q1 * q3 - q0 * q2)) * 180 / M_PI; // pitch
-//  ypr[2] = atan2(2 * (q2 * q3 + q0 * q1), -2 * (q1 * q1 + q2 * q2) + 1) * 180 /
-//           M_PI; // roll
-//}
 
 // 获取原始数据缓存
 void ICM45686_GetRawCache(float *cache) {
@@ -471,4 +523,147 @@ void ICM45686_EnterNormalMode(void) {
   inv_imu_set_accel_frequency(&icm45686_dev,
                               ACCEL_CONFIG0_ACCEL_ODR_200_HZ); // 恢复采样率
   inv_imu_set_gyro_frequency(&icm45686_dev, GYRO_CONFIG0_GYRO_ODR_200_HZ);
+}
+
+/**
+ * @brief 启动校准流程
+ *        调用前需确保 ICM45686_EnterNormalMode() 已执行
+ */
+void ICM45686_CalibStart(void)
+{
+    s_calib_state          = ICM_CALIB_WARMUP;
+    s_calib_phase_start_ms = calib_get_ms();
+    s_calib_last_sample_ms = s_calib_phase_start_ms;
+    s_calib_sample_idx     = 0;
+
+    s_qmean[0] = 1.0f;
+    s_qmean[1] = s_qmean[2] = s_qmean[3] = 0.0f;
+
+    s_calib_result.valid = 0;
+
+    /*
+     * 注意：不重置 q0~q3 和 Mahony 积分项。
+     * 理由：若 IMU 已经收敛过一次（如上电 IDLE 阶段），
+     *       保留历史状态让 Mahony 继续积分比冷启动收敛更快。
+     *       5s warmup 足以消除上层命令切换带来的瞬态扰动。
+     */
+}
+
+/**
+ * @brief 校准状态机驱动函数
+ *
+ * 必须在 Mahony 计算之后调用，确保读到的 q0~q3 是本帧最新值。
+ * 典型调用位置：主循环中 ICM45686_GetAHRSFeatures() 之后，
+ * 或与其同频率的定时器任务中。
+ *
+ * 内部时序（总耗时约 5.5s）：
+ *   [0   ~ 5000ms] WARMUP  ：Mahony 自由收敛，不采样
+ *   [5000~ 5500ms] SAMPLING：每 10ms 采一帧，共 50 帧，球面均值
+ *   完成后切换至 DONE / FAILED
+ */
+void ICM45686_CalibTick(void)
+{
+    if (s_calib_state == ICM_CALIB_IDLE   ||
+        s_calib_state == ICM_CALIB_DONE   ||
+        s_calib_state == ICM_CALIB_FAILED) {
+        return;
+    }
+
+    uint32_t now_ms = calib_get_ms();
+
+    /* ── 阶段1：等待 Mahony 收敛 ────────────────────────────── */
+    if (s_calib_state == ICM_CALIB_WARMUP) {
+        if ((now_ms - s_calib_phase_start_ms) >= ICM_CALIB_WARMUP_MS) {
+            /* 切换到采样阶段，读第 0 帧初始化球面均值 */
+            float q_init[4];
+            calib_read_current_quat(q_init);
+            calib_qnorm(q_init);
+
+            s_qmean[0] = q_init[0];
+            s_qmean[1] = q_init[1];
+            s_qmean[2] = q_init[2];
+            s_qmean[3] = q_init[3];
+
+            s_calib_sample_idx     = 1; /* 第0帧已用于初始化 */
+            s_calib_last_sample_ms = now_ms;
+            s_calib_state          = ICM_CALIB_SAMPLING;
+        }
+        return; /* warmup阶段无论是否到时间都直接返回 */
+    }
+
+    /* ── 阶段2：球面均值采样 ────────────────────────────────── */
+    if (s_calib_state == ICM_CALIB_SAMPLING) {
+
+        /* 控制采样间隔，避免过度采样导致相邻帧高度相关 */
+        if ((now_ms - s_calib_last_sample_ms) < ICM_CALIB_SAMPLE_INTERVAL_MS) {
+            return;
+        }
+        s_calib_last_sample_ms = now_ms;
+
+        /* 读取当前 Mahony 输出四元数 */
+        float q_cur[4];
+        calib_read_current_quat(q_cur);
+        calib_qnorm(q_cur);
+
+        /* ── 抖动检测 ─────────────────────────────────────────
+         * 计算当前帧与球面均值的夹角余弦值。
+         * 半球对齐后取绝对值，避免 q 与 -q 等价带来的误判。
+         * dot < JITTER_COS（约 cos 2°）说明佩戴者在动，终止校准。
+         */
+        float dot = calib_qdot(s_qmean, q_cur);
+        if (dot < 0.0f) dot = -dot;
+
+        if (dot < ICM_CALIB_JITTER_COS) {
+            s_calib_state        = ICM_CALIB_FAILED;
+            s_calib_result.valid = 0;
+            return;
+        }
+
+        /* ── 球面均值更新 ───────────────────────────────────── */
+        calib_slerp_mean_update(s_qmean, q_cur, s_calib_sample_idx);
+        s_calib_sample_idx++;
+
+        /* ── 采样完成 ────────────────────────────────────────── */
+        if (s_calib_sample_idx >= ICM_CALIB_SAMPLE_COUNT) {
+
+            calib_qnorm(s_qmean); /* 最终归一化 */
+
+            /* 写入浮点结果 */
+            s_calib_result.q[0] = s_qmean[0]; /* w */
+            s_calib_result.q[1] = s_qmean[1]; /* x */
+            s_calib_result.q[2] = s_qmean[2]; /* y */
+            s_calib_result.q[3] = s_qmean[3]; /* z */
+
+            /*
+             * 写入 Q15 整型结果（供 Payload_IMU_t 打包）
+             * 与 ICM45686_GetAHRSFeatures() 中的编码方式完全一致：
+             *   乘以 32768.0f 后 clamp 到 [-32767, 32767]
+             */
+            for (int i = 0; i < 4; i++) {
+                float scaled = s_qmean[i] * 32768.0f;
+                if (scaled >  32767.0f) scaled =  32767.0f;
+                if (scaled < -32767.0f) scaled = -32767.0f;
+                s_calib_result.q_i16[i] = (int16_t)scaled;
+            }
+
+            s_calib_result.valid = 1;
+            s_calib_state        = ICM_CALIB_DONE;
+        }
+    }
+}
+
+/* 状态查询接口 */
+ICM_CalibState_t ICM45686_CalibGetState(void) { return s_calib_state; }
+uint8_t ICM45686_CalibIsDone(void)   { return (s_calib_state == ICM_CALIB_DONE);   }
+uint8_t ICM45686_CalibIsFailed(void) { return (s_calib_state == ICM_CALIB_FAILED); }
+
+const ICM_CalibResult_t* ICM45686_CalibGetRef(void)
+{
+    return &s_calib_result;
+}
+
+void ICM45686_CalibReset(void)
+{
+    s_calib_state        = ICM_CALIB_IDLE;
+    s_calib_result.valid = 0;
 }
