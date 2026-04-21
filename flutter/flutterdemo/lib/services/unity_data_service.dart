@@ -2,9 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
-import 'package:flutter_unity_widget/flutter_unity_widget.dart';
 import 'package:path_provider/path_provider.dart';
-import '../models/mpu9250_data.dart';
+import '../models/ble_segment.dart';
 
 /// Unity数据服务 - 管理Flutter与Unity之间的数据通信
 /// 负责数据序列化、Unity场景控制和运动数据可视化
@@ -14,7 +13,7 @@ class UnityDataService {
   UnityDataService._internal();
 
   /// Unity Controller引用
-  UnityWidgetController? _controller;
+  dynamic _controller;
   
   /// Unity是否已初始化
   bool _isInitialized = false;
@@ -35,7 +34,7 @@ class UnityDataService {
   String? get lastError => _lastError;
   
   /// 获取Unity Controller
-  UnityWidgetController? get controller => _controller;
+  UnityWidgetController? get controller => _controller as UnityWidgetController?;
 
   /// Unity场景中的游戏对象名称
   static const String gameObjectName = 'SkeletonController';
@@ -44,7 +43,7 @@ class UnityDataService {
   static const String updatePostureMethod = 'UpdatePosture';
 
   /// 设置Unity Controller
-  void setController(UnityWidgetController controller) {
+  void setController(dynamic controller) {
     _controller = controller;
     _isInitialized = true;
     _isLoading = false;
@@ -110,28 +109,19 @@ class UnityDataService {
 
   /// 将MPU9250数据转换为Unity姿态数据格式
   /// Unity期望格式: {t: timestamp, j: [px, py, pz, qx, qy, qz, qw, conf, ...]}
-  static Map<String, dynamic> convertMPU9250ToPostureData(MPU9250Data data) {
-    // 从角度计算四元数
-    // 注意：这里使用简化的转换，实际可能需要根据坐标系进行调整
-    final quaternion = _eulerToQuaternion(
-      data.anglePitch * 3.14159 / 180.0,  // 转换为弧度
-      data.angleRoll * 3.14159 / 180.0,
-      data.angleYaw * 3.14159 / 180.0,
-    );
-    
+  static Map<String, dynamic> convertIMUFrameToPostureData(IMUDataFrame data) {
     return {
-      't': data.timestamp,
+      't': data.localTimeDelta,
       'j': [
-        0.0, 0.0, 0.0,  // position (px, py, pz) - 暂时使用0
-        quaternion[0], quaternion[1], quaternion[2], quaternion[3],  // quaternion (qx, qy, qz, qw)
-        1.0,  // confidence
+        0.0, 0.0, 0.0,
+        data.quat.x, data.quat.y, data.quat.z, data.quat.w,
+        1.0,
       ],
     };
   }
 
-  /// 将MPU9250数据列表转换为Unity姿态数据列表
-  static List<Map<String, dynamic>> convertMPU9250ListToPostureData(List<MPU9250Data> dataList) {
-    return dataList.map((data) => convertMPU9250ToPostureData(data)).toList();
+  static List<Map<String, dynamic>> convertIMUFrameListToPostureData(List<IMUDataFrame> dataList) {
+    return dataList.map((data) => convertIMUFrameToPostureData(data)).toList();
   }
 
   /// 欧拉角转四元数
@@ -155,8 +145,8 @@ class UnityDataService {
   }
 
   /// 发送单个姿态数据到Unity
-  Future<bool> sendPostureData(MPU9250Data data) async {
-    final postureData = convertMPU9250ToPostureData(data);
+  Future<bool> sendPostureData(IMUDataFrame data) async {
+    final postureData = convertIMUFrameToPostureData(data);
     return postJsonMessage(gameObjectName, updatePostureMethod, postureData);
   }
 

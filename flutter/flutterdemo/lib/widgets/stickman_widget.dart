@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:ditredi/ditredi.dart';
+import 'package:vector_math/vector_math_64.dart' as vm;
+import 'package:vector_math/vector_math_64.dart' show Aabb3;
 import '../models/stickman_pose.dart';
 import '../models/ble_segment.dart';
 
@@ -12,8 +15,8 @@ class StickmanWidget extends StatefulWidget {
     super.key,
     required this.poses,
     this.loop = true,
-    this.width = 200,
-    this.height = 280,
+    this.width = 280,
+    this.height = 350,
   });
 
   @override
@@ -25,6 +28,7 @@ class _StickmanWidgetState extends State<StickmanWidget>
   late AnimationController _controller;
   int _currentFrameIndex = 0;
   bool _isPlaying = true;
+  final _ditrediController = DiTreDiController();
 
   @override
   void initState() {
@@ -86,6 +90,70 @@ class _StickmanWidgetState extends State<StickmanWidget>
     super.dispose();
   }
 
+  List<Model3D> _buildStickmanScene(StickmanPose pose) {
+    final lines = <Model3D>[];
+
+    final headCenter = vm.Vector3(0, 170, 0);
+    final neck = vm.Vector3(0, 150, 0);
+    final shoulderL = vm.Vector3(-40, 140, 0);
+    final shoulderR = vm.Vector3(40, 140, 0);
+    final hipCenter = vm.Vector3(0, 80, 0);
+    final hipL = vm.Vector3(-20, 80, 0);
+    final hipR = vm.Vector3(20, 80, 0);
+    final kneeL = vm.Vector3(-20, 45, 0);
+    final kneeR = vm.Vector3(20, 45, 0);
+    final ankleL = vm.Vector3(-20, 10, 0);
+    final ankleR = vm.Vector3(20, 10, 0);
+
+    final bodyColor = const Color(0xFF4A4A4A);
+    final accentColor = const Color(0xFF7C4DFF);
+    final leftHandColor = const Color(0xFFE91E63);
+    final rightHandColor = const Color(0xFF2196F3);
+
+    lines.add(Line3D(headCenter, neck, color: bodyColor, width: 3));
+    lines.add(Line3D(neck, shoulderL, color: bodyColor, width: 3));
+    lines.add(Line3D(neck, shoulderR, color: bodyColor, width: 3));
+    lines.add(Line3D(neck, hipCenter, color: bodyColor, width: 3.5));
+    lines.add(Line3D(hipCenter, hipL, color: bodyColor, width: 3));
+    lines.add(Line3D(hipCenter, hipR, color: bodyColor, width: 3));
+    lines.add(Line3D(hipL, kneeL, color: bodyColor, width: 3));
+    lines.add(Line3D(hipR, kneeR, color: bodyColor, width: 3));
+    lines.add(Line3D(kneeL, ankleL, color: bodyColor, width: 3));
+    lines.add(Line3D(kneeR, ankleR, color: bodyColor, width: 3));
+
+    final elbowL = vm.Vector3(shoulderL.x, shoulderL.y - 35, 0);
+    lines.add(Line3D(shoulderL, elbowL, color: bodyColor, width: 3));
+
+    final forearmBaseL = vm.Vector3(0, -30, 0);
+    final rotatedForearmL = StickmanPose.rotateVector3(forearmBaseL, pose.leftWristQuat);
+    final wristL = elbowL + rotatedForearmL;
+    lines.add(Line3D(elbowL, wristL, color: accentColor, width: 4));
+
+    final elbowR = vm.Vector3(shoulderR.x, shoulderR.y - 35, 0);
+    lines.add(Line3D(shoulderR, elbowR, color: bodyColor, width: 3));
+
+    final forearmBaseR = vm.Vector3(0, -30, 0);
+    final rotatedForearmR = StickmanPose.rotateVector3(forearmBaseR, pose.rightWristQuat);
+    final wristR = elbowR + rotatedForearmR;
+    lines.add(Line3D(elbowR, wristR, color: accentColor, width: 4));
+
+    lines.add(Point3D(headCenter, color: bodyColor));
+    lines.add(Point3D(neck, color: bodyColor));
+    lines.add(Point3D(shoulderL, color: bodyColor));
+    lines.add(Point3D(shoulderR, color: bodyColor));
+    lines.add(Point3D(elbowL, color: bodyColor));
+    lines.add(Point3D(elbowR, color: bodyColor));
+    lines.add(Point3D(hipCenter, color: bodyColor));
+    lines.add(Point3D(wristL, color: leftHandColor));
+    lines.add(Point3D(wristR, color: rightHandColor));
+
+    final headR = 15.0;
+    lines.add(Line3D(vm.Vector3(headCenter.x - headR, headCenter.y, 0), vm.Vector3(headCenter.x + headR, headCenter.y, 0), color: bodyColor, width: 2.5));
+    lines.add(Line3D(vm.Vector3(headCenter.x, headCenter.y - headR, 0), vm.Vector3(headCenter.x, headCenter.y + headR, 0), color: bodyColor, width: 2.5));
+
+    return lines;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.poses.isEmpty) {
@@ -97,6 +165,7 @@ class _StickmanWidgetState extends State<StickmanWidget>
     }
 
     final pose = widget.poses[_currentFrameIndex.clamp(0, widget.poses.length - 1)];
+    final scene = _buildStickmanScene(pose);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -109,9 +178,21 @@ class _StickmanWidgetState extends State<StickmanWidget>
             border: Border.all(color: Colors.grey.shade300),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: CustomPaint(
-            painter: StickmanPainter(pose: pose),
-            size: Size(widget.width, widget.height),
+          child: DiTreDiDraggable(
+            controller: _ditrediController,
+            child: DiTreDi(
+              figures: scene,
+              controller: _ditrediController,
+              config: const DiTreDiConfig(
+                defaultLineWidth: 2.0,
+                defaultPointWidth: 5.0,
+                perspective: true,
+              ),
+              bounds: Aabb3.minMax(
+                vm.Vector3(-100, -10, -100),
+                vm.Vector3(100, 200, 100),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 4),
@@ -129,134 +210,12 @@ class _StickmanWidgetState extends State<StickmanWidget>
               '${_currentFrameIndex + 1}/${widget.poses.length}',
               style: const TextStyle(fontSize: 11, color: Colors.grey),
             ),
+            const SizedBox(width: 8),
+            const Icon(Icons.threed_rotation, size: 14, color: Colors.grey),
+            const Text(' 拖动旋转', style: TextStyle(fontSize: 10, color: Colors.grey)),
           ],
         ),
       ],
     );
-  }
-}
-
-class StickmanPainter extends CustomPainter {
-  final StickmanPose pose;
-
-  static const double headCenterX = 0.5;
-  static const double headCenterY = 0.10;
-  static const double headRadius = 0.055;
-  static const double neckX = 0.5;
-  static const double neckY = 0.155;
-  static const double shoulderLeftX = 0.35;
-  static const double shoulderLeftY = 0.20;
-  static const double shoulderRightX = 0.65;
-  static const double shoulderRightY = 0.20;
-  static const double hipCenterX = 0.5;
-  static const double hipCenterY = 0.55;
-  static const double hipLeftX = 0.42;
-  static const double hipLeftY = 0.55;
-  static const double hipRightX = 0.58;
-  static const double hipRightY = 0.55;
-  static const double footLeftX = 0.38;
-  static const double footLeftY = 0.88;
-  static const double footRightX = 0.62;
-  static const double footRightY = 0.88;
-  static const double upperArmLen = 0.13;
-  static const double forearmLen = 0.11;
-
-  StickmanPainter({required this.pose});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bodyPaint = Paint()
-      ..color = const Color(0xFF4A4A4A)
-      ..strokeWidth = 3.5
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    final jointPaint = Paint()
-      ..color = const Color(0xFF6A6A6A)
-      ..style = PaintingStyle.fill;
-
-    final headPaint = Paint()
-      ..color = const Color(0xFF4A4A4A)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0;
-
-    final accentPaint = Paint()
-      ..color = const Color(0xFF7C4DFF)
-      ..strokeWidth = 4.0
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    final s = size;
-
-    _drawLine(canvas, bodyPaint, s, neckX, neckY, hipCenterX, hipCenterY);
-
-    _drawLine(canvas, bodyPaint, s, neckX, neckY, shoulderLeftX, shoulderLeftY);
-    _drawLine(canvas, bodyPaint, s, neckX, neckY, shoulderRightX, shoulderRightY);
-
-    _drawLine(canvas, bodyPaint, s, hipLeftX, hipLeftY, footLeftX, footLeftY);
-    _drawLine(canvas, bodyPaint, s, hipRightX, hipRightY, footRightX, footRightY);
-
-    _drawLine(canvas, bodyPaint, s, hipCenterX, hipCenterY, hipLeftX, hipLeftY);
-    _drawLine(canvas, bodyPaint, s, hipCenterX, hipCenterY, hipRightX, hipRightY);
-
-    _drawArm(canvas, bodyPaint, accentPaint, jointPaint, s,
-        shoulderLeftX, shoulderLeftY, pose.leftWristQuat, true);
-    _drawArm(canvas, bodyPaint, accentPaint, jointPaint, s,
-        shoulderRightX, shoulderRightY, pose.rightWristQuat, false);
-
-    canvas.drawCircle(
-      Offset(headCenterX * s.width, headCenterY * s.height),
-      headRadius * s.height,
-      headPaint,
-    );
-
-    _drawJoint(canvas, jointPaint, s, neckX, neckY, 3);
-    _drawJoint(canvas, jointPaint, s, hipCenterX, hipCenterY, 3);
-    _drawJoint(canvas, jointPaint, s, shoulderLeftX, shoulderLeftY, 3);
-    _drawJoint(canvas, jointPaint, s, shoulderRightX, shoulderRightY, 3);
-  }
-
-  void _drawArm(Canvas canvas, Paint armPaint, Paint accentPaint, Paint jointPaint,
-      Size s, double shoulderX, double shoulderY, ImuQuaternion wristQuat, bool isLeft) {
-    final elbowX = shoulderX;
-    final elbowY = shoulderY + upperArmLen;
-
-    _drawLine(canvas, armPaint, s, shoulderX, shoulderY, elbowX, elbowY);
-
-    final forearmBase = Offset(0, forearmLen);
-    final rotatedForearm = StickmanPose.rotateVector(forearmBase, wristQuat);
-    final wristX = elbowX + rotatedForearm.dx;
-    final wristY = elbowY + rotatedForearm.dy;
-
-    _drawLine(canvas, accentPaint, s, elbowX, elbowY, wristX, wristY);
-
-    _drawJoint(canvas, jointPaint, s, elbowX, elbowY, 3);
-
-    final handPaint = Paint()
-      ..color = isLeft ? const Color(0xFFE91E63) : const Color(0xFF2196F3)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(
-      Offset(wristX * s.width, wristY * s.height),
-      4,
-      handPaint,
-    );
-  }
-
-  void _drawLine(Canvas canvas, Paint paint, Size s,
-      double x1, double y1, double x2, double y2) {
-    canvas.drawLine(
-      Offset(x1 * s.width, y1 * s.height),
-      Offset(x2 * s.width, y2 * s.height),
-      paint,
-    );
-  }
-
-  void _drawJoint(Canvas canvas, Paint paint, Size s, double x, double y, double radius) {
-    canvas.drawCircle(Offset(x * s.width, y * s.height), radius, paint);
-  }
-
-  @override
-  bool shouldRepaint(StickmanPainter oldDelegate) {
-    return oldDelegate.pose != pose;
   }
 }

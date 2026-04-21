@@ -25,6 +25,7 @@ class MotionRecording {
     final lines = await file.readAsLines();
 
     CalibrationData? calibration;
+    Map<int, IMUDataFrame>? referenceFrames;
     final frames = <IMUDataFrame>[];
 
     for (final line in lines) {
@@ -40,8 +41,24 @@ class MotionRecording {
 
       final frame = IMUDataFrame.fromCsvLine(trimmed);
       if (frame != null) {
+        if (frame.isCalibrationFrame) {
+          if (frame.isCalibrationSuccess) {
+            referenceFrames ??= {};
+            referenceFrames[frame.nodeId] = frame;
+          }
+          continue;
+        }
+
         if (calibration != null) {
           frames.add(calibration.applyCalibration(frame));
+        } else if (referenceFrames != null && referenceFrames.isNotEmpty) {
+          final calib = CalibrationData(
+            referenceFrames: referenceFrames,
+            calibratedAt: DateTime.now(),
+            posture: '双手自然下垂，掌心贴大腿',
+          );
+          calibration = calib;
+          frames.add(calib.applyCalibration(frame));
         } else {
           frames.add(frame);
         }

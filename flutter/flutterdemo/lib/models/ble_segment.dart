@@ -337,6 +337,33 @@ class IMUDataFrame {
       return null;
     }
   }
+
+  static const int calibSeqSuccess = 0x4000;
+  static const int calibSeqFailed = 0x0000;
+
+  bool get isCalibrationFrame {
+    final seqOk = seqNum == calibSeqSuccess || seqNum == calibSeqFailed;
+    if (!seqOk) return false;
+    return accel[0] == 0 && accel[1] == 0 && accel[2] == 0 &&
+        gyro[0] == 0 && gyro[1] == 0 && gyro[2] == 0 &&
+        linearAcc[0] == 0 && linearAcc[1] == 0 && linearAcc[2] == 0;
+  }
+
+  bool get isCalibrationSuccess => seqNum == calibSeqSuccess;
+
+  bool get isCalibrationFailed => seqNum == calibSeqFailed && isCalibrationFrame;
+
+  IMUDataFrame copyWithQuat(ImuQuaternion newQuat) {
+    return IMUDataFrame(
+      nodeId: nodeId,
+      seqNum: seqNum,
+      accel: List.from(accel),
+      gyro: List.from(gyro),
+      linearAcc: List.from(linearAcc),
+      quat: newQuat,
+      localTimeDelta: localTimeDelta,
+    );
+  }
 }
 
 /// 数据流包（批量IMU数据）

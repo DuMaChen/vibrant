@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'dart:math' as math;
+import 'package:vector_math/vector_math_64.dart' as vm;
 import 'ble_segment.dart';
 
 class StickmanPose {
@@ -22,6 +23,24 @@ class StickmanPose {
     return Offset(
       r00 * baseVector.dx + r01 * baseVector.dy,
       r10 * baseVector.dx + r11 * baseVector.dy,
+    );
+  }
+
+  static vm.Vector3 rotateVector3(vm.Vector3 v, ImuQuaternion q) {
+    final w = q.w, x = q.x, y = q.y, z = q.z;
+    final r00 = 1 - 2 * (y * y + z * z);
+    final r01 = 2 * (x * y - w * z);
+    final r02 = 2 * (x * z + w * y);
+    final r10 = 2 * (x * y + w * z);
+    final r11 = 1 - 2 * (x * x + z * z);
+    final r12 = 2 * (y * z - w * x);
+    final r20 = 2 * (x * z - w * y);
+    final r21 = 2 * (y * z + w * x);
+    final r22 = 1 - 2 * (x * x + y * y);
+    return vm.Vector3(
+      r00 * v.x + r01 * v.y + r02 * v.z,
+      r10 * v.x + r11 * v.y + r12 * v.z,
+      r20 * v.x + r21 * v.y + r22 * v.z,
     );
   }
 
