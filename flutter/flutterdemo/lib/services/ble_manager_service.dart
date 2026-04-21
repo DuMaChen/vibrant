@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutterdemo/models/ble_segment.dart';
+import 'package:flutterdemo/models/calibration_data.dart';
 
 class BleManager {
   BluetoothCharacteristic? _controlChar;
@@ -454,16 +455,103 @@ class BleManager {
     }
   }
 
-  Future<bool> calibrateNode(int nodeId) async {
+  CalibrationData? _calibrationData;
+  CalibrationData? get calibrationData => _calibrationData;
+
+  Future<bool> calibrate() async {
     try {
-      await sendCommand(
-        CmdType.CTRL_SIGNAL_CALIBRATE,
-        params: [nodeId, 0, 0, 0],
+      if (!isConnected) {
+        _commLog('校准失败: 未连接设备');
+        return false;
+      }
+
+      final ack = await sendCommand(CmdType.CTRL_SIGNAL_CALIBRATE);
+      if (ack.isSuccess) {
+        _commLog('ESP32校准命令已确认');
+      } else if (ack.isFailed) {
+        _commLog('ESP32校准命令NAK, 固件可能未实现, 继续采集基准数据');
+      }
+
+      var referenceFrames = await _collectCalibrationFrames(
+        timeout: const Duration(seconds: 2),
       );
+
+      if (referenceFrames.isEmpty) {
+        _commLog('当前无IMU数据流, 临时启动录制以采集校准数据...');
+        final startAck = await sendCommand(CmdType.CTRL_SIGNAL_START);
+        if (!startAck.isSuccess && !startAck.isFailed) {
+          _commLog('临时启动录制失败');
+          return false;
+        }
+
+        await Future.delayed(const Duration(milliseconds: 500));
+
+        referenceFrames = await _collectCalibrationFrames(
+          timeout: const Duration(seconds: 3),
+        );
+
+        await sendCommand(CmdType.CTRL_SIGNAL_STOP);
+        _commLog('临时录制已停止');
+
+        if (referenceFrames.isEmpty) {
+          _commLog('校准失败: 临时录制仍未采集到传感器数据');
+          return false;
+        }
+      }
+
+      _calibrationData = CalibrationData(
+        referenceFrames: referenceFrames,
+        calibratedAt: DateTime.now(),
+        posture: '双手自然下垂，掌心贴大腿',
+      );
+
+      _commLog('校准完成: ${referenceFrames.length}个节点基准数据已缓存');
       return true;
     } on TimeoutException {
+      _commLog('校准超时');
+      return false;
+    } catch (e) {
+      _commLog('校准异常: $e');
       return false;
     }
+  }
+
+  Future<Map<int, ImuDataFrame>> _collectCalibrationFrames({
+    Duration timeout = const Duration(seconds: 3),
+  }) async {
+    final completer = Completer<Map<int, ImuDataFrame>>();
+    final tempData = <int, ImuDataFrame>{};
+
+    final originalCallback = onImuData;
+
+    onImuData = (BleDataStreamPacket packet) {
+      for (final frame in packet.frames) {
+        tempData[frame.nodeId] = frame;
+      }
+      if (_activeNodeCount > 0 && tempData.length >= _activeNodeCount) {
+        if (!completer.isCompleted) {
+          completer.complete(Map<int, ImuDataFrame>.from(tempData));
+        }
+      }
+      originalCallback?.call(packet);
+    };
+
+    try {
+      return await completer.future.timeout(
+        timeout,
+        onTimeout: () {
+          if (tempData.isNotEmpty) return Map<int, ImuDataFrame>.from(tempData);
+          return {};
+        },
+      );
+    } finally {
+      onImuData = originalCallback;
+    }
+  }
+
+  ImuDataFrame? applyCalibration(ImuDataFrame frame) {
+    if (_calibrationData == null) return null;
+    return _calibrationData!.applyCalibration(frame);
   }
 
   Future<bool> syncTime() async {

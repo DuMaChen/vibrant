@@ -1,4 +1,5 @@
 // ignore_for_file: constant_identifier_names
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 
@@ -202,6 +203,25 @@ class ImuQuaternion {
   final double w, x, y, z;
   const ImuQuaternion(this.w, this.x, this.y, this.z);
 
+  static ImuQuaternion identity() => const ImuQuaternion(1, 0, 0, 0);
+
+  ImuQuaternion inverse() => ImuQuaternion(w, -x, -y, -z);
+
+  ImuQuaternion normalize() {
+    final len = math.sqrt(w * w + x * x + y * y + z * z);
+    if (len < 1e-10) return const ImuQuaternion(1, 0, 0, 0);
+    return ImuQuaternion(w / len, x / len, y / len, z / len);
+  }
+
+  ImuQuaternion multiply(ImuQuaternion other) {
+    return ImuQuaternion(
+      w * other.w - x * other.x - y * other.y - z * other.z,
+      w * other.x + x * other.w + y * other.z - z * other.y,
+      w * other.y - x * other.z + y * other.w + z * other.x,
+      w * other.z + x * other.y - y * other.x + z * other.w,
+    );
+  }
+
   @override
   String toString() => 'Quat(w:${w.toStringAsFixed(4)}, x:${x.toStringAsFixed(4)}, '
       'y:${y.toStringAsFixed(4)}, z:${z.toStringAsFixed(4)})';
@@ -214,7 +234,7 @@ class ImuQuaternion {
 ///   accel[3]         : int16_t×3 LE (6B, 偏移3-8)
 ///   gyro[3]          : int16_t×3 LE (6B, 偏移9-14)
 ///   linear_acc[3]    : int16_t×3 LE (6B, 偏移15-20)
-///   quat[4]          : int16_t×4 LE (8B, 偏移21-28, 缩放系数10000)
+///   quat[4]          : int16_t×4 LE (8B, 偏移21-28, Q15定点格式, 缩放系数32768)
 ///   local_time_delta : uint16_t LE (2B, 偏移29-30)
 class ImuDataFrame {
   final int nodeId;
@@ -253,10 +273,10 @@ class ImuDataFrame {
       3, (j) => buf.getInt16(15 + j * 2, Endian.little).toDouble(),
     );
 
-    final qw = buf.getInt16(21, Endian.little) / 10000.0;
-    final qx = buf.getInt16(23, Endian.little) / 10000.0;
-    final qy = buf.getInt16(25, Endian.little) / 10000.0;
-    final qz = buf.getInt16(27, Endian.little) / 10000.0;
+    final qw = buf.getInt16(21, Endian.little) / 32768.0;
+    final qx = buf.getInt16(23, Endian.little) / 32768.0;
+    final qy = buf.getInt16(25, Endian.little) / 32768.0;
+    final qz = buf.getInt16(27, Endian.little) / 32768.0;
 
     final timeDelta = buf.getUint16(29, Endian.little);
 
@@ -269,6 +289,47 @@ class ImuDataFrame {
       quat: ImuQuaternion(qw, qx, qy, qz),
       localTimeDelta: timeDelta,
     );
+  }
+
+  static String csvHeader() {
+    return 'nodeId,seqNum,'
+        'accelX,accelY,accelZ,'
+        'gyroX,gyroY,gyroZ,'
+        'linearAccX,linearAccY,linearAccZ,'
+        'quatW,quatX,quatY,quatZ,'
+        'localTimeDelta,receivedTimeMs';
+  }
+
+  String toCsvString() {
+    return '$nodeId,$seqNum,'
+        '${accel[0]},${accel[1]},${accel[2]},'
+        '${gyro[0]},${gyro[1]},${gyro[2]},'
+        '${linearAcc[0]},${linearAcc[1]},${linearAcc[2]},'
+        '${quat.w},${quat.x},${quat.y},${quat.z},'
+        '$localTimeDelta,${DateTime.now().millisecondsSinceEpoch}';
+  }
+
+  static ImuDataFrame? fromCsvLine(String line) {
+    try {
+      final parts = line.split(',');
+      if (parts.length < 16) return null;
+      return ImuDataFrame(
+        nodeId: int.parse(parts[0]),
+        seqNum: int.parse(parts[1]),
+        accel: [double.parse(parts[2]), double.parse(parts[3]), double.parse(parts[4])],
+        gyro: [double.parse(parts[5]), double.parse(parts[6]), double.parse(parts[7])],
+        linearAcc: [double.parse(parts[8]), double.parse(parts[9]), double.parse(parts[10])],
+        quat: ImuQuaternion(
+          double.parse(parts[11]),
+          double.parse(parts[12]),
+          double.parse(parts[13]),
+          double.parse(parts[14]),
+        ),
+        localTimeDelta: int.parse(parts[15]),
+      );
+    } catch (e) {
+      return null;
+    }
   }
 }
 

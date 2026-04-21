@@ -1,7 +1,11 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../services/api_service.dart';
 import '../my_sports_record_page.dart';
+import '../services/motion_replay_service.dart';
+import '../models/stickman_pose.dart';
+import '../widgets/stickman_widget.dart';
 
 class MySportsAnalysisPage extends StatefulWidget {
   const MySportsAnalysisPage({super.key});
@@ -14,6 +18,10 @@ class _MySportsAnalysisPageState extends State<MySportsAnalysisPage> {
   bool _isLoading = true;
   String? _errorMessage;
   Map<String, dynamic>? _summaryData;
+
+  List<StickmanPose> _replayPoses = [];
+  bool _isLoadingReplay = false;
+  String? _selectedFileName;
 
   final Map<String, Color> _activityColors = {
     'walking': Colors.blue,
@@ -63,6 +71,66 @@ class _MySportsAnalysisPageState extends State<MySportsAnalysisPage> {
         _errorMessage = '加载数据失败: $e';
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _pickAndLoadRecording() async {
+    setState(() => _isLoadingReplay = true);
+
+    try {
+      final files = await MotionReplayService.getRecordingFiles();
+      if (files.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('没有找到录制数据文件')),
+          );
+        }
+        setState(() => _isLoadingReplay = false);
+        return;
+      }
+
+      final selectedFile = await showDialog<File>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: const Text('选择运动记录'),
+          children: files.map((file) {
+            final name = file.path.split(Platform.pathSeparator).last;
+            return SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, file),
+              child: Text(name, style: const TextStyle(fontSize: 14)),
+            );
+          }).toList(),
+        ),
+      );
+
+      if (selectedFile == null) {
+        setState(() => _isLoadingReplay = false);
+        return;
+      }
+
+      final poses = await MotionReplayService.loadFromCsv(selectedFile.path);
+      final fileName = selectedFile.path.split(Platform.pathSeparator).last;
+
+      setState(() {
+        _replayPoses = poses ?? [];
+        _selectedFileName = fileName;
+        _isLoadingReplay = false;
+      });
+
+      if (poses == null || poses.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('加载运动数据失败或数据为空')),
+          );
+        }
+      }
+    } catch (e) {
+      setState(() => _isLoadingReplay = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('加载数据出错: $e')),
+        );
+      }
     }
   }
 
@@ -145,6 +213,8 @@ class _MySportsAnalysisPageState extends State<MySportsAnalysisPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              _buildStickmanReplayCard(),
+              const SizedBox(height: 20),
               _buildSummaryCard(),
               const SizedBox(height: 20),
 
@@ -160,6 +230,83 @@ class _MySportsAnalysisPageState extends State<MySportsAnalysisPage> {
               const SizedBox(height: 80),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStickmanReplayCard() {
+    return Card(
+      elevation: 4,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.accessibility_new, color: Color(0xFF7C4DFF)),
+                const SizedBox(width: 8),
+                const Text(
+                  '动作复现',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const Spacer(),
+                ElevatedButton.icon(
+                  onPressed: _isLoadingReplay ? null : _pickAndLoadRecording,
+                  icon: const Icon(Icons.folder_open, size: 18),
+                  label: const Text('加载数据'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF7C4DFF),
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+            if (_selectedFileName != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                '当前文件: $_selectedFileName',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+            const SizedBox(height: 12),
+            Center(
+              child: _isLoadingReplay
+                  ? const CircularProgressIndicator()
+                  : _replayPoses.isNotEmpty
+                      ? StickmanWidget(
+                          poses: _replayPoses,
+                          loop: true,
+                          width: 200,
+                          height: 280,
+                        )
+                      : Container(
+                          width: 200,
+                          height: 280,
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.grey.shade300),
+                          ),
+                          child: const Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.accessibility_new, size: 48, color: Colors.grey),
+                                SizedBox(height: 8),
+                                Text('加载运动数据\n查看动作复现',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: Colors.grey, fontSize: 13),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+            ),
+          ],
         ),
       ),
     );
