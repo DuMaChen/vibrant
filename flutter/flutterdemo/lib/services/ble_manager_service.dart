@@ -400,6 +400,15 @@ class BleManager {
     }
   }
 
+  Future<bool> calibrate() async {
+    try {
+      final ack = await sendCommand(CmdType.CTRL_SIGNAL_CALIBRATE);
+      return ack.isSuccess;
+    } on TimeoutException {
+      return false;
+    }
+  }
+
   Future<bool> stopRecording() async {
     try {
       final ack = await sendCommand(CmdType.CTRL_SIGNAL_STOP);
