@@ -62,11 +62,6 @@ extern uint32_t next_tdma_tx_time;
 volatile uint32_t align_base_time;
 
 
-// 定义 Flash 最后一页的起始地址作为“软 UID”存放区
-// STM32F103C8T6 (64K)  为 0x0800FC00
-// STM32F103CBT6 (128K) 为 0x0801FC00
-#define SOFT_UID_FLASH_ADDR 0x0800FC00 
-
 uint32_t get_uid_hash(void) {
 // STM32F1 系列的 UID 寄存器地址
 uint32_t *uid_base = (uint32_t *)0x1FFFF7E8;
@@ -226,6 +221,7 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 										emergency_stopped = 0;
 									}
 									peripheral_reset();
+									// 实际上不会触发这些，RESET被上位机复用为初始化标志
 							}
 						} else if (sync->current_command == CTRL_SIGNAL_STOP) {
 							if (dev_state == DEV_STATE_RECORDING || dev_state == DEV_STATE_PAUSED) {
@@ -260,11 +256,14 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 									// device_active = 1;
 									// printf("Start Recv\r\n");
 									align_tdma_slot();
-									// delay_ms(4 + allocated_device_id * 4);
 									dev_state = DEV_STATE_RECORDING;
 								} 
 						} else if (sync->current_command == CTRL_SIGNAL_SYNC) {
 								// 保留
+						} else if (sync->current_command == CTRL_SIGNAL_CALIBRATE) {
+							  // 校准安装偏移：立即发送一次IMU数据包
+							  // TODO
+								
 						}
 						else
 						{
