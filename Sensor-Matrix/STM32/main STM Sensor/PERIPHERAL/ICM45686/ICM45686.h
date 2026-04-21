@@ -34,8 +34,8 @@
 #define ICM45686_ERROR -1
 
 // 校准模块配置
-#define ICM_CALIB_WARMUP_MS       1500   // Mahony收敛等待时间(ms)
-#define ICM_CALIB_SAMPLE_COUNT    30     // 稳定后采集帧数
+#define ICM_CALIB_WARMUP_MS       2000   // Mahony收敛等待时间(ms)
+#define ICM_CALIB_SAMPLE_COUNT    60     // 稳定后采集帧数
 #define ICM_CALIB_SAMPLE_INTERVAL_MS 10 // 采样间隔(ms)，对应100Hz
 #define ICM_CALIB_JITTER_COS      0.99f // 抖动容忍阈值
 

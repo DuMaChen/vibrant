@@ -101,7 +101,7 @@ typedef struct {
 bool check_charactristic(BLECharacteristic *ch);
 uint8_t send_ble_ack();
 uint8_t send_ble_nak();
-uint8_t send_health_status();
+uint8_t send_health_status(uint32_t delta_ms);
 uint8_t analyze_ble_ctrl(BleControlPkt_t *ctrlPkt);
 uint8_t send_imu_data();
 

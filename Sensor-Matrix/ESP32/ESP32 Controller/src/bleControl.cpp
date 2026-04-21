@@ -89,7 +89,7 @@ uint8_t send_ble_ack() {
 uint8_t send_ble_nak() {
   if (current_state != ESP32_STATE_DISCONNECTED &&
       current_state != ESP32_STATE_NOT_INITIALIZED) {
-    if (check_charactristic(pStatusCharacteristic)) {
+    if (!check_charactristic(pStatusCharacteristic)) {
       return 0;
     }
     BleStatusPkt_t ack_data;
@@ -111,77 +111,56 @@ uint8_t send_ble_nak() {
   return 0; // 失败
 }
 
-uint8_t send_health_status() {
+uint8_t send_health_status(uint32_t delta_ms) {
   if (current_state != ESP32_STATE_DISCONNECTED &&
       current_state != ESP32_STATE_NOT_INITIALIZED) {
-    if (check_charactristic(pStatusCharacteristic)) {
+    if (!check_charactristic(pStatusCharacteristic)) {
       return 0;
     }
+    // 1. 构建包体
     BleStatusPkt_t pkt;
     memset(&pkt, 0, sizeof(pkt));
 
-    pkt.type = BLE_NOTIFY_STATUS; /* 你已有的枚举值 */
-
+    pkt.type = BLE_NOTIFY_STATUS;
     BleHealthData_t *h = &pkt.payload.health;
     h->sys_state = current_state;
     h->active_nodes = (uint8_t)min((int)connected_devices.size(), MAX_DEVICES);
 
-    uint32_t now_ms = (uint32_t)millis();
-    uint32_t delta_ms = now_ms - g_last_health_report_ms;
-    /* 防止除零：delta异常时跳过本次 */
     if (delta_ms == 0)
-      return 0;
+      delta_ms = 1; // 极限防除零
 
+    // 2. 核心计算
     for (uint8_t i = 0; i < h->active_nodes; i++) {
       NodeStatSnapshot_t *stat = &g_node_stats[i];
       h->nodes[i].node_id = stat->node_id;
-      h->nodes[i].battery = 100; /* 暂时全填100，待电量上报接入 */
+      h->nodes[i].battery = 100;
 
-      /* ── 丢包率计算 ──────────────────────────────────────
-       * expected：按TDMA时隙推算这段时间内应收到的帧数
-       *   delta_ms / TDMA_SLOT(ms) = 理论帧数
-       * received：实际计数增量
-       *
-       * 注意：seq_num在STM32侧是uint16_t，会溢出回绕；
-       * 由于我们用的是recv_count（ESP32自己计数），不依赖seq差值，
-       * 回绕问题自动规避。
-       */
       uint32_t recv_delta = stat->recv_count_total - stat->recv_count_snapshot;
-
-      /* 预期帧数 = 经过时间 / 单个TDMA时隙 */
-      uint32_t expected = delta_ms / TDMA_SLOT;
+      uint32_t expected =
+          delta_ms /
+          TDMA_SLOT; // 注意您之前写的是 TDMA_SLOT，如果是微秒别忘了转单位
       if (expected == 0)
-        expected = 1; /* 至少期望1帧，避免除零 */
+        expected = 1;
 
       uint8_t loss_pct = 0;
       if (recv_delta < expected) {
-        /* loss = (未收到帧数 / 预期帧数) * 100，限幅到[0,100] */
         uint32_t lost = expected - recv_delta;
         loss_pct = (uint8_t)min((uint32_t)100, lost * 100UL / expected);
       }
       h->nodes[i].packet_loss = loss_pct;
 
-      /* 更新快照，为下一周期做准备 */
+      // 更新快照
       stat->recv_count_snapshot = stat->recv_count_total;
     }
 
-    /* 更新上报时刻 */
-    g_last_health_report_ms = now_ms;
+    // 3. 计算极其准确的结构体尺寸 (使用 offsetof 是 C 语言的神技)
+    // 头1字节(type) + payload偏移量 + 实际节点占用字节
+    size_t pkt_size = offsetof(BleStatusPkt_t, payload.health.nodes) +
+                      (h->active_nodes * sizeof(NodeHealth_t));
 
-    /* BLE Notify */
-    size_t pkt_size = sizeof(uint8_t)               /* type */
-                      + sizeof(MainControllerState) /* sys_state */
-                      + sizeof(uint8_t)             /* active_nodes */
-                      + h->active_nodes * sizeof(NodeHealth_t);
-
+    // 4. 发送 Notify
     pStatusCharacteristic->setValue((uint8_t *)&pkt, pkt_size);
     pStatusCharacteristic->notify();
-
-    safe_printf("HEALTH: state=%d nodes=%d\n", h->sys_state, h->active_nodes);
-    for (uint8_t i = 0; i < h->active_nodes; i++) {
-      safe_printf("  node#%d bat=%d%% loss=%d%%\n", h->nodes[i].node_id,
-                  h->nodes[i].battery, h->nodes[i].packet_loss);
-    }
     return 1; // 成功
   }
   return 0; // 失败

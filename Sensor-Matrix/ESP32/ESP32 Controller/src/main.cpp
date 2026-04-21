@@ -583,9 +583,11 @@ void rf_task(void *pvParameters) {
       // ==========================================
       // 处理Si24R1接收
       uint8_t status = SI24R1_Read_Reg(STATUS);
-      if (status & RX_DR) {
+      while (status & RX_DR) {
 
         SI24R1_Read_Buf(R_RX_PAYLOAD, rx_buffer, PAYLOAD_SIZE);
+        // 必须立刻清除标志，再去读 FIFO 状态，如果有数据，底层会重新把 RX_DR 置 1
+        SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
         // 区分控制信号包和数据包
         RF_Packet_t *rf = (RF_Packet_t *)rx_buffer;
 
@@ -613,6 +615,7 @@ void rf_task(void *pvParameters) {
           ctrl_queue_enqueue(&g_imu_data_queue, &(new_imu_data));
           break;
         }
+        status = SI24R1_Read_Reg(STATUS);
       }
 
       /* 超时检查：每次循环均执行，开销仅为一次比较 */
@@ -632,7 +635,12 @@ void rf_task(void *pvParameters) {
       {
         uint32_t now_ms = (uint32_t)millis();
         if (now_ms - g_last_health_report_ms >= HEALTH_REPORT_INTERVAL_MS) {
-          send_health_status();
+          // 【极其关键】：无论函数成功与否，无条件更新上报锚点！
+          // 防止因为未连接蓝牙而导致死循环疯狂重试！
+          uint32_t delta_ms = now_ms - g_last_health_report_ms;
+          g_last_health_report_ms = now_ms;
+
+          send_health_status(delta_ms);
           /* g_last_health_report_ms 在 health_report_send 内更新 */
         }
       }
