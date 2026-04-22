@@ -124,7 +124,7 @@ uint8_t send_health_status(uint32_t delta_ms) {
     pkt.type = BLE_NOTIFY_STATUS;
     BleHealthData_t *h = &pkt.payload.health;
     h->sys_state = current_state;
-    h->active_nodes = (uint8_t)min((int)connected_devices.size(), MAX_DEVICES);
+    h->active_nodes = (uint8_t)(int)(connected_devices.size());
 
     if (delta_ms == 0)
       delta_ms = 1; // 极限防除零

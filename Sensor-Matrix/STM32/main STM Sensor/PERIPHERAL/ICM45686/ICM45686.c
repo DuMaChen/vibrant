@@ -5,7 +5,7 @@
   ICM45686 9-Axis IMU Sensor
   STM32F103C8T6 ARM Cortex-M3 Microcontroller
 	
-	Version 2.2.0, 260421
+	Version 2.2.1, 260422
 	
 	ICM45686.c
 
@@ -486,9 +486,11 @@ void ICM45686_GetAHRSFeatures(int16_t *quat_out, int16_t *lin_acc_out, int16_t *
 		
 		// 7. 核心特征输出：计算剥离重力的“纯线性加速度” (mg)
     // accel[i]是带重力的绝对物理加速度(g)，v系列是1g重力在各轴的投影
-    lin_acc_out[0] = (int16_t)((accel[0] - vx) * 1000.0f);
-    lin_acc_out[1] = (int16_t)((accel[1] - vy) * 1000.0f);
-    lin_acc_out[2] = (int16_t)((accel[2] - vz) * 1000.0f);
+    // linear_acc 修复：先将 accel 从 mg 转为 g 再剥离重力
+		lin_acc_out[0] = (int16_t)((accel[0] / 1000.0f - vx) * 1000.0f);
+		lin_acc_out[1] = (int16_t)((accel[1] / 1000.0f - vy) * 1000.0f);
+		lin_acc_out[2] = (int16_t)((accel[2] / 1000.0f - vz) * 1000.0f);
+		// 结果单位：mg，范围约 ±2000mg（运动时），int16_t可容纳
 
 }
 

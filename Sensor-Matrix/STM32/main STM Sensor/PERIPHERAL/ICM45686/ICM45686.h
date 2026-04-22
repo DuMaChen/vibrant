@@ -5,7 +5,7 @@
   ICM45686 9-Axis IMU Sensor
   STM32F103C8T6 ARM Cortex-M3 Microcontroller
 	
-	Version 2.2.0, 260421
+	Version 2.2.1, 260422
 	
 	ICM45686.h
 
@@ -27,8 +27,11 @@
 
 // 传感器ID和转换系数
 #define ICM45686_WHO_AM_I 0x68
-#define ACCEL_SCALE 0.000488f // 假设满量程±16g，转换系数=16*2/65536
-#define GYRO_SCALE 0.0610f  // 假设满量程±2000dps，转换系数=2000*2/65536
+#define ACCEL_SCALE (4000.0f / 32767.0f)  // ≈ 0.12208，单位 mg/LSB
+                                           // 与GetRawData输出单位(mg)一致
+#define GYRO_SCALE  (1000.0f / 32767.0f)  // ≈ 0.03052，单位 dps/LSB
+                                           // 与GetRawData输出单位(dps)一致，
+                                           // 并充分利用int16_t精度
 
 #define ICM45686_OK 0
 #define ICM45686_ERROR -1

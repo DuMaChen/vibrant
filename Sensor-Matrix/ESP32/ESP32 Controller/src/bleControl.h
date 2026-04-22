@@ -93,7 +93,6 @@ typedef struct {
 } BleDataStreamPkt_t;
 
 /* STM32校准帧 seq_num 标志位（与STM32端约定一致） */
-#define CALIB_FRAME_FLAG 0x8000U
 #define CALIB_FRAME_SUCCESS 0x4000U
 
 #pragma pack(pop)

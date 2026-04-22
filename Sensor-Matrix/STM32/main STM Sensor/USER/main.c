@@ -5,7 +5,7 @@
   ICM45686 9-Axis IMU Sensor
   STM32F103C8T6 ARM Cortex-M3 Microcontroller
 
-        Version 2.1.1, 260417
+        Version 2.2.1, 260422
 
   Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
 */
@@ -381,22 +381,15 @@ void IMU_DataPkt_Fill(Payload_IMU_t *imu_data) {
   float temp_deg;
   int raw_data_unavailable = ICM45686_GetRawData(accel, gyro, &temp_deg);
   if (!raw_data_unavailable) {
-    // 填充原始数据
-    imu_data->accel[0] = accel[0];
-    imu_data->accel[1] = accel[1];
-    imu_data->accel[2] = accel[2];
-    imu_data->gyro[0] = (int16_t)(gyro[0] * 1000.0f);
-    imu_data->gyro[1] = (int16_t)(gyro[1] * 1000.0f);
-    imu_data->gyro[2] = (int16_t)(gyro[2] * 1000.0f);
-
     imu_data->local_time_delta = get_global_micros() & 0xFFFF;
 
-  ICM45686_GetAHRSFeatures(
-      imu_data->quat, 
-      imu_data->linear_acc, 
-      imu_data->accel, 
-      imu_data->gyro
-  );
+		// GetAHRSFeatures内部自行读取传感器，并写入所有四个输出字段
+		ICM45686_GetAHRSFeatures(
+				imu_data->quat, 
+				imu_data->linear_acc, 
+				imu_data->accel, 
+				imu_data->gyro
+		);
 	}
 }
 

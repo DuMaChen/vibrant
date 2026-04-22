@@ -37,6 +37,7 @@ class SysState {
   static const int ESP32_STATE_RECORDING= 3;
   static const int ESP32_STATE_PAUSED= 4;
   static const int ESP32_STATE_DISCONNECTED= 5;
+  static const int ESP32_STATE_CALIBRATING = 6;
   static const int ESP32_STATE_ERROR= 255;
 }
 
@@ -192,6 +193,7 @@ class BleHealthData {
       case SysState.ESP32_STATE_RECORDING: return '录制中';
       case SysState.ESP32_STATE_PAUSED: return '已暂停';
       case SysState.ESP32_STATE_DISCONNECTED: return '已断连';
+      case SysState.ESP32_STATE_CALIBRATING: return '校准中';
       case SysState.ESP32_STATE_ERROR: return '错误';
       default: return '未知($sysState)';
     }
@@ -261,24 +263,34 @@ class IMUDataFrame {
     required this.localTimeDelta,
   });
 
+  // 与STM32修复后的 ACCEL_SCALE / GYRO_SCALE 一致
+  static const double kAccelScale = 4000.0 / 32767.0;  // mg/LSB → 还原为 mg
+  static const double kGyroScale  = 1000.0 / 32767.0;  // dps/LSB → 还原为 dps
+
   factory IMUDataFrame.fromBytes(List<int> bytes, int offset) {
     if (bytes.length < offset + 31) throw FormatException('IMU帧长度不足');
-
     final buf = ByteData.sublistView(Uint8List.fromList(bytes), offset);
 
     final nodeId = buf.getUint8(0);
     final seqNum = buf.getUint16(1, Endian.little);
 
+    // accel：还原为 mg
     final accel = List.generate(
-      3, (j) => buf.getInt16(3 + j * 2, Endian.little).toDouble(),
+      3, (j) => buf.getInt16(3 + j * 2, Endian.little) * kAccelScale,
     );
+
+    // gyro：还原为 dps
     final gyro = List.generate(
-      3, (j) => buf.getInt16(9 + j * 2, Endian.little).toDouble(),
+      3, (j) => buf.getInt16(9 + j * 2, Endian.little) * kGyroScale,
     );
+
+    // linear_acc：STM32存入单位已是mg，直接.toDouble()即可
+    // (accel_g - gravity_g) * 1000 → mg，不需要额外系数
     final linearAcc = List.generate(
       3, (j) => buf.getInt16(15 + j * 2, Endian.little).toDouble(),
     );
 
+    // quat：Q15，与现有解码一致，无需改动
     final qw = buf.getInt16(21, Endian.little) / 32768.0;
     final qx = buf.getInt16(23, Endian.little) / 32768.0;
     final qy = buf.getInt16(25, Endian.little) / 32768.0;
@@ -289,9 +301,9 @@ class IMUDataFrame {
     return IMUDataFrame(
       nodeId: nodeId,
       seqNum: seqNum,
-      accel: accel,
-      gyro: gyro,
-      linearAcc: linearAcc,
+      accel: accel,           // 单位：mg
+      gyro: gyro,             // 单位：dps
+      linearAcc: linearAcc,   // 单位：mg（线性加速度）
       quat: ImuQuaternion(qw, qx, qy, qz),
       localTimeDelta: timeDelta,
     );
