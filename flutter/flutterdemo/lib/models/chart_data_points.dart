@@ -73,9 +73,9 @@ class AccelRawDataPoint {
   factory AccelRawDataPoint.fromIMUDataFrame(IMUDataFrame frame) {
     return AccelRawDataPoint(
       time: DateTime.now(),
-      x: frame.accel[0],
-      y: frame.accel[1],
-      z: frame.accel[2],
+      x: frame.accel[0] / 1000.0,
+      y: frame.accel[1] / 1000.0,
+      z: frame.accel[2] / 1000.0,
       nodeId: frame.nodeId,
     );
   }

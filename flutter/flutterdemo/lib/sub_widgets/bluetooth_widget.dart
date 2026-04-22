@@ -484,15 +484,15 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       decoration: BoxDecoration(border: Border.all(color: c.withOpacity(0.3)), borderRadius: BorderRadius.circular(8), color: c.withOpacity(0.05)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [Container(width: 12, height: 12, decoration: BoxDecoration(color: c, shape: BoxShape.circle)), const SizedBox(width: 8),
-          Text('节点 $nodeId - 加速度 (${points.length}条)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c))]),
+          Text('节点 $nodeId - 加速度 (g) (${points.length}条)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c))]),
         const SizedBox(height: 12),
         SizedBox(height: 180, child: LineChart(LineChartData(
           gridData: FlGridData(show: true, drawVerticalLine: true, getDrawingHorizontalLine: (v) => FlLine(color: Colors.grey.withOpacity(0.3), strokeWidth: 1), getDrawingVerticalLine: (v) => FlLine(color: Colors.grey.withOpacity(0.3), strokeWidth: 1)),
           titlesData: FlTitlesData(show: true, rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)), topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
             bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 30, interval: 10, getTitlesWidget: (v, m) => SideTitleWidget(axisSide: m.axisSide, child: Text(v.toInt().toString(), style: const TextStyle(fontSize: 10))))),
-            leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, interval: 2000, reservedSize: 40, getTitlesWidget: (v, m) => SideTitleWidget(axisSide: m.axisSide, child: Text('${v.toInt()}', style: const TextStyle(fontSize: 9)))))),
+            leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, interval: 1, reservedSize: 40, getTitlesWidget: (v, m) => SideTitleWidget(axisSide: m.axisSide, child: Text('${v.toStringAsFixed(1)}g', style: const TextStyle(fontSize: 9)))))),
           borderData: FlBorderData(show: true, border: Border.all(color: Colors.grey.withOpacity(0.3))),
-          minX: 0, maxX: (points.length - 1).toDouble(), minY: -16000, maxY: 16000,
+          minX: 0, maxX: (points.length - 1).toDouble(), minY: -4, maxY: 4,
           lineBarsData: [
             LineChartBarData(spots: xS, isCurved: true, color: Colors.red, barWidth: 2, isStrokeCapRound: true, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: false)),
             LineChartBarData(spots: yS, isCurved: true, color: Colors.green, barWidth: 2, isStrokeCapRound: true, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: false)),
@@ -501,9 +501,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         ))),
         const SizedBox(height: 8),
         if (_latestFrameByNode.containsKey(nodeId)) Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-          _buildLegendItem('X', '${_latestFrameByNode[nodeId]!.accel[0].toStringAsFixed(0)}', Colors.red),
-          _buildLegendItem('Y', '${_latestFrameByNode[nodeId]!.accel[1].toStringAsFixed(0)}', Colors.green),
-          _buildLegendItem('Z', '${_latestFrameByNode[nodeId]!.accel[2].toStringAsFixed(0)}', Colors.blue),
+          _buildLegendItem('X', '${(_latestFrameByNode[nodeId]!.accel[0] / 1000.0).toStringAsFixed(2)} g', Colors.red),
+          _buildLegendItem('Y', '${(_latestFrameByNode[nodeId]!.accel[1] / 1000.0).toStringAsFixed(2)} g', Colors.green),
+          _buildLegendItem('Z', '${(_latestFrameByNode[nodeId]!.accel[2] / 1000.0).toStringAsFixed(2)} g', Colors.blue),
         ]),
       ]));
   }
@@ -525,7 +525,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
             bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 30, interval: 10, getTitlesWidget: (v, m) => SideTitleWidget(axisSide: m.axisSide, child: Text(v.toInt().toString(), style: const TextStyle(fontSize: 10))))),
             leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, interval: 0.5, reservedSize: 40, getTitlesWidget: (v, m) => SideTitleWidget(axisSide: m.axisSide, child: Text(v.toStringAsFixed(1), style: const TextStyle(fontSize: 9)))))),
           borderData: FlBorderData(show: true, border: Border.all(color: Colors.grey.withOpacity(0.3))),
-          minX: 0, maxX: (points.length - 1).toDouble(), minY: -1.1, maxY: 1.1,
+          minX: 0, maxX: (points.length - 1).toDouble(), minY: -1, maxY: 1,
           lineBarsData: [
             LineChartBarData(spots: wS, isCurved: true, color: Colors.purple, barWidth: 2, isStrokeCapRound: true, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: false)),
             LineChartBarData(spots: xS, isCurved: true, color: Colors.red, barWidth: 2, isStrokeCapRound: true, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: false)),
@@ -552,15 +552,15 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       decoration: BoxDecoration(border: Border.all(color: c.withOpacity(0.3)), borderRadius: BorderRadius.circular(8), color: c.withOpacity(0.05)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [Container(width: 12, height: 12, decoration: BoxDecoration(color: c, shape: BoxShape.circle)), const SizedBox(width: 8),
-          Text('节点 $nodeId - 陀螺仪 (${points.length}条)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c))]),
+          Text('节点 $nodeId - 陀螺仪 (°/s) (${points.length}条)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c))]),
         const SizedBox(height: 12),
         SizedBox(height: 180, child: LineChart(LineChartData(
           gridData: FlGridData(show: true, drawVerticalLine: true, getDrawingHorizontalLine: (v) => FlLine(color: Colors.grey.withOpacity(0.3), strokeWidth: 1), getDrawingVerticalLine: (v) => FlLine(color: Colors.grey.withOpacity(0.3), strokeWidth: 1)),
           titlesData: FlTitlesData(show: true, rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)), topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
             bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 30, interval: 10, getTitlesWidget: (v, m) => SideTitleWidget(axisSide: m.axisSide, child: Text(v.toInt().toString(), style: const TextStyle(fontSize: 10))))),
-            leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, interval: 2000, reservedSize: 42, getTitlesWidget: (v, m) => SideTitleWidget(axisSide: m.axisSide, child: Text('${v.toInt()}', style: const TextStyle(fontSize: 10)))))),
+            leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, interval: 200, reservedSize: 48, getTitlesWidget: (v, m) => SideTitleWidget(axisSide: m.axisSide, child: Text('${v.toInt()}°/s', style: const TextStyle(fontSize: 9)))))),
           borderData: FlBorderData(show: true, border: Border.all(color: Colors.grey.withOpacity(0.3))),
-          minX: 0, maxX: (points.length - 1).toDouble(), minY: -10000, maxY: 10000,
+          minX: 0, maxX: (points.length - 1).toDouble(), minY: -1000, maxY: 1000,
           lineBarsData: [
             LineChartBarData(spots: xS, isCurved: true, color: Colors.red, barWidth: 2, isStrokeCapRound: true, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: false)),
             LineChartBarData(spots: yS, isCurved: true, color: Colors.green, barWidth: 2, isStrokeCapRound: true, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: false)),
@@ -569,9 +569,9 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
         ))),
         const SizedBox(height: 8),
         if (_latestFrameByNode.containsKey(nodeId)) Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-          _buildLegendItem('X', '${_latestFrameByNode[nodeId]!.gyro[0].toStringAsFixed(0)}', Colors.red),
-          _buildLegendItem('Y', '${_latestFrameByNode[nodeId]!.gyro[1].toStringAsFixed(0)}', Colors.green),
-          _buildLegendItem('Z', '${_latestFrameByNode[nodeId]!.gyro[2].toStringAsFixed(0)}', Colors.blue),
+          _buildLegendItem('X', '${_latestFrameByNode[nodeId]!.gyro[0].toStringAsFixed(1)} °/s', Colors.red),
+          _buildLegendItem('Y', '${_latestFrameByNode[nodeId]!.gyro[1].toStringAsFixed(1)} °/s', Colors.green),
+          _buildLegendItem('Z', '${_latestFrameByNode[nodeId]!.gyro[2].toStringAsFixed(1)} °/s', Colors.blue),
         ]),
       ]));
   }
