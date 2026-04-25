@@ -53,7 +53,8 @@ typedef enum {
   DEV_STATE_IDLE = 1,            // 空闲（已配对）
   DEV_STATE_RECORDING = 2,       // 已确认录制
   DEV_STATE_PAUSED = 3,          // 暂停状态
-	DEV_STATE_CALIBRATING = 4        // 校准状态
+	DEV_STATE_CALIBRATING = 4,        // 校准状态
+	DEV_STATE_READY_FOR_RECORDING = 5,  // 校准完成，等待录制:收集数据包但是不发送
 } DeviceState;
 
 extern uint32_t confirm_timeout;     // 确认超时计数器

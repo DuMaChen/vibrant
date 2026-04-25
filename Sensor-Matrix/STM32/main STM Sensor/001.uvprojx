@@ -460,6 +460,16 @@
               <FileType>5</FileType>
               <FilePath>.\USER\ctrl_signal.h</FilePath>
             </File>
+            <File>
+              <FileName>node_id.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\USER\node_id.c</FilePath>
+            </File>
+            <File>
+              <FileName>node_id.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\USER\node_id.h</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

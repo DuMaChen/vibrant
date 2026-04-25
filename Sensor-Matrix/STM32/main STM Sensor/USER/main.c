@@ -19,7 +19,7 @@
 #include "Si24R1.h"
 #include "ctrl_signal.h"
 #include "icm45686_typedef.h"
-
+#include "node_id.h"
 
 #include "stm32f10x.h"
 #include "stm32f10x_exti.h"
@@ -55,6 +55,8 @@ volatile uint8_t rx_queue_full_flag = 0; // RX队列满标志（用于中断中�
 // TDMA 控制变量
 extern uint32_t tdma_slot_us;   // 每个节点分配到的时隙宽度 (例如：800us)
 extern uint32_t tdma_frame_us;  // 整个系统一帧的总时间 (例如：10000us，即100Hz)
+extern uint32_t my_hash;
+
 uint32_t next_tdma_tx_time = 0; // 下次该我发射的绝对微秒时间点
 
 // uint8_t local_unicast_addr[5] = {0x00, 0x00, 0x00, 0x00, 0x00}; // 本机单播地址
@@ -85,6 +87,7 @@ int main(void) {
   // 初始化延时函数
   delay_init();
   Initial_Timer3();
+	node_id_init();
 
   // 初始化串口
   USART1_Init(115200);
@@ -151,17 +154,18 @@ int main(void) {
         if (ICM45686_CalibIsFailed()) {
             send_calibration_frame(0 /* failed */);
             ICM45686_CalibReset();
-            dev_state = DEV_STATE_IDLE;
+            dev_state = DEV_STATE_READY_FOR_RECORDING;
         }
         // 校准成功：发送参考帧
         else if (ICM45686_CalibIsDone()) {
             send_calibration_frame(1 /* success */);
             ICM45686_CalibReset();
-					  dev_state = DEV_STATE_IDLE;
+					  dev_state = DEV_STATE_READY_FOR_RECORDING;
         }
     }
 		// 3. TDMA 严格时隙发射逻辑 (IMU数据)
-    if (dev_state == DEV_STATE_RECORDING && allocated_device_id != 0) {
+    if ((dev_state == DEV_STATE_RECORDING || dev_state == DEV_STATE_READY_FOR_RECORDING)
+			&& allocated_device_id != 0) {
 			uint32_t current_local = get_local_micros(); 
       
 			if ((int32_t)(current_local - next_tdma_tx_time) >= 0) {
@@ -175,7 +179,10 @@ int main(void) {
 							// 可选：printf("TDMA skip %u frames\r\n", skip);
 					} else {
 						  IMU_DataPkt_Fill(&imu_data);
-							send_imu_data();
+						  if(dev_state == DEV_STATE_RECORDING)
+							{
+								send_imu_data();
+							}
 							next_tdma_tx_time += tdma_slot_us;
 					}
 			}
@@ -419,6 +426,9 @@ void send_calibration_frame(uint8_t success)
 
     // 时间戳：供上位机做延迟估计
     imu->local_time_delta = get_global_micros() & 0xFFFF;
+		
+		uint32_t delay_slot = (my_hash % 20) * 10; 
+		delay_ms(delay_slot);
 
     send_response(&pkt, "CalSample", pkt.header.packet_type);
 }

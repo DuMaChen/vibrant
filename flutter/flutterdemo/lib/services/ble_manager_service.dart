@@ -474,7 +474,7 @@ class BleManager {
       }
 
       final referenceFrames = await _collectCalibrationFrames(
-        timeout: const Duration(seconds: 10),
+        timeout: const Duration(seconds: 3),
       );
 
       final failedNodes = <int>[];

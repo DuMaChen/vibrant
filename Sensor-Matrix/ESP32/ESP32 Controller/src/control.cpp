@@ -97,12 +97,18 @@ void broadcast_beacon_packet(RF_Packet_t *beacon_pkt) {
   SI24R1_RX_Mode();
 }
 
+// 未使用
 uint8_t reset_sensors(void) {
   Payload_Control_t signal;
   memset(&signal, 0, sizeof(signal));
   signal.current_command = CTRL_SIGNAL_RESET;
 
-  return prepare_beacons(PACKET_TYPE_CONTROL, "Reset Nodes", (void *)&signal);
+  uint8_t rc = prepare_beacons(PACKET_TYPE_CONTROL, "Reset Nodes", (void *)&signal);
+  if(rc == 1)
+  {
+    current_state = ESP32_STATE_BEACONING;
+  }
+  return 1;
 }
 
 uint8_t start_recording(void) {
@@ -122,8 +128,12 @@ uint8_t stop_recording(void) {
   Payload_Control_t signal;
   memset(&signal, 0, sizeof(signal));
   signal.current_command = CTRL_SIGNAL_STOP;
-  current_state = ESP32_STATE_BEACONING;
-  return prepare_beacons(PACKET_TYPE_CONTROL, "Stop Nodes", (void *)&signal);
+
+  int rc = prepare_beacons(PACKET_TYPE_CONTROL, "Stop Nodes", (void *)&signal);
+  if (rc == 1) {
+    current_state = ESP32_STATE_BEACONING;
+  }
+  return rc;
 }
 
 uint8_t pause_recording(void) {
@@ -131,7 +141,11 @@ uint8_t pause_recording(void) {
   memset(&signal, 0, sizeof(signal));
   signal.current_command = CTRL_SIGNAL_PAUSE;
 
-  return prepare_beacons(PACKET_TYPE_CONTROL, "Pause Nodes", (void *)&signal);
+  int rc = prepare_beacons(PACKET_TYPE_CONTROL, "Pause Nodes", (void *)&signal);
+  if (rc == 1) {
+    current_state = ESP32_STATE_PAUSED;
+  }
+  return rc;
 }
 
 uint8_t resume_recording(void) {
@@ -167,10 +181,10 @@ uint8_t calibrate_icm(void) {
     memset(&g_calib.slots[i].frame, 0, sizeof(Payload_IMU_t));
   }
 
-  /* 3. 切换状态，进入等待聚合阶段 */
+  // 3. 切换状态，进入等待聚合阶段 
   current_state = ESP32_STATE_CALIBRATING;
 
-  safe_printf("CALIB: Session open, expecting %d nodes, timeout %dms\n",
+  safe_printf("CALIB: Waiting %d nodes, timeout %dms\n",
               g_calib.expected_count, CALIB_SESSION_TIMEOUT_MS);
   return 0;
 }
@@ -180,8 +194,13 @@ uint8_t emergency_stop(void) {
   memset(&signal, 0, sizeof(signal));
   signal.current_command = CTRL_SIGNAL_EMERGENCY_STOP;
 
-  return prepare_beacons(PACKET_TYPE_CONTROL, "EMERGENCY STOP Nodes",
+  uint8_t rc = prepare_beacons(PACKET_TYPE_CONTROL, "EMERGENCY STOP Nodes",
                          (void *)&signal);
+  if(rc == 1)
+  {
+    current_state = ESP32_STATE_BEACONING;
+    // TODO:丢弃状态，重新初始化
+  }
 }
 
 uint8_t common_beacon(void) {
@@ -200,7 +219,7 @@ uint8_t common_beacon(void) {
 void calib_session_on_recv(uint8_t node_id, const Payload_IMU_t *imu) {
   if (!g_calib.active) {
     /* 无活跃会话（可能是迟到的重传），直接丢弃 */
-    safe_printf("CALIB: Stale frame from node %d, ignored\n", node_id);
+    safe_printf("CALIB: StalePkt from #%d, ignored\n", node_id);
     return;
   }
 
@@ -220,7 +239,7 @@ void calib_session_on_recv(uint8_t node_id, const Payload_IMU_t *imu) {
 
   if (slot->received == CALIB_NODE_RECEIVED) {
     /* 重复帧保护：同一节点只取第一帧 */
-    safe_printf("CALIB: Duplicate frame from node %d, ignored\n", node_id);
+    safe_printf("CALIB: DuplicatePkt from #%d, ignored\n", node_id);
     return;
   }
 
@@ -248,7 +267,7 @@ void calib_session_finalize(bool is_timeout) {
   if (!g_calib.active)
     return;
 
-  g_calib.active = false; /* 先关闭会话，防止 rf_rx_task 并发写入 */
+  g_calib.active = false; // 关闭会话，防止 rf_rx_task 并发写入
 
   if (is_timeout) {
     safe_printf("CALIB: Session timeout after %dms, "
@@ -262,28 +281,25 @@ void calib_session_finalize(bool is_timeout) {
   calib_flush_to_ble();
 
   // 恢复状态机
-  // start_recording();
   common_beacon();
 }
 
-/* ── 初始化/重置统计表（boot_sensors完成后调用） ────────────── */
+// 初始化/重置统计表（boot_sensors完成后调用）
 void health_stats_reset(void) {
   memset(g_node_stats, 0, sizeof(g_node_stats));
   g_node_stats_count = 0;
   g_last_health_report_ms = (uint32_t)millis();
 
-  for (uint8_t i = 0; i < connected_devices.size() && i < MAX_DEVICES;
-       i++) {
+  for (uint8_t i = 0; i < connected_devices.size() && i < MAX_DEVICES; i++) {
     g_node_stats[i].node_id = connected_devices[i].device_id;
     g_node_stats[i].last_seq_snapshot = 0;
     g_node_stats[i].recv_count_snapshot = 0;
     g_node_stats[i].recv_count_total = 0;
   }
-  g_node_stats_count =
-      (uint8_t)min((int)connected_devices.size(), MAX_DEVICES);
+  g_node_stats_count = (uint8_t)min((int)connected_devices.size(), MAX_DEVICES);
 }
 
-/* ── 每收到一帧DATA时调用，更新对应节点的帧计数 ─────────────── */
+// 每收到一帧DATA时调用，更新对应节点的帧计数(未使用)
 void health_stats_on_recv(uint8_t node_id, uint32_t seq_num) {
   for (uint8_t i = 0; i < g_node_stats_count; i++) {
     if (g_node_stats[i].node_id == node_id) {

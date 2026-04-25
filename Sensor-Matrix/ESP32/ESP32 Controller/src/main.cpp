@@ -568,6 +568,9 @@ void rf_task(void *pvParameters) {
           case ESP32_STATE_ERROR:
             b_s = "ER";
             break;
+          case ESP32_STATE_DISCONNECTED:
+            b_s = "DC";
+            break;
           default:
             b_s = "??";
             break;
@@ -604,7 +607,7 @@ void rf_task(void *pvParameters) {
           update_device_data(rf->header.node_id, rf->payload.imu.seq_num,
                              rx_buffer);
 
-          safe_print("Recv NodeData: ID=");
+          safe_print("RecvData ID=");
           safe_print(rf->payload.imu.seq_num);
           safe_print(", from #");
           safe_printf("%02X", rf->header.node_id);

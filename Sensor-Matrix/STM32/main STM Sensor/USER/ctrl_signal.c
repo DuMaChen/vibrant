@@ -19,6 +19,7 @@
 #include "main.h"
 #include "peripheral_ctrl.h"
 #include "usart.h"
+#include "node_id.h"
 
 #include "stm32f10x_flash.h"
 
@@ -134,7 +135,8 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 				case PACKET_TYPE_INITIALIZE_DISCOVERY: {
 						if (allocated_device_id != 0) break;
 
-						my_hash = get_uid_hash(); // 只计算一次my_hash
+						// my_hash = get_uid_hash(); // 只计算一次my_hash
+					  my_hash = node_id_get();
 						printf("Maincontroller Discovered. Hash: 0x%08X\r\n", my_hash);
 
 						// 构造注册请求包
@@ -150,7 +152,6 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 						// 取哈希的低位对 20 取模，得到 0~19 的一个数字，每个数字代表 2ms 的延时槽
 						// 这样就把节点的回应错开在了 0 ~ 40ms 的时间窗内
 						uint32_t delay_slot = (my_hash % 20) * 10; 
-					  // printf("Send request after %dms\r\n", delay_slot);
 						delay_ms(delay_slot);
 					
 						// 发送请求
@@ -249,8 +250,8 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 								// device_active = 0;
 							}
 						} else if (sync->current_command == CTRL_SIGNAL_START) {
-							  // 仅在闲置状态下可开始录制
-							  if (dev_state == DEV_STATE_IDLE)  {
+							  // 仅在准备就绪状态下可开始录制
+							  if (dev_state == DEV_STATE_READY_FOR_RECORDING)  {
 									ICM45686_EnterNormalMode();
 									// device_active = 1;
 									// printf("Start Recv\r\n");
@@ -274,7 +275,7 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 						else
 						{
 						}
-						resync_tx_time(sync->global_timestamp);
+						// resync_tx_time(sync->global_timestamp);
 						break;
 				}
 
@@ -282,7 +283,7 @@ void analyze_control_signal(const uint8_t *data, uint16_t len) {
 				{
 					Payload_Control_t *beacon = &pkt->payload.ctrl;
 					// 收到主控发来的同步帧
-				  // printf(".");
+				  // 不更新STM32状态
 					time_sync(beacon->global_timestamp);
 				  
 					break;
