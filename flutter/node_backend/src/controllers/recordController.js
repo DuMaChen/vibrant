@@ -13,7 +13,12 @@ exports.uploadChunk = async (req, res) => {
   if (!req.file || !fileMD5 || chunkIndex === undefined) {
     return res.status(400).json({ message: '缺少分片参数' });
   }
-  // multer 已经保存了分片到 temp 目录，返回成功即可
+  const tempDir = path.join(__dirname, '../../uploads/temp');
+  const targetName = `${fileMD5}-${chunkIndex}`;
+  const targetPath = path.join(tempDir, targetName);
+  if (req.file.path !== targetPath) {
+    fs.renameSync(req.file.path, targetPath);
+  }
   res.status(200).json({ message: `分片 ${chunkIndex} 上传成功` });
 };
 
@@ -77,7 +82,7 @@ exports.mergeChunks = async (req, res) => {
       readTargetStream.on('error', reject);
     });
 
-    if (mergedFileMD5 !== fileMD5) {
+    if (mergedFileMD5.toLowerCase() !== fileMD5.toLowerCase()) {
       fs.unlinkSync(targetFilePath);
       return res.status(400).json({ message: 'MD5校验不一致，合并失败' });
     }
