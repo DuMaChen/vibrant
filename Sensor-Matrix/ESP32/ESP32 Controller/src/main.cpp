@@ -1,14 +1,15 @@
 /*
-  ESP32-S3 Main Controller for Vibrant Motion Program
+  ESP32-P4 Main Controller for Vibrant Motion Program
   with:
   Si24R1 2.4GHz Wireless Module
-  ESP32-S3 Microcontroller
+  ESP32-P4 Microcontroller (Waveshare ESP32-P4-WIFI6)
+  BLE via ESP32-C6 co-processor (SDIO)
 
-        Version 2.2.0, 260421
+        Version 2.3.0, 260603
 
         main.cpp
 
-  Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
+  Copyright (c) 2025-2026 Vibrant Motion, the Project. All rights reserved.
 */
 
 #include "main.h"
@@ -79,7 +80,7 @@ QueueHandle_t rf_cmd_queue = NULL;
 TaskHandle_t rf_task_handle = NULL;
 
 // BLE 配置
-#define bleServerName "ESP32-S3-RF-BLE"
+#define bleServerName "ESP32-P4-RF-BLE"
 // 1个主服务
 #define SERVICE_UUID "91bad492-b950-4226-aa2b-4ede9fa42f59"
 
@@ -153,7 +154,7 @@ void setup() {
       ;
   }
 
-  safe_println("P.VibrantMotion, ESP32-S3 Unit, Ver %02X", VERSION_TYPE);
+  safe_println("P.VibrantMotion, ESP32-P4 Unit, Ver %02X", VERSION_TYPE);
 
   g_spi_mutex = xSemaphoreCreateMutex();
   if (g_spi_mutex == NULL) {
@@ -167,11 +168,11 @@ void setup() {
   digitalWrite(CE_PIN, LOW);
   digitalWrite(CSN_PIN, HIGH);
 
-  // 初始化HSPI
-  hspi.begin(HSPI_SCK, HSPI_MISO, HSPI_MOSI, CSN_PIN);
-  hspi.setBitOrder(MSBFIRST);
-  hspi.setDataMode(SPI_MODE0);
-  hspi.setFrequency(1000000);
+  // 初始化 SPI (GPSPI2)
+  spi.begin(SPI_SCK, SPI_MISO, SPI_MOSI, CSN_PIN);
+  spi.setBitOrder(MSBFIRST);
+  spi.setDataMode(SPI_MODE0);
+  spi.setFrequency(1000000);
 
   if (SI24R1_Check()) {
     safe_println("Si24R1 not detected! Check wiring.");
@@ -272,7 +273,7 @@ void setup() {
                           NULL,
                           5, // 优先级 5 (较高，确保微秒级时序)
                           &rf_task_handle,
-                          1 // 固定在 Core 0 上运行 (Core 1 留给 BLE)
+                          1 // 固定在 Core 1 上运行 (Core 0 留给 BLE 协议栈)
   );
 }
 
@@ -606,6 +607,8 @@ void rf_task(void *pvParameters) {
         case PACKET_TYPE_DATA:
           update_device_data(rf->header.node_id, rf->payload.imu.seq_num,
                              rx_buffer);
+
+          health_stats_on_recv(rf->header.node_id, rf->payload.imu.seq_num);
 
           safe_print("RecvData ID=");
           safe_print(rf->payload.imu.seq_num);

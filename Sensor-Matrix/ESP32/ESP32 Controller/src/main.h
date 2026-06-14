@@ -1,14 +1,14 @@
 /*
-  ESP32-S3 Main Controller for Vibrant Motion Program
+  ESP32-P4 Main Controller for Vibrant Motion Program
   with:
   Si24R1 2.4GHz Wireless Module
-  ESP32-S3 Microcontroller
+  ESP32-P4 Microcontroller (Waveshare ESP32-P4-WIFI6)
 
-        Version 2.2.0, 260421
+        Version 2.3.0, 260603
 
         main.h
 
-  Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
+  Copyright (c) 2025-2026 Vibrant Motion, the Project. All rights reserved.
 */
 
 #ifndef MAIN_H

@@ -9,3 +9,5 @@ flutter/node_backend/npm_cache
 !lib.a
 *.bin
 *.d
+.DS_Store
+.firecrawl/

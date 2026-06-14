@@ -63,9 +63,9 @@
 #define TX_DS           0x20
 #define MAX_RT          0x10
 
-// ESP32-S3引脚定义 (根据实际接线修改)
-#define CE_PIN          10   // 任意可用GPIO
-#define CSN_PIN         9    // 任意可用GPIO
+// ESP32-P4 引脚定义 (Waveshare ESP32-P4-WIFI6)
+#define CE_PIN          6    // 空闲GPIO，可改用 GPIO20/21
+#define CSN_PIN         5    // 空闲GPIO，可改用 GPIO20/21
 
 // 通信参数 (必须与STM32设置一致)
 #define PAYLOAD_SIZE    32   // 最大数据包长度
@@ -73,11 +73,11 @@
 const uint8_t RX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x01}; // 接收地址
 const uint8_t TX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x00}; // 发送地址
 
-// SPI设置 (使用ESP32-S3的VSPI)
-extern SPIClass hspi;
-#define HSPI_SCK        14
-#define HSPI_MISO       12
-#define HSPI_MOSI       13
+// SPI 设置 (使用 ESP32-P4 默认 GPSPI2)
+extern SPIClass spi;
+#define SPI_SCK         36   // P4 默认 SPI SCK
+#define SPI_MISO        33   // P4 默认 SPI MISO
+#define SPI_MOSI        32   // P4 默认 SPI MOSI
 
 // 函数声明
 uint8_t SPIx_ReadWriteByte(uint8_t data);

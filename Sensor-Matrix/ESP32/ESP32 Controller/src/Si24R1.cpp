@@ -1,14 +1,14 @@
 /*
-  ESP32-S3 Main Controller for Vibrant Motion Program
+  ESP32-P4 Main Controller for Vibrant Motion Program
   with:
   Si24R1 2.4GHz Wireless Module
-  ESP32-S3 Microcontroller
+  ESP32-P4 Microcontroller (Waveshare ESP32-P4-WIFI6)
 
-        Version 2.0.0, 260406 
+        Version 2.1.0, 260603
 
-        control.cpp 
+        Si24R1.cpp
 
-  Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
+  Copyright (c) 2025-2026 Vibrant Motion, the Project. All rights reserved.
 */
 
 
@@ -21,7 +21,7 @@
 extern SemaphoreHandle_t g_spi_mutex;
 
 // 在这里进行真正的内存分配和初始化
-SPIClass hspi(HSPI); 
+SPIClass spi(SPI);
 
 void SI24R1_Config(void) {
   digitalWrite(CE_PIN, LOW);
@@ -58,7 +58,7 @@ void SI24R1_Config(void) {
 }
 
 
-uint8_t SPIx_ReadWriteByte(uint8_t data) { return hspi.transfer(data); }
+uint8_t SPIx_ReadWriteByte(uint8_t data) { return spi.transfer(data); }
 
 // 读取寄存器
 uint8_t SI24R1_Read_Reg(uint8_t reg) {

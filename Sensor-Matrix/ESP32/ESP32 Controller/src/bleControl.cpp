@@ -1,10 +1,11 @@
 /*
-  ESP32-S3 Main Controller for Vibrant Motion Program
+  ESP32-P4 Main Controller for Vibrant Motion Program
   with:
   Si24R1 2.4GHz Wireless Module
-  ESP32-S3 Microcontroller
+  ESP32-P4 Microcontroller (Waveshare ESP32-P4-WIFI6)
+  BLE via ESP32-C6 co-processor (SDIO)
 
-        Version 2.2.0, 260421
+        Version 2.3.0, 260603
 
         bleControl.cpp
 
@@ -173,11 +174,15 @@ uint8_t send_imu_data() {
 
     auto count = g_imu_data_queue.count;
     if (count > 0) {
-      data_pkt.frame_count = count;
+      // 防止越界：最多取 MAX_FRAMES_PER_BLE_PKT(7) 帧
+      uint8_t frames_to_send =
+          (count > MAX_FRAMES_PER_BLE_PKT) ? MAX_FRAMES_PER_BLE_PKT : count;
+      data_pkt.frame_count = frames_to_send;
       ImuDataFrame_t imu_data;
-      int i = 0;
-      while (ctrl_queue_dequeue(&g_imu_data_queue, &imu_data)) {
-        data_pkt.frames[i++] = imu_data;
+      for (uint8_t i = 0; i < frames_to_send; i++) {
+        if (ctrl_queue_dequeue(&g_imu_data_queue, &imu_data)) {
+          data_pkt.frames[i] = imu_data;
+        }
       }
     }
 
@@ -196,7 +201,7 @@ uint8_t send_imu_data() {
 uint8_t analyze_ble_ctrl(BleControlPkt_t *ctrlPkt) {
   memcpy(&latest_ble_signal, ctrlPkt,
          sizeof(*ctrlPkt)); // 更新最新收到的BLE控制信号
-  uint8_t result = -1;      // 默认解析失败
+  uint8_t result = 0;       // 默认解析成功
   // 1. 纯逻辑判断 (极速执行)
   switch (ctrlPkt->cmd_type) {
   case CTRL_SIGNAL_EMERGENCY_STOP:
@@ -208,36 +213,36 @@ uint8_t analyze_ble_ctrl(BleControlPkt_t *ctrlPkt) {
     if (current_state != ESP32_STATE_RECORDING &&
         current_state != ESP32_STATE_PAUSED) {
       safe_println("ERR: Cannot Stop while not in recording/paused");
-      result = -1;
+      result = 1; // 状态冲突
     }
     break;
 
   case CTRL_SIGNAL_PAUSE:
     if (current_state != ESP32_STATE_RECORDING) {
       safe_println("ERR: Cannot Pause while not recording");
-      result = -1;
+      result = 1; // 状态冲突
     }
     break;
 
   case CTRL_SIGNAL_START:
     if (current_state != ESP32_STATE_BEACONING) {
       safe_println("ERR: Cannot Start while already recording");
-      result = -1;
+      result = 1; // 状态冲突
     }
     break;
   case CTRL_SIGNAL_CALIBRATE:
   case CTRL_SIGNAL_SYNC:
     break;
   default:
-    result = -1;
+    result = 1; // 未知命令类型
     break;
   }
 
   // 2. 根据验证结果立刻发送 ACK/NAK
-  if (result >= 0) {
+  if (result == 0) {
     send_ble_ack();
 
-    // 验证通过后，将指令挂起，通知 loop() 完成耗时操作
+    // 验证通过后，将指令挂起，通知 rf_task 执行耗时操作
     pending_cmd_type = ctrlPkt->cmd_type;
     has_pending_ble_cmd = true;
     uint8_t cmd_to_send = ctrlPkt->cmd_type;
@@ -251,11 +256,22 @@ uint8_t analyze_ble_ctrl(BleControlPkt_t *ctrlPkt) {
 
 /**
  * 获取本机蓝牙 MAC 地址 (6字节)
+ * ESP32-P4 无内置蓝牙，通过 ESP32-C6 (ESP-Hosted) 提供 BLE。
+ * 优先尝试 ESP_MAC_BT，失败时回退到 Base MAC。
  * @param mac_dest 存储 MAC 地址的数组指针 (至少 6 字节)
  */
 void get_ble_mac(uint8_t *mac_dest) {
-  // ESP_MAC_BT 表示获取蓝牙模块的专用 MAC 地址
+#ifdef SOC_BT_SUPPORTED
+  // 芯片内置蓝牙 (ESP32-S3 等)：直接读取 BT MAC
   esp_err_t ret = esp_read_mac(mac_dest, ESP_MAC_BT);
+#else
+  // 无内置蓝牙 (ESP32-P4)：尝试 BT MAC（如果 ESP-Hosted 支持），
+  // 否则回退到 Base MAC
+  esp_err_t ret = esp_read_mac(mac_dest, ESP_MAC_BT);
+  if (ret != ESP_OK) {
+    ret = esp_efuse_mac_get_default(mac_dest);
+  }
+#endif
 
   if (ret != ESP_OK) {
     safe_println("Get MAC address failed");

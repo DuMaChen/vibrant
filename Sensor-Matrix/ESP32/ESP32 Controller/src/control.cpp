@@ -1,14 +1,14 @@
 /*
-  ESP32-S3 Main Controller for Vibrant Motion Program
+  ESP32-P4 Main Controller for Vibrant Motion Program
   with:
   Si24R1 2.4GHz Wireless Module
-  ESP32-S3 Microcontroller
+  ESP32-P4 Microcontroller (Waveshare ESP32-P4-WIFI6)
 
-        Version 2.2.0, 260421
+        Version 2.3.0, 260603
 
         control.cpp
 
-  Copyright (c) 2025 Vibrant Motion, the Project. All rights reserved.
+  Copyright (c) 2025-2026 Vibrant Motion, the Project. All rights reserved.
 */
 
 #include "control.h"
@@ -196,11 +196,11 @@ uint8_t emergency_stop(void) {
 
   uint8_t rc = prepare_beacons(PACKET_TYPE_CONTROL, "EMERGENCY STOP Nodes",
                          (void *)&signal);
-  if(rc == 1)
-  {
+  if (rc == 1) {
     current_state = ESP32_STATE_BEACONING;
     // TODO:丢弃状态，重新初始化
   }
+  return rc;
 }
 
 uint8_t common_beacon(void) {

@@ -1,10 +1,11 @@
 /*
-  ESP32-S3 Main Controller for Vibrant Motion Program
+  ESP32-P4 Main Controller for Vibrant Motion Program
   with:
   Si24R1 2.4GHz Wireless Module
-  ESP32-S3 Microcontroller
+  ESP32-P4 Microcontroller (Waveshare ESP32-P4-WIFI6)
+  BLE via ESP32-C6 co-processor (SDIO)
 
-        Version 2.2.0, 260421
+        Version 2.3.0, 260603
 
         bleControl.h
 
