@@ -17,7 +17,6 @@
 #include "Si24R1.h"
 #include "common.h"
 #include "control.h"
-#include <Arduino.h>
 
 #include <BLE2902.h>
 #include <BLEDevice.h>

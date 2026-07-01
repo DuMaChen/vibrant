@@ -17,12 +17,12 @@
 #include "main.h"
 #include "print.h"
 #include "utility.h"
-#include <Arduino.h>
 
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include <algorithm>
 
 extern MainControllerState current_state;
 
@@ -78,7 +78,7 @@ uint8_t send_ble_ack() {
 
       pStatusCharacteristic->setValue(data, sizeof(BleAckData_t));
       pStatusCharacteristic->notify();
-      delay(10); // 给BLE一点处理时间
+      vTaskDelay(pdMS_TO_TICKS(10)); // 给BLE一点处理时间
       return 1;  // 成功
     }
     return 0;
@@ -106,7 +106,7 @@ uint8_t send_ble_nak() {
 
     pStatusCharacteristic->setValue(data, sizeof(BleStatusPkt_t));
     pStatusCharacteristic->notify();
-    delay(10); // 给BLE一点处理时间
+    vTaskDelay(pdMS_TO_TICKS(10)); // 给BLE一点处理时间
     return 1;  // 成功
   }
   return 0; // 失败
@@ -146,7 +146,7 @@ uint8_t send_health_status(uint32_t delta_ms) {
       uint8_t loss_pct = 0;
       if (recv_delta < expected) {
         uint32_t lost = expected - recv_delta;
-        loss_pct = (uint8_t)min((uint32_t)100, lost * 100UL / expected);
+        loss_pct = (uint8_t)std::min((uint32_t)100, lost * 100UL / expected);
       }
       h->nodes[i].packet_loss = loss_pct;
 
@@ -191,7 +191,7 @@ uint8_t send_imu_data() {
 
     pDataStreamCharacteristic->setValue(data, sizeof(data_pkt));
     pDataStreamCharacteristic->notify();
-    delay(10); // 给BLE一点处理时间
+    vTaskDelay(pdMS_TO_TICKS(10)); // 给BLE一点处理时间
     return 1;  // 成功
   }
   return 0; // 失败
@@ -353,7 +353,7 @@ void calib_flush_to_ble(void) {
      * 与 boot_sensors() 中页间 delay(3) 的理由一致。
      */
     if (sent < total) {
-      delay(5);
+      vTaskDelay(pdMS_TO_TICKS(5));
     }
   }
 

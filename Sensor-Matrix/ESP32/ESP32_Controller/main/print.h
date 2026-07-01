@@ -1,7 +1,6 @@
 #ifndef PRINT_H_
 #define PRINT_H_
 
-#include <Arduino.h>
 #include "freertos/task.h"
 
 extern SemaphoreHandle_t g_print_mutex;

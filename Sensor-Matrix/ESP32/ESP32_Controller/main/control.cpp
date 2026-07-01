@@ -13,12 +13,13 @@
 
 #include "control.h"
 #include "main.h"
-#include <Arduino.h>
+#include "esp_timer.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include <algorithm>
 
 extern SemaphoreHandle_t g_txqueue_mutex;
 extern SemaphoreHandle_t g_rxqueue_mutex;
@@ -61,7 +62,7 @@ uint8_t prepare_beacons(uint8_t packet_type, const char *extra_info = NULL,
       ctrl_payload->tdma_slot_us = TDMA_SLOT;
       ctrl_payload->active_nodes = get_active_nodes();
       ctrl_payload->cmd_seq = current_seq++;
-      ctrl_payload->global_timestamp = micros();
+      ctrl_payload->global_timestamp = (uint32_t)esp_timer_get_time();
       beacon_signal.payload.ctrl = *((Payload_Control_t *)optional_data);
 
       safe_println("Control Beacon [%d]: %s Armed", current_seq, extra_info);
@@ -75,7 +76,7 @@ uint8_t prepare_beacons(uint8_t packet_type, const char *extra_info = NULL,
       ctrl_payload->tdma_slot_us = TDMA_SLOT;
       ctrl_payload->active_nodes = get_active_nodes();
       ctrl_payload->cmd_seq = current_seq++;
-      ctrl_payload->global_timestamp = micros();
+      ctrl_payload->global_timestamp = (uint32_t)esp_timer_get_time();
       beacon_signal.payload.ctrl = *((Payload_Control_t *)optional_data);
 
       safe_println("Common Beacon [%d]: %s Armed", current_seq, extra_info);
@@ -172,7 +173,7 @@ uint8_t calibrate_icm(void) {
   g_calib.active = true;
   g_calib.expected_count = (uint8_t)connected_devices.size();
   g_calib.received_count = 0;
-  g_calib.start_ms = (uint32_t)millis();
+  g_calib.start_ms = (uint32_t)(esp_timer_get_time() / 1000ULL);
 
   // 按已注册的node_id预填槽位，与boot_sensors()的分配顺序一致
   for (uint8_t i = 0; i < g_calib.expected_count && i < MAX_DEVICES; i++) {
@@ -272,11 +273,11 @@ void calib_session_finalize(bool is_timeout) {
   if (is_timeout) {
     safe_printf("CALIB: Session timeout after %dms, "
                 "received %d/%d, flushing anyway\n",
-                (uint32_t)millis() - g_calib.start_ms, g_calib.received_count,
+                (uint32_t)(esp_timer_get_time() / 1000ULL) - g_calib.start_ms, g_calib.received_count,
                 g_calib.expected_count);
   } else {
     safe_printf("CALIB: All nodes responded in %dms\n",
-                (uint32_t)millis() - g_calib.start_ms);
+                (uint32_t)(esp_timer_get_time() / 1000ULL) - g_calib.start_ms);
   }
   calib_flush_to_ble();
 
@@ -288,7 +289,7 @@ void calib_session_finalize(bool is_timeout) {
 void health_stats_reset(void) {
   memset(g_node_stats, 0, sizeof(g_node_stats));
   g_node_stats_count = 0;
-  g_last_health_report_ms = (uint32_t)millis();
+  g_last_health_report_ms = (uint32_t)(esp_timer_get_time() / 1000ULL);
 
   for (uint8_t i = 0; i < connected_devices.size() && i < MAX_DEVICES; i++) {
     g_node_stats[i].node_id = connected_devices[i].device_id;
@@ -296,7 +297,7 @@ void health_stats_reset(void) {
     g_node_stats[i].recv_count_snapshot = 0;
     g_node_stats[i].recv_count_total = 0;
   }
-  g_node_stats_count = (uint8_t)min((int)connected_devices.size(), MAX_DEVICES);
+  g_node_stats_count = (uint8_t)std::min((int)connected_devices.size(), MAX_DEVICES);
 }
 
 // 每收到一帧DATA时调用，更新对应节点的帧计数(未使用)

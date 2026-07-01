@@ -14,9 +14,14 @@
 #ifndef SI24R1_H_
 #define SI24R1_H_
 
-#include <Arduino.h>
-#include <SPI.h>
-
+#include <stdint.h>
+#include <string.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "driver/spi_master.h"
+#include "driver/gpio.h"
+#include "esp_timer.h"
 // Si24R1寄存器定义 (兼容nRF24L01+)
 #define CONFIG          0x00
 #define EN_AA           0x01
@@ -66,6 +71,7 @@
 // ESP32-P4 引脚定义 (Waveshare ESP32-P4-WIFI6)
 #define CE_PIN          6    // 空闲GPIO，可改用 GPIO20/21
 #define CSN_PIN         5    // 空闲GPIO，可改用 GPIO20/21
+#define IRQ_PIN         12   // Si24R1 IRQ Pin
 
 // 通信参数 (必须与STM32设置一致)
 #define PAYLOAD_SIZE    32   // 最大数据包长度
@@ -74,7 +80,8 @@ const uint8_t RX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x01}; // 接收地址
 const uint8_t TX_ADDRESS[5] = {0x34, 0x43, 0x10, 0x10, 0x00}; // 发送地址
 
 // SPI 设置 (使用 ESP32-P4 默认 GPSPI2)
-extern SPIClass spi;
+extern spi_device_handle_t g_spi_handle;
+void SI24R1_Init_SPI(void);
 #define SPI_SCK         36   // P4 默认 SPI SCK
 #define SPI_MISO        33   // P4 默认 SPI MISO
 #define SPI_MOSI        32   // P4 默认 SPI MOSI

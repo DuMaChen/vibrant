@@ -17,9 +17,12 @@
 #include "bleControl.h"
 #include "control.h"
 #include "print.h"
-#include <Arduino.h>
+#include "esp_timer.h"
+#include "esp_system.h"
+#include "freertos/task.h"
 #include <cstdint>
 #include <string>
+#include "driver/gpio.h"
 
 template <typename T>
 extern void ctrl_queue_init(CtrlQueue<T> *queue, SemaphoreHandle_t *mutex);
@@ -111,7 +114,7 @@ class MyServerCallbacks : public BLEServerCallbacks {
 
     safe_println("BLE CONNECTED");
     // 连接后禁用广告，减少资源占用
-    delay(200);
+    vTaskDelay(pdMS_TO_TICKS(200));
     pServer->getAdvertising()->stop();
     // 不需要主动设 MTU，等待 Flutter 调用 requestMtu(247) 即可
   };
@@ -120,7 +123,7 @@ class MyServerCallbacks : public BLEServerCallbacks {
     current_state = ESP32_STATE_DISCONNECTED;
     safe_println("BLE DISCONNECTED");
     // 断开后重新开始广播
-    delay(200);
+    vTaskDelay(pdMS_TO_TICKS(200));
     pServer->getAdvertising()->start();
   }
 };
@@ -143,9 +146,7 @@ class ControlCharacteristicCallbacks : public BLECharacteristicCallbacks {
   }
 };
 
-void setup() {
-  Serial.begin(115200);
-
+extern "C" void app_main(void) {
   // 初始化全局打印互斥锁（必须在任何打印之前）
   g_print_mutex = xSemaphoreCreateMutex();
   if (g_print_mutex == NULL) {
@@ -162,17 +163,7 @@ void setup() {
       ;
   }
 
-  // 初始化Si24R1
-  pinMode(CE_PIN, OUTPUT);
-  pinMode(CSN_PIN, OUTPUT);
-  digitalWrite(CE_PIN, LOW);
-  digitalWrite(CSN_PIN, HIGH);
-
-  // 初始化 SPI (GPSPI2)
-  spi.begin(SPI_SCK, SPI_MISO, SPI_MOSI, CSN_PIN);
-  spi.setBitOrder(MSBFIRST);
-  spi.setDataMode(SPI_MODE0);
-  spi.setFrequency(1000000);
+  SI24R1_Init_SPI();
 
   if (SI24R1_Check()) {
     safe_println("Si24R1 not detected! Check wiring.");
@@ -206,7 +197,7 @@ void setup() {
   ctrl_queue_init(&g_rx_queue, &g_rxqueue_mutex);
   ctrl_queue_init(&g_imu_data_queue, &g_ble_imuqueue_mutex);
 
-  srand(millis()); // 初始化随机数发生器
+  srand((unsigned int)esp_timer_get_time()); // 初始化随机数发生器
 
   // 初始化BLE
 
@@ -273,49 +264,16 @@ void setup() {
                           NULL,
                           5, // 优先级 5 (较高，确保微秒级时序)
                           &rf_task_handle,
-                          1 // 固定在 Core 1 上运行 (Core 0 留给 BLE 协议栈)
+                          0 // 强制绑定到 Core 0
   );
 }
 
-void loop() {
-  // 处理串口复位命令
-  if (Serial.available() > 0) {
-    char c = Serial.read();
-
-    // 过滤换行符和回车符，避免干扰
-    if (c == '\r' || c == '\n') {
-      // 遇到换行符时重置缓冲区，避免残留字符影响判断
-      serialCmdIndex = 0;
-      memset(serialResetCmd, 0, 4);
+  // App main loop
+  while (1) {
+    if (g_imu_data_queue.count >= connected_devices.size() * 2) {
+      send_imu_data();
     }
-
-    // 存储接收的字符到缓冲区
-    if (serialCmdIndex < 3) {
-      serialResetCmd[serialCmdIndex++] = c;
-    } else {
-      // 缓冲区已满，重置索引从头开始
-      serialCmdIndex = 0;
-      memset(serialResetCmd, 0, 4);
-    }
-
-    // 当接收满3个字符时检查是否为"RST"
-    if (serialCmdIndex == 3) {
-      if (strcmp(serialResetCmd, "RST") == 0) {
-        safe_println("Received reset command, restarting...");
-        delay(100);    // 等待消息发送完成
-        ESP.restart(); // 触发硬件复位
-      } else {
-        // 不是目标命令，移位缓冲区继续接收（处理连续输入情况）
-        serialResetCmd[0] = serialResetCmd[1];
-        serialResetCmd[1] = serialResetCmd[2];
-        serialCmdIndex = 2;
-      }
-    }
-  }
-
-  // 如IMU接收队列缓存了设备个数*2个包，打包将其发送至BLE
-  if (g_imu_data_queue.count >= connected_devices.size() * 2) {
-    send_imu_data();
+    vTaskDelay(pdMS_TO_TICKS(5));
   }
 }
 
@@ -369,7 +327,7 @@ uint8_t boot_sensors() {
 
   // 2. 收集从机的注册请求 (带超时机制)
   const uint32_t HANDSHAKE_TIMEOUT = 1000;
-  uint32_t start_time = millis();
+  uint32_t start_time = (uint32_t)(esp_timer_get_time() / 1000ULL);
   uint8_t valid_ack_count = 0;
   uint8_t next_available_id = 1; // 从1开始分配ID
 
@@ -379,7 +337,7 @@ uint8_t boot_sensors() {
   // 切换到发送模式并广播发现包
   broadcast_beacon_packet(&syn_signal);
 
-  while (millis() - start_time < HANDSHAKE_TIMEOUT) {
+  while ((uint32_t)(esp_timer_get_time() / 1000ULL) - start_time < HANDSHAKE_TIMEOUT) {
     uint8_t status = SI24R1_Read_Reg(STATUS);
     if (status & RX_DR) {
       uint8_t rx_buffer[PAYLOAD_SIZE];
@@ -401,7 +359,7 @@ uint8_t boot_sensors() {
       }
     }
     // 短暂让出CPU，防止看门狗复位
-    delay(1);
+    vTaskDelay(pdMS_TO_TICKS(1));
   }
 
   // 3. 创建以5个节点一分页的设备ID-UID映射表，并广播它
@@ -440,9 +398,9 @@ uint8_t boot_sensors() {
         // 立刻发送该页
         broadcast_beacon_packet(&assign_pkt);
 
-        delay(3); // 稍微停顿，给STM32留出解析包的CPU时间，防止包粘连
+        vTaskDelay(pdMS_TO_TICKS(3)); // 稍微停顿，给STM32留出解析包的CPU时间，防止包粘连
       }
-      delay(15); // 每轮完整映射发完后，停顿一下再发下一轮
+      vTaskDelay(pdMS_TO_TICKS(15)); // 每轮完整映射发完后，停顿一下再发下一轮
     }
   }
 
@@ -536,7 +494,7 @@ void rf_task(void *pvParameters) {
       // [维护 A]: 定期发送 TDMA 同步信标
       // ==========================================
       // 定期广播信标帧
-      unsigned long current_time = micros();
+      unsigned long current_time = (uint32_t)esp_timer_get_time();
       if (current_time - last_beacon_time >= (uint32_t)TDMA_SLOT * 1000) {
         last_beacon_time = current_time;
 
@@ -551,7 +509,7 @@ void rf_task(void *pvParameters) {
         if (has_valid_beacon) {
           // 更新全局微秒级时间戳，这是所有 STM32 节点进行 TDMA 对齐的绝对基准！
           if (current_beacon.header.packet_type == PACKET_TYPE_CONTROL) {
-            current_beacon.payload.ctrl.global_timestamp = micros();
+            current_beacon.payload.ctrl.global_timestamp = (uint32_t)esp_timer_get_time();
           }
           switch (current_state) {
           case ESP32_STATE_BEACONING:
@@ -583,15 +541,16 @@ void rf_task(void *pvParameters) {
       }
 
       // ==========================================
-      // [维护 B]: 轮询处理 Si24R1 接收 (RX)
+      // [维护 B]: 处理 Si24R1 接收 (RX) - 中断驱动
       // ==========================================
-      // 处理Si24R1接收
-      uint8_t status = SI24R1_Read_Reg(STATUS);
-      while (status & RX_DR) {
+      uint32_t irq_fired = ulTaskNotifyTake(pdTRUE, 0);
+      if (irq_fired > 0 || gpio_get_level((gpio_num_t)IRQ_PIN) == 0) {
+        uint8_t status = SI24R1_Read_Reg(STATUS);
+        while (status & RX_DR) {
 
-        SI24R1_Read_Buf(R_RX_PAYLOAD, rx_buffer, PAYLOAD_SIZE);
-        // 必须立刻清除标志，再去读 FIFO 状态，如果有数据，底层会重新把 RX_DR 置 1
-        SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
+          SI24R1_Read_Buf(R_RX_PAYLOAD, rx_buffer, PAYLOAD_SIZE);
+          // 必须立刻清除标志，再去读 FIFO 状态，如果有数据，底层会重新把 RX_DR 置 1
+          SI24R1_Write_Reg(W_REGISTER | STATUS, RX_DR);
         // 区分控制信号包和数据包
         RF_Packet_t *rf = (RF_Packet_t *)rx_buffer;
 
@@ -621,12 +580,13 @@ void rf_task(void *pvParameters) {
           ctrl_queue_enqueue(&g_imu_data_queue, &(new_imu_data));
           break;
         }
-        status = SI24R1_Read_Reg(STATUS);
+          status = SI24R1_Read_Reg(STATUS);
+        }
       }
 
       /* 超时检查：每次循环均执行，开销仅为一次比较 */
       if (g_calib.active) {
-        uint32_t elapsed = (uint32_t)millis() - g_calib.start_ms;
+        uint32_t elapsed = (uint32_t)(esp_timer_get_time() / 1000ULL) - g_calib.start_ms;
         if (elapsed >= CALIB_SESSION_TIMEOUT_MS) {
           calib_session_finalize(true /* timeout */);
         }
@@ -639,7 +599,7 @@ void rf_task(void *pvParameters) {
        * 不阻塞：统计和Notify均为同步短操作，< 1ms
        */
       {
-        uint32_t now_ms = (uint32_t)millis();
+        uint32_t now_ms = (uint32_t)(esp_timer_get_time() / 1000ULL);
         if (now_ms - g_last_health_report_ms >= HEALTH_REPORT_INTERVAL_MS) {
           // 【极其关键】：无论函数成功与否，无条件更新上报锚点！
           // 防止因为未连接蓝牙而导致死循环疯狂重试！
